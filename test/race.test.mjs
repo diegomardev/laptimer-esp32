@@ -3,6 +3,33 @@ import assert from 'node:assert/strict';
 import { Race, defaultPilots, validatePilots, formatTime, raceCsv } from '../dist/race.mjs';
 import { translate } from '../dist/i18n.mjs';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from '../dist/bands.mjs';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from '../dist/analyzer.mjs';
+
+test('RF demo produces finite samples and ranks a strong carrier above empty spectrum',()=>{
+  const frame=simulatedSpectrum(0);
+  assert.equal(frame.source,'simulation');assert.equal(frame.values.length,701);assert.ok(frame.values.every(Number.isFinite));
+  const rows=analyzeChannels(frame,'R');assert.equal(rows.length,8);
+  assert.ok(rows.find(p=>p.name==='R3').excessDb>rows.find(p=>p.name==='R1').excessDb+20);
+  const picks=recommendChannels(rows,4,37);
+  assert.equal(picks.length,4);assert.ok(picks.every(p=>p.excessDb<12));
+  for(let i=1;i<picks.length;i++)assert.ok(picks[i].frequency-picks[i-1].frequency>=37);
+});
+test('channel energy is averaged as power and requires full window coverage',()=>{
+  assert.deepEqual(analyzeChannels(null),[]);
+  const flat={minMhz:5300,stepMhz:1,noiseDbfs:-90,values:Array(701).fill(-90)};
+  assert.ok(analyzeChannels(flat).every(c=>Math.abs(c.excessDb)<1e-10&&c.occupied===0));
+  assert.deepEqual(analyzeChannels({...flat,minMhz:5800,values:[-90]}),[]);
+  assert.throws(()=>analyzeChannels({...flat,stepMhz:0}));
+});
+test('RF selection finds a complete spaced plan instead of greedily taking one cheap channel',()=>{
+  const rows=[{frequency:5400,excessDb:1},{frequency:5430,excessDb:0},{frequency:5460,excessDb:1}];
+  assert.deepEqual(recommendChannels(rows,2,40).map(c=>c.frequency),[5400,5460]);
+});
+test('RF selection merges alias frequencies and reports shortages without occupied picks',()=>{
+  const rows=[{frequency:5880,excessDb:2},{frequency:5880,excessDb:1},{frequency:5917,excessDb:20}];
+  const picks=recommendChannels(rows,4,37);assert.equal(picks.length,1);assert.equal(picks[0].excessDb,1);
+  assert.throws(()=>recommendChannels(rows,0,37));assert.throws(()=>recommendChannels(rows,4,NaN));
+});
 
 test('current lap starts on the first pass and resets only on accepted passes',()=>{
   const r=new Race(defaultPilots());
