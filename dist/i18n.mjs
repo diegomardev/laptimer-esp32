@@ -1,4 +1,6 @@
 const pairs = [
+ ['Banda','Band'],['Canal','Channel'],['Frecuencia (MHz)','Frequency (MHz)'],['Banda o canal no válido.','Invalid band or channel.'],
+ ['Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.','Select a band and channel: MHz update automatically. Choose Manual to enter another frequency.'],
  ['TU CIRCUITO','YOUR TRACK'],['Carrera','Race'],['Pilotos y canales','Pilots & channels'],['Calibración','Calibration'],['Historial','History'],['Ajustes','Settings'],
  ['Una puerta.','One gate.'],['Todos tus tiempos.','All your times.'],['PROTOTIPO WEB · v0.1.0','WEB PROTOTYPE · v0.1.0'],['Simulador activo','Simulator active'],['Conectar ESP32','Connect ESP32'],
  ['LISTO PARA LA SIGUIENTE VUELTA','READY FOR THE NEXT LAP'],['Tu sesión de vuelo.','Your flight session.'],['Cada paso cuenta. Cada vuelta, un poco más rápido.','Every pass counts. Every lap, a little faster.'],['ANALÓGICO','ANALOG'],

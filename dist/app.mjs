@@ -1,5 +1,6 @@
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs';
 import { localize, translate } from './i18n.mjs';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -51,7 +52,7 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
 }
-function channelName(frequency) { const i = CHANNELS.indexOf(frequency); return i >= 0 ? `R${i + 1}` : 'MAN'; }
+function channelName(pilot) { return channelLabel(pilot); }
 function pilotColor(id) {
   const palette=theme==='light'?['#5d8122','#3f70af','#a76535','#8460af','#278777','#a34e77','#8c761b','#4a8755']:colors;
   return palette[Math.max(0,pilots.findIndex(p=>p.id===id))%palette.length];
@@ -137,7 +138,7 @@ function renderRace() {
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
-    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p.frequency)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA · SEGUNDOS</div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running' ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
+    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA · SEGUNDOS</div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running' ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
   }).join('');
   $('#standings').innerHTML = standings.map((p, i) => `<tr><td><span class="pos ${i === 0 && p.count ? 'first' : ''}">${String(i + 1).padStart(2,'0')}</span></td><td><span class="row-pilot" data-user-text><i style="background:${pilotColor(p.id)}"></i>${esc(p.name)}</span></td><td>${p.count}</td><td>${formatTime(p.last)}</td><td class="best">${formatTime(p.best)}</td><td>${formatTime(p.best3)}</td><td>${p.count ? formatTime(p.total) : '—'}</td></tr>`).join('');
   $('#activity').innerHTML = race.events.length ? race.events.slice(-20).reverse().map(e => {
@@ -168,10 +169,15 @@ function updateClock(t) {
 function renderPilots() {
   $('#nav-count').textContent = pilots.filter(p => p.enabled).length;
   $('#add-pilot').disabled = pilots.length >= 8;
-  $('#pilot-editor').innerHTML = pilots.map((p, i) => `<div class="pilot-edit-row" data-pilot="${esc(p.id)}" style="--pilot-color:${colors[i]}"><span class="pilot-index">${String(i+1).padStart(2,'0')}</span><label>Nombre del piloto<input data-field="name" value="${esc(p.name)}" maxlength="32" required></label><label>Canal / MHz<input data-field="frequency" type="number" min="5300" max="6000" step="1" value="${p.frequency}" list="frequencies" required></label><label class="checkbox-label"><input data-field="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}> Activo</label><button class="remove-pilot" data-remove="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}">Eliminar</button></div>`).join('') + `<datalist id="frequencies">${CHANNELS.map((f,i)=>`<option value="${f}">R${i+1}</option>`).join('')}</datalist>`;
+  $('#pilot-editor').innerHTML = '<p class="band-help subtle">Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.</p>' + pilots.map((p, i) => {
+    const selected = selectionFor(p);
+    const band = BANDS.find(b => b.code === selected.band);
+    return `<div class="pilot-edit-row" data-pilot="${esc(p.id)}" style="--pilot-color:${colors[i]}"><span class="pilot-index">${String(i+1).padStart(2,'0')}</span><label class="pilot-name-field">Nombre del piloto<input data-field="name" value="${esc(p.name)}" maxlength="32" required></label><label class="pilot-band-field">Banda<select data-field="band">${BANDS.map(b=>`<option value="${b.code}" ${b.code===selected.band?'selected':''}>${b.code} · ${b.name}</option>`).join('')}<option value="manual" ${selected.band==='manual'?'selected':''}>Manual</option></select></label><label class="pilot-channel-field">Canal<select data-field="channel" ${band?'':'disabled'}>${band?band.frequencies.map((frequency,n)=>`<option value="${n+1}" ${n+1===selected.channel?'selected':''}>${band.code}${n+1}</option>`).join(''):'<option value="">—</option>'}</select></label><label class="pilot-mhz-field">Frecuencia (MHz)<input data-field="frequency" type="number" min="5300" max="6000" step="1" value="${p.frequency}" ${band?'readonly':''} required></label><label class="checkbox-label"><input data-field="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}> Activo</label><button class="remove-pilot" data-remove="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}">Eliminar</button></div>`;
+  }).join('');
+  localize(document.body,language);
 }
 function renderCalibration() {
-  $('#calibration-cards').innerHTML = pilots.filter(p=>p.enabled).map(p=>`<article class="panel calibration-card" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><h2 class="pilot-name" data-user-text>${esc(p.name)}</h2><span class="channel-tag">${channelName(p.frequency)} · ${p.frequency} MHz</span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal y umbrales simulados de ${esc(p.name)}"></canvas><div class="thresholds"><label>Entrada <output id="enter-${esc(p.id)}">${p.enter}</output><input type="range" min="1" max="100" value="${p.enter}" data-threshold="enter" data-id="${esc(p.id)}"></label><label>Salida <output id="exit-${esc(p.id)}">${p.exit}</output><input type="range" min="0" max="99" value="${p.exit}" data-threshold="exit" data-id="${esc(p.id)}"></label></div><p class="calibration-note">Umbrales de demostración. La detección automática del simulador usa estos valores en la siguiente sesión.</p></article>`).join('');
+  $('#calibration-cards').innerHTML = pilots.filter(p=>p.enabled).map(p=>`<article class="panel calibration-card" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><h2 class="pilot-name" data-user-text>${esc(p.name)}</h2><span class="channel-tag">${channelName(p)} · ${p.frequency} MHz</span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal y umbrales simulados de ${esc(p.name)}"></canvas><div class="thresholds"><label>Entrada <output id="enter-${esc(p.id)}">${p.enter}</output><input type="range" min="1" max="100" value="${p.enter}" data-threshold="enter" data-id="${esc(p.id)}"></label><label>Salida <output id="exit-${esc(p.id)}">${p.exit}</output><input type="range" min="0" max="99" value="${p.exit}" data-threshold="exit" data-id="${esc(p.id)}"></label></div><p class="calibration-note">Umbrales de demostración. La detección automática del simulador usa estos valores en la siguiente sesión.</p></article>`).join('');
   drawCharts();
 }
 function renderHistory() {
@@ -252,7 +258,13 @@ $('#add-pilot').addEventListener('click',()=>{
 $('#pilot-editor').addEventListener('change',e=>{
   const field=e.target.dataset.field;if(!field)return;
   const id=e.target.closest('[data-pilot]').dataset.pilot;
-  const next=pilots.map(p=>p.id===id?{...p,[field]:field==='enabled'?e.target.checked:field==='frequency'?Number(e.target.value):e.target.value.trim()}:p);
+  const next=pilots.map(p=>{
+    if(p.id!==id)return p;
+    if(field==='band')return selectBandChannel(p,e.target.value,selectionFor(p).channel??1);
+    if(field==='channel')return selectBandChannel(p,selectionFor(p).band,Number(e.target.value));
+    if(field==='frequency')return {...p,band:'manual',channel:null,frequency:Number(e.target.value)};
+    return {...p,[field]:field==='enabled'?e.target.checked:e.target.value.trim()};
+  });
   try {validatePilots(next);} catch(error){toast(error.message);renderPilots();return;}
   pilots=next;save();renderPilots();
   if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
