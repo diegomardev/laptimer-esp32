@@ -1,6 +1,7 @@
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs';
 import { localize, translate } from './i18n.mjs';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs';
+import { RfView } from './rf-view.mjs';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -207,6 +208,7 @@ const pages = {
   carrera: ['Carrera','Tu sesión de vuelo.','Cada paso cuenta. Cada vuelta, un poco más rápido.'],
   pilotos: ['Pilotos y canales','Tu equipo, en frecuencia.','Prepara la parrilla antes de la siguiente salida.'],
   calibracion: ['Calibración','El momento exacto.','Explora cómo cambia la detección con la señal.'],
+  analizador: ['Analizador RF','Elige dónde volar.','Explora el espectro y compara canales antes de la salida.'],
   historial: ['Historial','Cada sesión deja huella.','Vuelve a tus tiempos. Encuentra dónde has mejorado.'],
   ajustes: ['Ajustes','A tu manera de volar.','Define las reglas y prepara tu siguiente sesión.'],
 };
@@ -217,6 +219,7 @@ function navigate() {
   const [label,title,description] = pages[currentPage];
   $('#breadcrumb').textContent=label;$('#page-title').textContent=title;$('#page-description').textContent=description;
   if(currentPage==='pilotos')renderPilots();if(currentPage==='calibracion')renderCalibration();if(currentPage==='historial')renderHistory();if(currentPage==='ajustes')renderSettings();
+  if(currentPage==='analizador')rfView.render();
   drawCharts();localize(document.body,language);
 }
 function drawCharts() {
@@ -302,12 +305,13 @@ $('#history-list').addEventListener('click',e=>{
   detail.hidden=false;view.textContent='Ocultar vueltas';
 });
 window.addEventListener('hashchange',navigate);
-window.addEventListener('resize',drawCharts);
-$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();applyPreferences();});
-$('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();});
+window.addEventListener('resize',()=>{drawCharts();rfView.draw();});
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();rfView.render();applyPreferences();});
+$('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();});
 
 function tick() {
   const t=now();let changed=false;
+  rfView.tick(t);
   if(countdownAt!==null){
     const count=Math.ceil((countdownAt-t)/1000);
     if(count!==lastCountdown&&count>0){if(lastCountdown!==null)tone();lastCountdown=count;}
@@ -341,6 +345,14 @@ function tick() {
   localize(document.body,language);
 }
 
+const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getPilots:()=>pilots,busy:isBusy,notify:toast,applyPicks:picks=>{
+  const active=pilots.filter(p=>p.enabled);
+  const next=pilots.map(p=>{const i=active.findIndex(a=>a.id===p.id);return i<0?p:selectBandChannel(p,picks[i].band,picks[i].channel);});
+  try{validatePilots(next);}catch(error){toast(error.message);return;}
+  pilots=next;save();renderPilots();
+  if(race.status==='ready'){race=new Race(pilots,settings);renderRace();}
+  toast('Canales sugeridos aplicados a los pilotos activos.');
+}});
 renderPilots();renderRace();renderHistory();renderSettings();navigate();
 applyPreferences();
 setInterval(tick,100);
