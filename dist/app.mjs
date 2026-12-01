@@ -1,7 +1,7 @@
-import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs';
-import { localize, translate } from './i18n.mjs';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs';
-import { RfView } from './rf-view.mjs';
+import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261201-1806';
+import { localize, translate } from './i18n.mjs?v=20261201-1806';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261201-1806';
+import { RfView } from './rf-view.mjs?v=20261201-1806';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
