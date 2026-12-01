@@ -1,0 +1,326 @@
+import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs';
+import { localize, translate } from './i18n.mjs';
+
+const $ = s => document.querySelector(s);
+const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
+const storageKey = 'laptimer-esp32.v1';
+const now = () => performance.now();
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const readStored = () => { try { return JSON.parse(localStorage.getItem(storageKey)) ?? {}; } catch { return {}; } };
+const saved = readStored();
+let language = saved.language === 'en' ? 'en' : 'es';
+let theme = ['light','dark'].includes(saved.theme) ? saved.theme : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+function applyPreferences() {
+  document.documentElement.lang=language;
+  document.documentElement.dataset.theme=theme;
+  document.title=language==='en'?'Laptimer ESP32 · FPV timing':'Laptimer ESP32 · Cronometraje FPV';
+  $('#language-toggle').textContent=language==='es'?'EN':'ES';
+  $('#language-toggle').setAttribute('aria-label',language==='es'?'Switch to English':'Cambiar a español');
+  $('#language-toggle').title=language==='es'?'Switch to English':'Cambiar a español';
+  $('#theme-toggle').textContent=theme==='dark'?'☀':'☾';
+  const label=language==='en'?(theme==='dark'?'Switch to light mode':'Switch to dark mode'):(theme==='dark'?'Cambiar a modo claro':'Cambiar a modo oscuro');
+  $('#theme-toggle').setAttribute('aria-label',label);$('#theme-toggle').title=label;
+  localize(document.body,language);
+}
+let pilots = defaultPilots();
+try { validatePilots(saved.pilots); pilots = saved.pilots; } catch { /* use initial configuration */ }
+let settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', voice: false, ...(saved.settings ?? {}) };
+try { new Race(pilots, settings); } catch { settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', voice: false }; }
+let history = Array.isArray(saved.history) ? saved.history.filter(h => h?.schema === 1 && h.source === 'simulation' && Array.isArray(h.pilots) && h.pilots.every(p => typeof p.name === 'string' && Array.isArray(p.laps) && p.laps.every(t => Number.isFinite(t) && t >= 0))).slice(0,30) : [];
+let race = new Race(pilots, settings);
+let raceStartedWall = null;
+let countdownAt = null;
+let lastCountdown = null;
+let archived = false;
+let currentPage = '';
+let schedule = new Map();
+let traces = new Map();
+let lastLevels = new Map();
+let flashUntil = new Map();
+let toastTimer;
+let audio;
+
+function save() {
+  try { localStorage.setItem(storageKey, JSON.stringify({ pilots, settings, history, language, theme })); }
+  catch { toast('El navegador no ha podido guardar los datos. Exporta tus resultados.'); }
+}
+function toast(message) {
+  $('#toast').textContent = message;
+  localize(document.body,language);
+  $('#toast').classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
+}
+function channelName(frequency) { const i = CHANNELS.indexOf(frequency); return i >= 0 ? `R${i + 1}` : 'MAN'; }
+function pilotColor(id) {
+  const palette=theme==='light'?['#5d8122','#3f70af','#a76535','#8460af','#278777','#a34e77','#8c761b','#4a8755']:colors;
+  return palette[Math.max(0,pilots.findIndex(p=>p.id===id))%palette.length];
+}
+function isBusy() { return race.status === 'running' || countdownAt !== null; }
+function showInfo() { $('#info-dialog').showModal(); }
+function tone(high = false) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const oscillator = audio.createOscillator(), gain = audio.createGain();
+    oscillator.frequency.value = high ? 1000 : 600;
+    gain.gain.setValueAtTime(.055, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .12);
+    oscillator.connect(gain); gain.connect(audio.destination);
+    oscillator.start(); oscillator.stop(audio.currentTime + .13);
+  } catch { /* audio is optional */ }
+}
+function speak(pilot, time) {
+  if (!settings.voice || !('speechSynthesis' in window)) return;
+  const speech = new SpeechSynthesisUtterance(language==='en'?`${pilot.name}, ${(time/1000).toFixed(1)} seconds`:`${pilot.name}, ${(time / 1000).toFixed(1).replace('.', ',')} segundos`);
+  speech.lang = language==='en'?'en-GB':'es-ES'; speech.rate = 1.15;
+  if (speechSynthesis.pending) speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
+}
+function setupSchedule() {
+  schedule = new Map(race.pilots.map((p, i) => [p.id, { due: race.startedAt + 3000 + i * 850, period: 13200 + i * 1850, cycle: 0 }]));
+}
+function begin() {
+  if (isBusy()) {
+    if (countdownAt !== null) { countdownAt = null; lastCountdown = null; toast('Salida cancelada.'); }
+    else { race.stop(now()); finish(); }
+    renderRace(); return;
+  }
+  try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
+  archived = false;
+  raceStartedWall = null;
+  flashUntil.clear();
+  countdownAt = now() + 3000;
+  lastCountdown = null;
+  tone();
+  renderRace();
+}
+function newRace() {
+  if (isBusy()) { toast('Detén o cancela la sesión antes de crear otra.'); return; }
+  try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
+  countdownAt = null; archived = false; flashUntil.clear();
+  renderRace(); toast('Nueva sesión preparada.');
+}
+function finish() {
+  if (archived || race.status !== 'finished') return;
+  archived = true;
+  const snapshot = race.snapshot();
+  history.unshift({ ...snapshot, id: crypto.randomUUID(), savedAt: new Date().toISOString(), startedAt: raceStartedWall });
+  history = history.slice(0, 30);
+  save();
+  renderHistory();
+  tone(true);
+  toast(race.reason === 'time' ? 'Tiempo agotado. Sesión guardada.' : 'Sesión finalizada y guardada.');
+}
+function addPass(id, at, source = 'simulation') {
+  const event = race.pass(id, at, source);
+  if (event.seq) {
+    flashUntil.set(id, now() + 650);
+    if (event.accepted && event.lapMs !== null) speak(race.pilots.find(p => p.id === id), event.lapMs);
+  }
+  return event;
+}
+
+function renderRace() {
+  const standings = race.standings();
+  $('#active-count').textContent = `${race.pilots.length} pilotos`;
+  $('#pilot-caption').textContent = `${race.pilots.length} pilotos activos`;
+  $('#race-mode-label').textContent = race.rules.mode === 'race' ? 'CARRERA POR TIEMPO' : 'ENTRENAMIENTO LIBRE';
+  $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
+  $('#race-name').textContent = race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
+  const state = countdownAt !== null ? 'Cuenta atrás' : { ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
+  $('#race-state').textContent = state;
+  $('#race-state').classList.toggle('running', race.status === 'running');
+  $('#start-race').innerHTML = isBusy() ? (countdownAt !== null ? '<span>■</span> Cancelar salida' : '<span>■</span> Terminar sesión') : '<span>▶</span> Iniciar sesión';
+  $('#start-race').classList.toggle('danger', isBusy());
+  $('#new-race').disabled = isBusy();
+  $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
+  $('#pilot-cards').innerHTML = race.pilots.map(p => {
+    const row = standings.find(r => r.id === p.id);
+    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p.frequency)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA · SEGUNDOS</div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running' ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
+  }).join('');
+  $('#standings').innerHTML = standings.map((p, i) => `<tr><td><span class="pos ${i === 0 && p.count ? 'first' : ''}">${String(i + 1).padStart(2,'0')}</span></td><td><span class="row-pilot" data-user-text><i style="background:${pilotColor(p.id)}"></i>${esc(p.name)}</span></td><td>${p.count}</td><td>${formatTime(p.last)}</td><td class="best">${formatTime(p.best)}</td><td>${formatTime(p.best3)}</td><td>${p.count ? formatTime(p.total) : '—'}</td></tr>`).join('');
+  $('#activity').innerHTML = race.events.length ? race.events.slice(-20).reverse().map(e => {
+    const p = race.pilots.find(p => p.id === e.pilotId);
+    const title = !e.accepted ? 'Descartada · vuelta corta' : e.lapMs === null ? 'Inicio individual' : `Vuelta ${race.events.filter(x => x.pilotId === p.id && x.accepted && x.lapMs !== null && x.seq <= e.seq).length}${e.source === 'manual' ? ' · manual' : ''}`;
+    return `<div class="activity-row ${!e.accepted ? 'rejected' : ''}" style="--pilot-color:${pilotColor(p.id)}"><span class="event-icon">${e.accepted ? '✓' : '!'}</span><div class="event-copy"><strong data-user-text>${esc(p.name)}</strong><small>${title} · ${formatTime(e.at,1)} s</small></div><span class="event-time">${formatTime(e.lapMs)}</span></div>`;
+  }).join('') : '<div class="activity-empty"><span>◎</span>La meta está esperando.<br>Inicia una sesión para ver los pasos.</div>';
+  $('.panel-foot').textContent = race.rules.startMode==='tone'?'La señal de salida inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.':'La primera pasada inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.';
+  drawCharts(); updateClock(now());localize(document.body,language);
+}
+function updateClock(t) {
+  if (countdownAt !== null) {
+    $('#race-clock').textContent = String(Math.max(1, Math.ceil((countdownAt - t) / 1000)));
+    $('#timer-label').textContent = 'PREPARADOS';
+    $('#timer-note').textContent = 'Salida en unos segundos…';
+    return;
+  }
+  let ms = race.elapsed(t);
+  const remaining = race.rules.mode === 'race';
+  if (remaining) ms = Math.max(0, race.rules.durationMs - ms);
+  const tenths = Math.floor(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor(tenths / 10) % 60;
+  $('#race-clock').innerHTML = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}<span>.${tenths % 10}</span>`;
+  $('#timer-label').textContent = remaining ? 'TIEMPO RESTANTE' : 'TIEMPO DE SESIÓN';
+  $('#timer-note').textContent = race.status === 'finished' ? 'Resultados guardados en este navegador.' : race.status === 'running' ? 'Tiempos de simulación · reloj del navegador' : 'Pulsa iniciar y despega.';
+}
+function renderPilots() {
+  $('#nav-count').textContent = pilots.filter(p => p.enabled).length;
+  $('#add-pilot').disabled = pilots.length >= 8;
+  $('#pilot-editor').innerHTML = pilots.map((p, i) => `<div class="pilot-edit-row" data-pilot="${esc(p.id)}" style="--pilot-color:${colors[i]}"><span class="pilot-index">${String(i+1).padStart(2,'0')}</span><label>Nombre del piloto<input data-field="name" value="${esc(p.name)}" maxlength="32" required></label><label>Canal / MHz<input data-field="frequency" type="number" min="5300" max="6000" step="1" value="${p.frequency}" list="frequencies" required></label><label class="checkbox-label"><input data-field="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}> Activo</label><button class="remove-pilot" data-remove="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}">Eliminar</button></div>`).join('') + `<datalist id="frequencies">${CHANNELS.map((f,i)=>`<option value="${f}">R${i+1}</option>`).join('')}</datalist>`;
+}
+function renderCalibration() {
+  $('#calibration-cards').innerHTML = pilots.filter(p=>p.enabled).map(p=>`<article class="panel calibration-card" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><h2 class="pilot-name" data-user-text>${esc(p.name)}</h2><span class="channel-tag">${channelName(p.frequency)} · ${p.frequency} MHz</span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal y umbrales simulados de ${esc(p.name)}"></canvas><div class="thresholds"><label>Entrada <output id="enter-${esc(p.id)}">${p.enter}</output><input type="range" min="1" max="100" value="${p.enter}" data-threshold="enter" data-id="${esc(p.id)}"></label><label>Salida <output id="exit-${esc(p.id)}">${p.exit}</output><input type="range" min="0" max="99" value="${p.exit}" data-threshold="exit" data-id="${esc(p.id)}"></label></div><p class="calibration-note">Umbrales de demostración. La detección automática del simulador usa estos valores en la siguiente sesión.</p></article>`).join('');
+  drawCharts();
+}
+function renderHistory() {
+  $('#export-history').disabled = !history.length;
+  $('#history-list').innerHTML = history.length ? history.map(h=>{
+    const lapCount = h.pilots.reduce((sum,p)=>sum+p.laps.length,0);
+    const date = new Intl.DateTimeFormat(language==='en'?'en-GB':'es-ES',{dateStyle:'medium',timeStyle:'short'}).format(new Date(h.savedAt));
+    return `<article><div class="history-row"><div><span class="mini-tag">SIMULACIÓN</span><h3>${h.rules.mode==='race'?'Carrera por tiempo':'Entrenamiento libre'}</h3><p>${esc(date)}</p></div><div class="history-meta">${h.pilots.length} pilotos · ${lapCount} vueltas<br>${formatTime(h.elapsedMs,1)} s de sesión</div><button class="text-button" data-history-view="${esc(h.id)}">Ver vueltas</button><button class="button secondary small" data-history-csv="${esc(h.id)}">CSV</button></div><div id="detail-${esc(h.id)}" class="history-detail" hidden></div></article>`;
+  }).join('') : '<div class="history-empty">Tu historial empieza en la próxima salida.<br>Las sesiones aparecerán aquí cuando las termines.</div>';
+}
+function renderSettings() {
+  const f = $('#settings-form');
+  f.elements.mode.value = settings.mode;
+  f.elements.duration.value = settings.durationMs / 1000;
+  f.elements.minLap.value = settings.minLapMs / 1000;
+  f.elements.startMode.value = settings.startMode;
+  f.elements.voice.checked = settings.voice;
+}
+const pages = {
+  carrera: ['Carrera','Tu sesión de vuelo.','Cada paso cuenta. Cada vuelta, un poco más rápido.'],
+  pilotos: ['Pilotos y canales','Tu equipo, en frecuencia.','Prepara la parrilla antes de la siguiente salida.'],
+  calibracion: ['Calibración','El momento exacto.','Explora cómo cambia la detección con la señal.'],
+  historial: ['Historial','Cada sesión deja huella.','Vuelve a tus tiempos. Encuentra dónde has mejorado.'],
+  ajustes: ['Ajustes','A tu manera de volar.','Define las reglas y prepara tu siguiente sesión.'],
+};
+function navigate() {
+  currentPage = location.hash.slice(1) in pages ? location.hash.slice(1) : 'carrera';
+  document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== `page-${currentPage}`; });
+  document.querySelectorAll('nav a').forEach(a => { a.classList.toggle('active',a.dataset.page === currentPage); if(a.dataset.page===currentPage)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
+  const [label,title,description] = pages[currentPage];
+  $('#breadcrumb').textContent=label;$('#page-title').textContent=title;$('#page-description').textContent=description;
+  if(currentPage==='pilotos')renderPilots();if(currentPage==='calibracion')renderCalibration();if(currentPage==='historial')renderHistory();if(currentPage==='ajustes')renderSettings();
+  drawCharts();localize(document.body,language);
+}
+function drawCharts() {
+  document.querySelectorAll('canvas[data-signal]').forEach(canvas => {
+    if (!canvas.getClientRects().length) return;
+    const id=canvas.dataset.signal, dpr=Math.min(window.devicePixelRatio || 1,2), rect=canvas.getBoundingClientRect();
+    const width=rect.width,height=rect.height;
+    if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
+    const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+    const points=traces.get(id) ?? Array(100).fill(22);
+    const color=pilotColor(id),y=v=>height-5-v/100*(height-10);
+    ctx.strokeStyle=theme==='light'?'#d4dfcb':'#34412b';ctx.lineWidth=.5;
+    [25,50,75].forEach(v=>{ctx.beginPath();ctx.moveTo(0,y(v));ctx.lineTo(width,y(v));ctx.stroke();});
+    if(canvas.dataset.thresholds){
+      const p=pilots.find(p=>p.id===id);
+      [p.enter,p.exit].forEach((value,i)=>{ctx.setLineDash([4,4]);ctx.strokeStyle=i?'#9aaa82':'#d6ed91';ctx.beginPath();ctx.moveTo(0,y(value));ctx.lineTo(width,y(value));ctx.stroke();});ctx.setLineDash([]);
+    }
+    ctx.beginPath();points.forEach((v,i)=>{const x=i/(points.length-1)*width;i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.lineTo(width,height);ctx.lineTo(0,height);ctx.closePath();
+    const gradient=ctx.createLinearGradient(0,0,0,height);gradient.addColorStop(0,color+'30');gradient.addColorStop(1,color+'00');ctx.fillStyle=gradient;ctx.fill();
+  });
+}
+function download(content, name, type) {
+  const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-simulation-${new Date().toISOString().slice(0,10)}.csv`,'text/csv;charset=utf-8'); }
+
+$('#start-race').addEventListener('click',begin);
+$('#new-race').addEventListener('click',newRace);
+$('#edit-pilots').addEventListener('click',()=>{location.hash='pilotos';});
+['#usb-open','#demo-info','#hardware-info'].forEach(s=>$(s).addEventListener('click',showInfo));
+['#dialog-close','#dialog-ok'].forEach(s=>$(s).addEventListener('click',()=>$('#info-dialog').close()));
+$('#export-race').addEventListener('click',()=>exportCsv(race.snapshot()));
+$('#export-history').addEventListener('click',()=>download(JSON.stringify({schema:1,source:'simulation',sessions:history},null,2),'laptimer-historial-simulacion.json','application/json'));
+$('#pilot-cards').addEventListener('click',e=>{
+  const button=e.target.closest('[data-pass]');if(!button)return;
+  const result=addPass(button.dataset.pass,now(),'manual');
+  if(result.reason==='short')toast('Paso descartado: inferior al tiempo mínimo de vuelta.');
+  renderRace();
+});
+$('#add-pilot').addEventListener('click',()=>{
+  if(pilots.length>=8)return;
+  const frequency=CHANNELS.find(f=>!pilots.some(p=>p.frequency===f)) ?? 5658;
+  pilots.push({id:crypto.randomUUID(),name:`Piloto ${pilots.length+1}`,frequency,enabled:true,enter:72,exit:56});save();renderPilots();
+  if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+});
+$('#pilot-editor').addEventListener('change',e=>{
+  const field=e.target.dataset.field;if(!field)return;
+  const id=e.target.closest('[data-pilot]').dataset.pilot;
+  const next=pilots.map(p=>p.id===id?{...p,[field]:field==='enabled'?e.target.checked:field==='frequency'?Number(e.target.value):e.target.value.trim()}:p);
+  try {validatePilots(next);} catch(error){toast(error.message);renderPilots();return;}
+  pilots=next;save();renderPilots();
+  if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+});
+$('#pilot-editor').addEventListener('click',e=>{
+  const button=e.target.closest('[data-remove]');if(!button)return;
+  const next=pilots.filter(p=>p.id!==button.dataset.remove);
+  try {validatePilots(next);}catch(error){toast(error.message);return;}
+  pilots=next;save();renderPilots();if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+});
+$('#calibration-cards').addEventListener('input',e=>{
+  const field=e.target.dataset.threshold,id=e.target.dataset.id;if(!field)return;
+  const p=pilots.find(p=>p.id===id);let value=Number(e.target.value);
+  value=field==='enter'?Math.max(p.exit+1,value):Math.min(p.enter-1,value);
+  p[field]=value;e.target.value=value;$(`#${field}-${CSS.escape(id)}`).textContent=value;save();drawCharts();
+});
+$('#settings-form').addEventListener('submit',e=>{
+  e.preventDefault();const f=e.currentTarget;
+  settings={mode:f.elements.mode.value,durationMs:Number(f.elements.duration.value)*1000,minLapMs:Number(f.elements.minLap.value)*1000,startMode:f.elements.startMode.value,voice:f.elements.voice.checked};
+  save();if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}toast(isBusy()?'Ajustes guardados para la siguiente sesión.':'Ajustes guardados.');
+});
+$('#history-list').addEventListener('click',e=>{
+  const csv=e.target.closest('[data-history-csv]');if(csv){exportCsv(history.find(h=>h.id===csv.dataset.historyCsv));return;}
+  const view=e.target.closest('[data-history-view]');if(!view)return;
+  const h=history.find(h=>h.id===view.dataset.historyView),detail=document.getElementById(`detail-${h.id}`);
+  if(!detail.hidden){detail.hidden=true;view.textContent='Ver vueltas';return;}
+  detail.innerHTML=`<div class="table-scroll"><table><thead><tr><th>PILOTO</th><th>CANAL</th><th>VUELTAS · SEGUNDOS</th></tr></thead><tbody>${h.pilots.map(p=>`<tr><td data-user-text>${esc(p.name)}</td><td>${p.frequency} MHz</td><td>${p.laps.length?p.laps.map(t=>formatTime(t)).join(' / '):'Sin vueltas completas'}</td></tr>`).join('')}</tbody></table></div>`;
+  detail.hidden=false;view.textContent='Ocultar vueltas';
+});
+window.addEventListener('hashchange',navigate);
+window.addEventListener('resize',drawCharts);
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();applyPreferences();});
+$('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();});
+
+function tick() {
+  const t=now();let changed=false;
+  if(countdownAt!==null){
+    const count=Math.ceil((countdownAt-t)/1000);
+    if(count!==lastCountdown&&count>0){if(lastCountdown!==null)tone();lastCountdown=count;}
+    if(t>=countdownAt){const start=countdownAt;countdownAt=null;race.start(start);raceStartedWall=new Date(Date.now()-(t-start)).toISOString();setupSchedule();tone(true);changed=true;}
+  }
+  if(race.status==='running'){
+    let remaining=10000;
+    while(race.status==='running'&&remaining-->0){
+      const p=race.pilots.filter(p=>schedule.get(p.id)?.due+450<=t).sort((a,b)=>schedule.get(a.id).due-schedule.get(b.id).due)[0];
+      if(!p)break;
+      const s=schedule.get(p.id);
+        // A synthetic crossing peaks at 94 and returns to a baseline of 22.
+        // Real RSSI processing will be supplied by the device, not this model.
+        if(p.enter<=94&&p.exit>=23){addPass(p.id,s.due);changed=true;}
+        s.cycle++;s.due+=s.period+Math.sin(s.cycle*2.7)*1300;
+        if(s.cycle>=10000){race.stop(s.due,'limit');changed=true;break;}
+    }
+    race.tick(t);
+    if(race.status==='finished'){finish();changed=true;}
+  }
+  for(const [i,p]of pilots.entries()){
+    const s=schedule.get(p.id),distance=s&&race.status==='running'?s.due-t:((t/1000+i*2)%17-9)*1000;
+    const level=Math.min(96,22+72*Math.exp(-((distance/650)**2))+Math.sin(t*.009+i)*1.8+Math.cos(t*.017+i)*1.2);
+    const trace=traces.get(p.id)??Array(100).fill(22);trace.push(level);if(trace.length>100)trace.shift();traces.set(p.id,trace);lastLevels.set(p.id,level);
+  }
+  if(changed)renderRace();
+  updateClock(t);
+  document.querySelectorAll('[data-card]').forEach(card=>card.classList.toggle('flash',(flashUntil.get(card.dataset.card)??0)>t));
+  drawCharts();
+  localize(document.body,language);
+}
+
+renderPilots();renderRace();renderHistory();renderSettings();navigate();
+applyPreferences();
+setInterval(tick,100);
