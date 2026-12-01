@@ -1,7 +1,10 @@
-import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261201-1806';
-import { localize, translate } from './i18n.mjs?v=20261201-1806';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261201-1806';
-import { RfView } from './rf-view.mjs?v=20261201-1806';
+import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261201-1850';
+import { localize, translate } from './i18n.mjs?v=20261201-1850';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261201-1850';
+import { RfView } from './rf-view.mjs?v=20261201-1850';
+import { EventView } from './event-view.mjs?v=20261201-1850';
+import { findHeat,saveHeatResult } from './event.mjs?v=20261201-1850';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261201-1850';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -9,7 +12,14 @@ const storageKey = 'laptimer-esp32.v1';
 const now = () => performance.now();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const readStored = () => { try { return JSON.parse(localStorage.getItem(storageKey)) ?? {}; } catch { return {}; } };
-const saved = readStored();
+const localSaved = readStored();
+const durableSaved = await readDurable(storageKey);
+const saved = (durableSaved?.savedSeq??0)>(localSaved.savedSeq??0)?durableSaved:localSaved;
+let savedSeq=saved.savedSeq??0;
+let eventStore=saved.eventStore?.schema===1&&Array.isArray(saved.eventStore.events)?saved.eventStore:{schema:1,activeId:null,events:[]};
+let linkedHeat=saved.activeSession?.linkedHeat??null;
+let raceSessionId=crypto.randomUUID();
+let mirrorErrorShown=false;
 let language = saved.language === 'en' ? 'en' : 'es';
 let theme = ['light','dark'].includes(saved.theme) ? saved.theme : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 function applyPreferences() {
@@ -43,9 +53,25 @@ let toastTimer;
 let audio;
 
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ pilots, settings, history, language, theme })); }
-  catch { toast('El navegador no ha podido guardar los datos. Exporta tus resultados.'); }
+  const activeSession=race.status==='running'?{id:raceSessionId,snapshot:race.snapshot(now()),startedAt:raceStartedWall,linkedHeat}:null;
+  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,savedSeq:++savedSeq});
+  let localOk=true;
+  try { localStorage.setItem(storageKey,JSON.stringify(data)); }catch{localOk=false;}
+  const status=$('#event-save-state');if(status)status.textContent=translate('Guardando…',language);
+  writeDurable(storageKey,data).then(()=>{
+    if(data.savedSeq!==savedSeq)return;
+    const status=$('#event-save-state');if(status)status.textContent=translate('Guardado en navegador',language);
+  }).catch(()=>{
+    const status=$('#event-save-state');if(status)status.textContent=translate(localOk?'Guardado local de respaldo':'Error al guardar · exporta el evento',language);
+    if(!localOk&&!mirrorErrorShown){mirrorErrorShown=true;toast('El navegador no ha podido guardar los datos. Exporta tus resultados.');}
+  });
 }
+function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
+function sessionRules(){const linked=currentHeat();return {...settings,...(linked?.heat?{mode:linked.heat.phase==='practice'?'training':'race'}:{})};}
+function checkpointHeat(status='running'){
+  const linked=currentHeat();if(linked?.heat)saveHeatResult(linked.event,linked.heat.id,race.snapshot(now()),status);
+}
+function renderHeatBanner(){const linked=currentHeat(),banner=$('#loaded-heat-banner');banner.hidden=!linked?.heat;if(linked?.heat){$('#loaded-heat-name').textContent=`${linked.event.rules.name} · ${linked.heat.phase==='practice'?'Entrenamientos':linked.heat.phase==='qualifying'?'Clasificación':'Finales'} · Manga ${linked.heat.number}`;}}
 function toast(message) {
   $('#toast').textContent = message;
   localize(document.body,language);
@@ -88,7 +114,8 @@ function begin() {
     else { race.stop(now()); finish(); }
     renderRace(); return;
   }
-  try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
+  try { race = new Race(pilots, sessionRules()); } catch (e) { toast(e.message); return; }
+  raceSessionId=crypto.randomUUID();
   archived = false;
   raceStartedWall = null;
   flashUntil.clear();
@@ -99,6 +126,7 @@ function begin() {
 }
 function newRace() {
   if (isBusy()) { toast('Detén o cancela la sesión antes de crear otra.'); return; }
+  linkedHeat=null;renderHeatBanner();
   try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
   countdownAt = null; archived = false; flashUntil.clear();
   renderRace(); toast('Nueva sesión preparada.');
@@ -107,9 +135,11 @@ function finish() {
   if (archived || race.status !== 'finished') return;
   archived = true;
   const snapshot = race.snapshot();
+  try{checkpointHeat('complete');}catch(error){toast(error.message);}
   history.unshift({ ...snapshot, id: crypto.randomUUID(), savedAt: new Date().toISOString(), startedAt: raceStartedWall });
   history = history.slice(0, 30);
   save();
+  linkedHeat=null;renderHeatBanner();eventView.render();
   renderHistory();
   tone(true);
   toast(race.reason === 'time' ? 'Tiempo agotado. Sesión guardada.' : 'Sesión finalizada y guardada.');
@@ -119,6 +149,8 @@ function addPass(id, at, source = 'simulation') {
   if (event.seq) {
     flashUntil.set(id, now() + 650);
     if (event.accepted && event.lapMs !== null) speak(race.pilots.find(p => p.id === id), event.lapMs);
+    try{checkpointHeat();}catch(error){toast(error.message);}
+    save();
   }
   return event;
 }
@@ -130,7 +162,7 @@ function renderRace() {
   $('#race-mode-label').textContent = race.rules.mode === 'race' ? 'CARRERA POR TIEMPO' : 'ENTRENAMIENTO LIBRE';
   $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
   $('#race-name').textContent = race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
-  const state = countdownAt !== null ? 'Cuenta atrás' : { ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
+  const state = countdownAt !== null ? 'Cuenta atrás' : race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
   $('#race-state').textContent = state;
   $('#race-state').classList.toggle('running', race.status === 'running');
   $('#start-race').innerHTML = isBusy() ? (countdownAt !== null ? '<span>■</span> Cancelar salida' : '<span>■</span> Terminar sesión') : '<span>▶</span> Iniciar sesión';
@@ -175,8 +207,8 @@ function updateCurrentLaps(t) {
   });
 }
 function renderPilots() {
-  $('#nav-count').textContent = pilots.filter(p => p.enabled).length;
-  $('#add-pilot').disabled = pilots.length >= 8;
+  $('#nav-count').textContent = pilots.length;
+  $('#add-pilot').disabled = pilots.length >= 128;
   $('#pilot-editor').innerHTML = '<p class="band-help subtle">Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.</p>' + pilots.map((p, i) => {
     const selected = selectionFor(p);
     const band = BANDS.find(b => b.code === selected.band);
@@ -205,6 +237,7 @@ function renderSettings() {
   f.elements.voice.checked = settings.voice;
 }
 const pages = {
+  evento: ['Evento','Toda la carrera, de un vistazo.','Entrenamientos, clasificación y eliminatorias hasta la final.'],
   carrera: ['Carrera','Tu sesión de vuelo.','Cada paso cuenta. Cada vuelta, un poco más rápido.'],
   pilotos: ['Pilotos y canales','Tu equipo, en frecuencia.','Prepara la parrilla antes de la siguiente salida.'],
   calibracion: ['Calibración','El momento exacto.','Explora cómo cambia la detección con la señal.'],
@@ -220,6 +253,7 @@ function navigate() {
   $('#breadcrumb').textContent=label;$('#page-title').textContent=title;$('#page-description').textContent=description;
   if(currentPage==='pilotos')renderPilots();if(currentPage==='calibracion')renderCalibration();if(currentPage==='historial')renderHistory();if(currentPage==='ajustes')renderSettings();
   if(currentPage==='analizador')rfView.render();
+  if(currentPage==='evento')eventView.render();
   drawCharts();localize(document.body,language);
 }
 function drawCharts() {
@@ -260,10 +294,17 @@ $('#pilot-cards').addEventListener('click',e=>{
   renderRace();
 });
 $('#add-pilot').addEventListener('click',()=>{
-  if(pilots.length>=8)return;
+  if(pilots.length>=128)return;
   const frequency=CHANNELS.find(f=>!pilots.some(p=>p.frequency===f)) ?? 5658;
-  pilots.push({id:crypto.randomUUID(),name:`Piloto ${pilots.length+1}`,frequency,enabled:true,enter:72,exit:56});save();renderPilots();
+  pilots.push({id:crypto.randomUUID(),name:`Piloto ${pilots.length+1}`,frequency,enabled:false,enter:72,exit:56});save();renderPilots();
   if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+});
+$('#bulk-pilot-add').addEventListener('click',()=>{
+  const names=$('#bulk-pilot-names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!names.length)return;
+  const next=[...pilots,...names.map((name,i)=>({id:crypto.randomUUID(),name,frequency:CHANNELS[(pilots.length+i)%CHANNELS.length],enabled:false,enter:72,exit:56}))];
+  try{validatePilots(next);}catch(error){toast(error.message);return;}
+  pilots=next;$('#bulk-pilot-names').value='';save();renderPilots();toast('Inscritos añadidos. Las mangas seleccionan quién vuela.');
 });
 $('#pilot-editor').addEventListener('change',e=>{
   const field=e.target.dataset.field;if(!field)return;
@@ -276,6 +317,7 @@ $('#pilot-editor').addEventListener('change',e=>{
     return {...p,[field]:field==='enabled'?e.target.checked:e.target.value.trim()};
   });
   try {validatePilots(next);} catch(error){toast(error.message);renderPilots();return;}
+  if(linkedHeat&&!isBusy()&&field!=='name'){linkedHeat=null;renderHeatBanner();}
   pilots=next;save();renderPilots();
   if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
 });
@@ -305,8 +347,8 @@ $('#history-list').addEventListener('click',e=>{
   detail.hidden=false;view.textContent='Ocultar vueltas';
 });
 window.addEventListener('hashchange',navigate);
-window.addEventListener('resize',()=>{drawCharts();rfView.draw();});
-$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();rfView.render();applyPreferences();});
+window.addEventListener('resize',()=>{drawCharts();rfView.draw();eventView.drawConnections();});
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();rfView.render();eventView.render();applyPreferences();});
 $('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();});
 
 function tick() {
@@ -315,7 +357,7 @@ function tick() {
   if(countdownAt!==null){
     const count=Math.ceil((countdownAt-t)/1000);
     if(count!==lastCountdown&&count>0){if(lastCountdown!==null)tone();lastCountdown=count;}
-    if(t>=countdownAt){const start=countdownAt;countdownAt=null;race.start(start);raceStartedWall=new Date(Date.now()-(t-start)).toISOString();setupSchedule();tone(true);changed=true;}
+    if(t>=countdownAt){const start=countdownAt;countdownAt=null;race.start(start);raceStartedWall=new Date(Date.now()-(t-start)).toISOString();setupSchedule();tone(true);changed=true;try{checkpointHeat();}catch(error){toast(error.message);}save();}
   }
   if(race.status==='running'){
     let remaining=10000;
@@ -353,6 +395,35 @@ const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getP
   if(race.status==='ready'){race=new Race(pilots,settings);renderRace();}
   toast('Canales sugeridos aplicados a los pilotos activos.');
 }});
-renderPilots();renderRace();renderHistory();renderSettings();navigate();
+const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:save,getSlots:capacity=>{
+  const slots=pilots.filter(p=>p.enabled).slice(0,capacity).map(p=>({...p}));
+  for(const frequency of [5658,5732,5806,5880,...CHANNELS]){
+    if(slots.length>=capacity)break;
+    if(!slots.some(p=>p.frequency===frequency))slots.push({frequency,enter:72,exit:56});
+  }
+  return slots;
+},loadHeat:(event,heat)=>{
+  if(heat.result||heat.status==='complete')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
+  const entries=heat.pilotIds.map((id,index)=>({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true}));
+  const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
+  for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
+  validatePilots(next);pilots=next;linkedHeat={eventId:event.id,heatId:heat.id};
+  race=new Race(pilots,sessionRules());raceSessionId=crypto.randomUUID();archived=false;countdownAt=null;flashUntil.clear();
+  save();renderPilots();renderRace();renderHeatBanner();location.hash='carrera';
+}});
+let recovered=false;
+if(saved.activeSession?.snapshot){
+  try{
+    race=Race.fromCheckpoint(saved.activeSession.snapshot);raceSessionId=saved.activeSession.id;raceStartedWall=saved.activeSession.startedAt;archived=true;
+    checkpointHeat('interrupted');
+    if(!history.some(h=>h.id===raceSessionId))history.unshift({...race.snapshot(),id:raceSessionId,savedAt:new Date().toISOString(),startedAt:raceStartedWall});
+    history=history.slice(0,30);recovered=true;
+  }catch{ /* Keep the persisted per-heat checkpoint available for review. */ }
+  linkedHeat=null;
+}
+for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running'){heat.status='interrupted';recovered=true;}
+renderPilots();renderRace();renderHistory();renderSettings();renderHeatBanner();eventView.render();navigate();
 applyPreferences();
+if(recovered){save();toast('Sesión recuperada como interrumpida. Revisa los tiempos en Evento.');}
+window.addEventListener('pagehide',()=>{if(race.status==='running')save();});
 setInterval(tick,100);

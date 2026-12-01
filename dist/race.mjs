@@ -6,9 +6,10 @@ export const defaultPilots = () => ['Diego', 'Piloto 2', 'Piloto 3', 'Piloto 4']
 }));
 
 export function validatePilots(pilots) {
-  if (!Array.isArray(pilots) || pilots.length > 8) throw new Error('Configura entre 1 y 8 pilotos.');
+  if (!Array.isArray(pilots) || pilots.length > 128) throw new Error('Configura entre 1 y 128 pilotos inscritos.');
   const active = pilots.filter(p => p.enabled);
   if (!active.length) throw new Error('Activa al menos un piloto.');
+  if (active.length > 8) throw new Error('Solo pueden estar activos hasta 8 puestos del cronómetro.');
   if (new Set(pilots.map(p => p.id)).size !== pilots.length) throw new Error('Los identificadores de piloto deben ser únicos.');
   if (new Set(active.map(p => p.frequency)).size !== active.length) throw new Error('Cada piloto activo necesita una frecuencia diferente.');
   for (const p of pilots) {
@@ -20,6 +21,12 @@ export function validatePilots(pilots) {
 }
 
 export class Race {
+  static fromCheckpoint(snapshot) {
+    if(!Array.isArray(snapshot?.events)||!Number.isFinite(snapshot.elapsedMs)||snapshot.elapsedMs<0)throw new Error('Invalid checkpoint');
+    const race=new Race(snapshot.pilots,snapshot.rules);race.start(0);
+    for(const event of snapshot.events){if(!Number.isFinite(event.at)||event.at<0||event.at>snapshot.elapsedMs)throw new Error('Invalid checkpoint event');race.pass(event.pilotId,event.at,event.source);}
+    race.stop(snapshot.elapsedMs,'interrupted');race.reason='interrupted';return race;
+  }
   constructor(pilots, rules = {}) {
     this.rules = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', ...rules };
     if (!['training', 'race'].includes(this.rules.mode) || !['first-pass', 'tone'].includes(this.rules.startMode) ||
@@ -95,9 +102,9 @@ export class Race {
         best: p.laps.length ? Math.min(...p.laps) : null, average: p.laps.length ? total / p.laps.length : null, best3 };
     }).sort((a, b) => b.count - a.count || a.total - b.total || (a.best ?? Infinity) - (b.best ?? Infinity) || a.id.localeCompare(b.id));
   }
-  snapshot() {
+  snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
     return { schema: 1, source: 'simulation', rules: { ...this.rules }, status: this.status,
-      elapsedMs: this.startedAt === null ? 0 : (this.stoppedAt ?? this.startedAt) - this.startedAt,
+      elapsedMs: this.elapsed(now),
       reason: this.reason, pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
   }
 }

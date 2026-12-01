@@ -1,4 +1,4 @@
-import { BANDS } from './bands.mjs?v=20261201-1806';
+import { BANDS } from './bands.mjs?v=20261201-1850';
 
 // Original, simplified demo model. UI inspiration: Pwn3dP4nd4/FPVDesktopWiFiReceiver.
 // No RF hardware is read and no third-party advisor algorithm is incorporated.
