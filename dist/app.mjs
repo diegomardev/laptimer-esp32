@@ -138,7 +138,7 @@ function renderRace() {
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
-    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA · SEGUNDOS</div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running' ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
+    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="pilot-times"><div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA</div></div><div><div class="lap-number current-lap empty" data-current-lap="${esc(p.id)}">—</div><div class="lap-caption">VUELTA EN CURSO</div></div></div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running' ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
   }).join('');
   $('#standings').innerHTML = standings.map((p, i) => `<tr><td><span class="pos ${i === 0 && p.count ? 'first' : ''}">${String(i + 1).padStart(2,'0')}</span></td><td><span class="row-pilot" data-user-text><i style="background:${pilotColor(p.id)}"></i>${esc(p.name)}</span></td><td>${p.count}</td><td>${formatTime(p.last)}</td><td class="best">${formatTime(p.best)}</td><td>${formatTime(p.best3)}</td><td>${p.count ? formatTime(p.total) : '—'}</td></tr>`).join('');
   $('#activity').innerHTML = race.events.length ? race.events.slice(-20).reverse().map(e => {
@@ -147,7 +147,7 @@ function renderRace() {
     return `<div class="activity-row ${!e.accepted ? 'rejected' : ''}" style="--pilot-color:${pilotColor(p.id)}"><span class="event-icon">${e.accepted ? '✓' : '!'}</span><div class="event-copy"><strong data-user-text>${esc(p.name)}</strong><small>${title} · ${formatTime(e.at,1)} s</small></div><span class="event-time">${formatTime(e.lapMs)}</span></div>`;
   }).join('') : '<div class="activity-empty"><span>◎</span>La meta está esperando.<br>Inicia una sesión para ver los pasos.</div>';
   $('.panel-foot').textContent = race.rules.startMode==='tone'?'La señal de salida inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.':'La primera pasada inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.';
-  drawCharts(); updateClock(now());localize(document.body,language);
+  drawCharts(); updateClock(now());updateCurrentLaps(now());localize(document.body,language);
 }
 function updateClock(t) {
   if (countdownAt !== null) {
@@ -165,6 +165,13 @@ function updateClock(t) {
   $('#race-clock').innerHTML = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}<span>.${tenths % 10}</span>`;
   $('#timer-label').textContent = remaining ? 'TIEMPO RESTANTE' : 'TIEMPO DE SESIÓN';
   $('#timer-note').textContent = race.status === 'finished' ? 'Resultados guardados en este navegador.' : race.status === 'running' ? 'Tiempos de simulación · reloj del navegador' : 'Pulsa iniciar y despega.';
+}
+function updateCurrentLaps(t) {
+  document.querySelectorAll('[data-current-lap]').forEach(element=>{
+    const elapsed=race.currentLapMs(element.dataset.currentLap,t);
+    element.textContent=formatTime(elapsed,1);
+    element.classList.toggle('empty',elapsed===null);
+  });
 }
 function renderPilots() {
   $('#nav-count').textContent = pilots.filter(p => p.enabled).length;
@@ -328,6 +335,7 @@ function tick() {
   }
   if(changed)renderRace();
   updateClock(t);
+  updateCurrentLaps(t);
   document.querySelectorAll('[data-card]').forEach(card=>card.classList.toggle('flash',(flashUntil.get(card.dataset.card)??0)>t));
   drawCharts();
   localize(document.body,language);

@@ -44,6 +44,12 @@ export class Race {
     if (this.startedAt === null) return 0;
     return Math.max(0, (this.stoppedAt ?? now) - this.startedAt);
   }
+  currentLapMs(id, now) {
+    const pilot = this.pilots.find(p => p.id === id);
+    if (this.status === 'ready' || pilot?.anchor == null || !Number.isFinite(now)) return null;
+    const end = this.stoppedAt ?? (this.rules.mode === 'race' ? Math.min(now, this.startedAt + this.rules.durationMs) : now);
+    return Math.max(0, end - pilot.anchor);
+  }
   tick(now) {
     if (this.status === 'running' && this.rules.mode === 'race' && now >= this.startedAt + this.rules.durationMs)
       this.stop(this.startedAt + this.rules.durationMs, 'time');

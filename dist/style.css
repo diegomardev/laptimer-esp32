@@ -19,3 +19,10 @@ html[data-theme=light] .sidebar{background:#eaf0e5}html[data-theme=light] .brand
 .pilot-edit-row select:disabled{opacity:.55}
 @media(max-width:1250px){.pilot-edit-row{grid-template-columns:24px minmax(140px,1fr) minmax(145px,1fr) 95px;gap:15px}.pilot-index{grid-column:1;grid-row:1/3}.pilot-name-field{grid-column:2}.pilot-band-field{grid-column:3}.pilot-channel-field{grid-column:4}.pilot-mhz-field{grid-column:2}.pilot-edit-row .checkbox-label{grid-column:3;grid-row:2;padding:11px 0}.pilot-edit-row .remove-pilot{grid-column:4;grid-row:2;margin:0;justify-self:start}}
 @media(max-width:600px){.pilot-edit-row{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);gap:14px 10px;padding:22px 0}.pilot-index{grid-column:1;grid-row:1/4;align-self:start!important;padding-top:33px}.pilot-name-field{grid-column:2/4}.pilot-band-field{grid-column:2/4}.pilot-channel-field{grid-column:2}.pilot-mhz-field{grid-column:3}.pilot-edit-row .checkbox-label{grid-column:2;grid-row:4;padding:8px 0}.pilot-edit-row .remove-pilot{grid-column:3;grid-row:4;justify-self:end}.pilot-edit-row label,.pilot-edit-row input,.pilot-edit-row select{font-size:14px}.band-help{font-size:13px}}
+
+.pilot-times{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.pilot-times .lap-number{font-size:clamp(20px,1.5vw,30px);font-variant-numeric:tabular-nums;letter-spacing:-.7px;white-space:nowrap}
+.pilot-times .current-lap{color:var(--pilot-color)}.pilot-times .current-lap.empty{color:#58664f}
+.pilot-times .lap-caption{font-size:11px;letter-spacing:.5px;line-height:1.6}
+html[data-theme=light] .pilot-times .current-lap.empty{color:#a1b394}
+@media(max-width:600px){.pilot-grid{grid-template-columns:1fr}.pilot-times .lap-number{font-size:28px}.pilot-times .lap-caption{font-size:12px}.pilot-times{gap:16px}.pilot-card{padding:18px}}

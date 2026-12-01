@@ -1,4 +1,5 @@
 const pairs = [
+ ['ÚLTIMA VUELTA','LAST LAP'],['VUELTA EN CURSO','CURRENT LAP'],
  ['Banda','Band'],['Canal','Channel'],['Frecuencia (MHz)','Frequency (MHz)'],['Banda o canal no válido.','Invalid band or channel.'],
  ['Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.','Select a band and channel: MHz update automatically. Choose Manual to enter another frequency.'],
  ['TU CIRCUITO','YOUR TRACK'],['Carrera','Race'],['Pilotos y canales','Pilots & channels'],['Calibración','Calibration'],['Historial','History'],['Ajustes','Settings'],
