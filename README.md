@@ -1,0 +1,80 @@
+# Laptimer ESP32
+
+Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
+
+**Estado v0.1.0: prototipo web con simulador.** Los tiempos y señales son ficticios. La conexión USB, el firmware y el cronometraje físico todavía no están implementados. Actualmente el navegador ejecuta la simulación; el objetivo es trasladar el cronometraje al C5.
+
+## Probar la web
+
+La web no necesita dependencias ni compilación. Con Node.js 24:
+
+```sh
+npm run dev
+```
+
+Abre la dirección local indicada en la terminal. También se puede servir directamente la carpeta `dist/` con un servidor HTTP estático. No abras `index.html` con `file://`, porque los módulos JavaScript necesitan un servidor.
+
+1. Configura entre uno y ocho pilotos con frecuencias diferentes.
+2. Selecciona entrenamiento libre o carrera por tiempo en Ajustes.
+3. Inicia la sesión. Después de la cuenta atrás aparecerán pasos automáticos.
+4. Usa «Simular paso manual» para probar la vuelta mínima.
+5. Termina la sesión y consulta el historial o exporta CSV/JSON.
+
+El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas preferencias, los pilotos, las reglas y las últimas 30 sesiones se guardan en el navegador. Borrar sus datos elimina ese historial; usa las exportaciones para conservarlo. La fecha de cada sesión se muestra con la zona horaria del dispositivo.
+
+## Funciones
+
+- Hasta ocho pilotos con nombre y frecuencia configurable.
+- Entrenamiento libre y carreras por tiempo, con cuenta atrás.
+- Inicio individual al primer paso o simultáneo con la señal de salida.
+- Rechazo de vueltas inferiores al mínimo configurado.
+- Última vuelta, mejor vuelta, promedio, mejor tres consecutivas y clasificación.
+- Gráficas de señal y umbrales de demostración en una escala 0–100; no son valores RSSI reales.
+- Historial local y exportación con identificación explícita de simulación.
+- Avisos de voz cuando el navegador ofrece síntesis de voz.
+- Diseño adaptable a móvil, español/inglés y tema claro/oscuro.
+
+La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa; solo se conservan las terminadas.
+
+## Pruebas
+
+```sh
+npm test
+npm run check
+```
+
+Las pruebas cubren inicio, límites temporales, rechazo de vueltas cortas, clasificación, mejor tres consecutivas, duplicados, orden de eventos, validación de pilotos, exportación y traducciones.
+
+## GitHub Pages
+
+El workflow `.github/workflows/pages.yml` prueba el proyecto y publica la carpeta `dist/`. En el repositorio, selecciona **Settings → Pages → Source → GitHub Actions**. La dirección prevista para el repositorio de Diego es `https://diegomardev.github.io/laptimer-esp32/`; esta dirección solo estará disponible después de un despliegue correcto.
+
+Todos los recursos utilizan rutas relativas, compatibles con el subdirectorio de un proyecto de GitHub Pages. No se requieren secretos, servidor de aplicación ni base de datos.
+
+## Siguientes etapas
+
+1. Confirmar el modelo exacto de la placa Mini ESP32-C5 y su USB/memoria.
+2. Integrar la captura RF de widscan58, conservando su licencia y atribuciones.
+3. Implementar el motor de carreras y un historial acotado de eventos en la placa.
+4. Definir un protocolo USB versionado con identidad de arranque, sesión y secuencia para recuperar eventos sin duplicarlos al reconectar.
+5. Conectar la web y validar en pista con dos, cuatro y ocho VTX.
+
+Los umbrales y tiempos del simulador no son ajustes recomendados para una instalación física.
+
+## Referencias y licencias
+
+Esta interfaz y su motor de simulación son una implementación nueva bajo MIT; esta versión no incorpora código de los repositorios siguientes. No es una versión oficial de ninguno de ellos.
+
+- Base prevista de firmware: [widscan58, de CapnBry](https://github.com/CapnBry/widscan58), GPL-3.0-or-later, que a su vez reconoce a esp-sdr y C5VRX.
+- Referencia RF: [C5VRX, de Twotoz y los colaboradores de C5VRX](https://github.com/Twotoz/C5VRX), GPL-3.0-only. El [sitio oficial de C5VRX](https://twotoz.github.io/C5VRX/) incluye su invitación a Discord.
+- Referencias adicionales: [kepyur](https://github.com/gilankpam/kepyur), [FPVDesktopWiFiReceiver](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver), [tinyviewplus](https://github.com/t-asano/tinyviewplus) y [RotorHazard](https://github.com/RotorHazard/RotorHazard).
+
+La futura incorporación de firmware u otro material de terceros deberá preservar sus términos y atribuciones. La licencia MIT de este prototipo no cambia la licencia de esos proyectos.
+
+---
+
+## English
+
+An FPV lap timer web prototype for ESP32-C5, with English/Spanish and light/dark modes. Version 0.1.0 is a **simulator only**: no USB connection, firmware or physical timing is available yet. Run `npm run dev`, then open the printed local URL. Run `npm test` for timing/export/translation tests.
+
+Set up pilots with distinct frequencies, select practice or a timed race, start the countdown and try automatic or manual simulated passes. Finished sessions are kept locally (up to 30) and can be exported as CSV/JSON. The future firmware will own timing and supply device events over USB. See the references above for project provenance and the planned firmware base.

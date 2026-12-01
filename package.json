@@ -1,0 +1,13 @@
+{
+  "name": "laptimer-esp32",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cronometraje FPV para ESP32-C5. Primera versión web con simulador.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "node scripts/serve.mjs",
+    "check": "node --check dist/app.mjs && node --check dist/race.mjs && node --check dist/i18n.mjs && node --check scripts/serve.mjs"
+  },
+  "license": "MIT"
+}
