@@ -4,6 +4,26 @@ import { Race, defaultPilots, validatePilots, formatTime, raceCsv } from '../dis
 import { translate } from '../dist/i18n.mjs';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from '../dist/bands.mjs';
 
+test('current lap starts on the first pass and resets only on accepted passes',()=>{
+  const r=new Race(defaultPilots());
+  assert.equal(r.currentLapMs('p1',0),null);r.start(0);
+  assert.equal(r.currentLapMs('p1',1000),null);r.pass('p1',2000);
+  assert.equal(r.currentLapMs('p1',5000),3000);
+  r.pass('p1',6000);assert.equal(r.currentLapMs('p1',6500),4500);
+  r.pass('p1',9000);assert.equal(r.currentLapMs('p1',9500),500);
+  assert.equal(r.currentLapMs('unknown',10000),null);
+});
+test('current lap starts at the tone and freezes when the session ends',()=>{
+  const r=new Race(defaultPilots(),{startMode:'tone'});r.start(0);
+  assert.equal(r.currentLapMs('p1',3200),3200);
+  r.stop(8000);assert.equal(r.currentLapMs('p1',99999),8000);
+});
+test('current lap never grows past the timed race deadline',()=>{
+  const r=new Race(defaultPilots(),{startMode:'tone',mode:'race',durationMs:10000});r.start(0);
+  assert.equal(r.currentLapMs('p1',12000),10000);
+  r.tick(12000);assert.equal(r.currentLapMs('p1',14000),10000);
+});
+
 test('band and channel selection updates the frequency, including descending bands',()=>{
   const pilot=defaultPilots()[0];
   assert.equal(selectBandChannel(pilot,'R',8).frequency,5917);
