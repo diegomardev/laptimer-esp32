@@ -1,5 +1,7 @@
 # Laptimer ESP32
 
+**[Abrir la web / Open the web app](https://diegomardev.github.io/laptimer-esp32/)**
+
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
 **Estado v0.1.0: prototipo web con simulador.** Los tiempos y señales son ficticios. La conexión USB, el firmware y el cronometraje físico todavía no están implementados. Actualmente el navegador ejecuta la simulación; el objetivo es trasladar el cronometraje al C5.
@@ -24,7 +26,9 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 
 ## Funciones
 
-- Hasta ocho pilotos con nombre y frecuencia configurable.
+- Hasta ocho pilotos con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
+- Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician.
+- Analizador RF simulado con espectro, máximo retenido, historial y comparación por canal; permite sugerir y aplicar canales con separación configurable.
 - Entrenamiento libre y carreras por tiempo, con cuenta atrás.
 - Inicio individual al primer paso o simultáneo con la señal de salida.
 - Rechazo de vueltas inferiores al mínimo configurado.
@@ -35,6 +39,8 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 - Diseño adaptable a móvil, español/inglés y tema claro/oscuro.
 
 La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa; solo se conservan las terminadas.
+
+El analizador RF se inspira en la experiencia de [FPVDesktopWiFiReceiver, de Pwn3dP4nd4](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver). Su modelo y selección de canales son una implementación nueva y simplificada. Actualmente genera datos ficticios: no detecta las señales de tu entorno ni identifica redes Wi-Fi o sistemas de vídeo. Las sugerencias minimizan energía simulada con una separación mínima, excluyen canales con energía elevada y pueden devolver menos canales de los solicitados. No evalúan intermodulación ni garantizan que un canal esté libre. La conexión con medidas RF del C5 requiere el firmware pendiente.
 
 ## Pruebas
 
