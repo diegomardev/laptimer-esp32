@@ -16,7 +16,7 @@ npm run dev
 
 Abre la dirección local indicada en la terminal. También se puede servir directamente la carpeta `dist/` con un servidor HTTP estático. No abras `index.html` con `file://`, porque los módulos JavaScript necesitan un servidor.
 
-1. Configura entre uno y ocho pilotos con frecuencias diferentes.
+1. Añade todos los inscritos en Pilotos (hasta 128). Los puestos activos del cronómetro usan frecuencias diferentes.
 2. Selecciona entrenamiento libre o carrera por tiempo en Ajustes.
 3. Inicia la sesión. Después de la cuenta atrás aparecerán pasos automáticos.
 4. Usa «Simular paso manual» para probar la vuelta mínima.
@@ -26,7 +26,7 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 
 ## Funciones
 
-- Hasta ocho pilotos con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
+- Lista de hasta 128 inscritos y hasta ocho puestos activos, con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
 - Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician.
 - Analizador RF simulado con espectro, máximo retenido, historial y comparación por canal; permite sugerir y aplicar canales con separación configurable.
 - Entrenamiento libre y carreras por tiempo, con cuenta atrás.
@@ -38,9 +38,27 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 - Avisos de voz cuando el navegador ofrece síntesis de voz.
 - Diseño adaptable a móvil, español/inglés y tema claro/oscuro.
 
-La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa; solo se conservan las terminadas.
+La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa. Los pasos guardados se recuperan como una sesión interrumpida, sin sumar el tiempo que estuvo cerrada.
 
 El analizador RF se inspira en la experiencia de [FPVDesktopWiFiReceiver, de Pwn3dP4nd4](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver). Su modelo y selección de canales son una implementación nueva y simplificada. Actualmente genera datos ficticios: no detecta las señales de tu entorno ni identifica redes Wi-Fi o sistemas de vídeo. Las sugerencias minimizan energía simulada con una separación mínima, excluyen canales con energía elevada y pueden devolver menos canales de los solicitados. No evalúan intermodulación ni garantizan que un canal esté libre. La conexión con medidas RF del C5 requiere el firmware pendiente.
+
+## Eventos, clasificación y finales
+
+En **Pilotos** se registran todos los participantes, no solo los que están en pista. **Evento** crea un programa con mangas de 3 o 4 pilotos, admite grupos incompletos y conserva los eventos anteriores. La cantidad de mangas indicada es el total de salidas, no ciclos completos de todos los pilotos; se reparten por orden de inscripción y se equilibran los grupos.
+
+- Entrenamientos separados que no puntúan.
+- Clasificación por la mejor vuelta o la suma de las mejores N vueltas de una misma manga; opcionalmente consecutivas. Se toma el mejor resultado de cada piloto entre sus mangas. Desempata la siguiente mejor manga y, en un empate exacto, el organizador puede ordenar los pilotos antes de crear los cruces.
+- Cuadro de eliminatorias con vista previa y canales por puesto. Primera distribución por columnas (1, 5, 9, 13 para 16 inscritos) o equilibrada (1, 8, 9, 16).
+- Avanzan dos pilotos por defecto, configurable. En una manga incompleta avanzan como máximo todos menos uno. En la final se elige un ganador. El organizador confirma los clasificados antes de generar la siguiente fase.
+- Carga una manga en el cronómetro para guardar sus resultados; las sesiones libres no cambian la clasificación.
+
+### Guardado y recuperación
+
+Cada paso actualiza un punto de recuperación síncrono en `localStorage` y una copia transaccional en IndexedDB con durabilidad estricta. Se conservan las vueltas de **todas las mangas del evento**, sin el límite de 30 del historial de sesiones libres. Repetir una manga archiva el intento anterior. Exportar evento JSON incluye resultados, pasos y esos intentos; CSV incluye las vueltas del resultado actual de clasificación.
+
+Al abrir de nuevo, se elige la copia más reciente y la sesión queda **Interrumpida**. En Evento se revisan sus tiempos y se puede validar ese resultado o repetir conservando el intento. No se reanuda el reloj automáticamente. Haz exportaciones JSON para copias externas.
+
+Este guardado está en el navegador de ese dispositivo: borrar sus datos, cambiar de equipo o usar navegación privada puede eliminarlo. Una escritura todavía pendiente al cortar la alimentación podría perderse. La memoria persistente del ESP32-C5 y la recuperación por USB requieren el firmware pendiente; esta versión no garantiza conservar pasos físicos ante un apagón de la placa.
 
 ## Pruebas
 
@@ -49,7 +67,7 @@ npm test
 npm run check
 ```
 
-Las pruebas cubren inicio, límites temporales, rechazo de vueltas cortas, clasificación, mejor tres consecutivas, duplicados, orden de eventos, validación de pilotos, exportación y traducciones.
+Las pruebas incluyen reparto de mangas, puntuación configurable, avance del cuadro, archivo de intentos y recuperación de pasos, además de inicio, límites temporales, rechazo de vueltas cortas, clasificación, mejor tres consecutivas, duplicados, orden de eventos, validación de pilotos, exportación y traducciones.
 
 ## GitHub Pages
 
