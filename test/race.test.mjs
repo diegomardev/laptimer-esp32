@@ -2,6 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Race, defaultPilots, validatePilots, formatTime, raceCsv } from '../dist/race.mjs';
 import { translate } from '../dist/i18n.mjs';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from '../dist/bands.mjs';
+
+test('band and channel selection updates the frequency, including descending bands',()=>{
+  const pilot=defaultPilots()[0];
+  assert.equal(selectBandChannel(pilot,'R',8).frequency,5917);
+  assert.equal(selectBandChannel(pilot,'A',1).frequency,5865);
+  assert.equal(selectBandChannel(pilot,'A',8).frequency,5725);
+  assert.equal(selectBandChannel(pilot,'L',1).frequency,5362);
+  for(const band of BANDS)for(let n=1;n<=8;n++){
+    const p=selectBandChannel(pilot,band.code,n);
+    assert.deepEqual(selectionFor(p),{band:band.code,channel:n});
+  }
+});
+test('frequency-only saved pilots migrate without losing manual or overlapping channels',()=>{
+  assert.deepEqual(selectionFor({frequency:5880}),{band:'R',channel:7});
+  const f8=selectBandChannel({frequency:5880},'F',8);
+  assert.equal(channelLabel(f8),'F8');
+  assert.deepEqual(selectionFor(JSON.parse(JSON.stringify(f8))),{band:'F',channel:8});
+  assert.deepEqual(selectionFor({frequency:5785}),{band:'A',channel:5});
+  assert.equal(channelLabel({frequency:5711}),'MAN');
+  assert.equal(channelLabel(selectBandChannel(f8,'manual')),'MAN');
+});
+test('duplicate MHz across different bands are rejected and invalid channels cannot be selected',()=>{
+  const p=defaultPilots();p[0]=selectBandChannel(p[0],'F',8);
+  assert.throws(()=>validatePilots(p),/frecuencia/); // F8 and the fourth pilot's R7 are both 5880.
+  for(const channel of [0,9,1.5,NaN])assert.throws(()=>selectBandChannel(p[0],'R',channel));
+  assert.throws(()=>selectBandChannel(p[0],'X',1));
+});
 
 test('first pass is a holeshot; subsequent passes make laps',()=>{
   const r=new Race(defaultPilots());r.start(1000);
