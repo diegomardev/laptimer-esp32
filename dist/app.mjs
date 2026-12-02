@@ -1,6 +1,6 @@
 import {UsbDevice} from './usb-device.mjs?v=20261202-usb';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers } from './race.mjs?v=20261202-usb';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261202-signal-window';
 import { localize, translate } from './i18n.mjs?v=20261202-usb';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
 import { RfView } from './rf-view.mjs?v=20261202-usb';
@@ -379,7 +379,7 @@ function navigate() {
 function pilotSignalSource(id){
   const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;
   const t=now(),ready=race.status==='ready',at=ready?t:race.elapsed(t),series=race.signalHistory?.series.find(s=>s.pilotId===id&&s.frequency===pilot.frequency),preview=ready?calibrationView.histories.get(`${pilot.id}@${pilot.frequency}`):null;
-  return {pilot,running:race.status==='running',editable:true,finished:race.status==='finished',samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],markers:ready?[]:lapMarkers(race.events,id,Math.max(0,at-20000),at),at,elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
+  return {pilot,running:race.status==='running',editable:true,finished:race.status==='finished',samples:preview?preview.map(s=>[s.at,s.level]):signalWindow(series?.samples,at),markers:ready?[]:lapMarkers(race.events,id,Math.max(0,at-20000),at),at,elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
 }
 function drawCharts() {
   document.querySelectorAll('canvas[data-signal]').forEach(canvas => {

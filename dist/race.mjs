@@ -129,6 +129,14 @@ export function formatTime(ms, decimals = 3) {
 
 export function lapMarkers(events,pilotId,startMs,endMs){return events.filter(e=>e.pilotId===pilotId&&e.accepted&&Number.isFinite(e.lapMs)&&Number.isFinite(e.at)&&e.at>=startMs&&e.at<=endMs);}
 
+// Select by capture time, not sample count: USB and simulation have different rates.
+export function signalWindow(samples=[],endMs,durationMs=20000){
+  const lowerBound=value=>{let lo=0,hi=samples.length;while(lo<hi){const mid=lo+Math.floor((hi-lo)/2);if(samples[mid][0]<value)lo=mid+1;else hi=mid;}return lo;};
+  const start=lowerBound(Math.max(0,endMs-durationMs));
+  let end=lowerBound(endMs);if(end<samples.length&&samples[end][0]===endMs)end++;
+  return samples.slice(start,end);
+}
+
 export function csvCell(value) {
   return `"${String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
 }
