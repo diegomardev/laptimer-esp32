@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balancedGroups,seededGroups,createEvent,saveHeatResult,reopenHeat,lapScore,qualifyingRanking,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot } from '../dist/event.mjs';
-import { Race,defaultPilots,validatePilots } from '../dist/race.mjs';
+import { balancedGroups,seededGroups,createEvent,saveHeatResult,reopenHeat,lapScore,qualifyingRanking,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from '../dist/event.mjs';
+import { Race,defaultPilots,demoPilots,validatePilots } from '../dist/race.mjs';
 const roster=n=>Array.from({length:n},(_,i)=>({id:`p${i+1}`,name:`Pilot ${i+1}`}));
 const event=(n=16,rules={})=>createEvent({practiceHeats:1,qualifyingHeats:Math.ceil(n/4),...rules},roster(n),defaultPilots(),'e');
 const snapshot=(heat,laps=[6000,10000,7000])=>({schema:1,source:'simulation',pilots:heat.pilotIds.map((id,i)=>({id,name:id,laps:laps.map(t=>t+i*100)})),events:[]});
@@ -55,4 +55,46 @@ test('exact ties can be resolved manually before finals',()=>{
 test('running checkpoint recovers accepted and rejected passes without counting downtime',()=>{
  const r=new Race(defaultPilots());r.start(10000);r.pass('p1',11000);r.pass('p1',13000,'manual');r.pass('p1',22000);const s=r.snapshot(24000);
  const recovered=Race.fromCheckpoint(JSON.parse(JSON.stringify(s)));assert.equal(recovered.reason,'interrupted');assert.equal(recovered.elapsed(999999),14000);assert.deepEqual(recovered.pilots[0].laps,[11000]);assert.equal(recovered.events.length,3);assert.equal(recovered.events[1].accepted,false);assert.equal(recovered.pass('p1',999999).accepted,false);
+});
+
+test('heat editor changes entrants, slot order and flight order atomically',()=>{
+ const e=event(8),original=e.qualifying.map(h=>h.id),draft=e.qualifying.map(h=>({id:h.id,pilotIds:[...h.pilotIds]})).reverse();
+ draft[0].pilotIds=['p8','p6','p5',''];draft[1].pilotIds=['p4','p3','p2','p1'];
+ updateHeatProgram(e,'qualifying',draft);assert.deepEqual(e.qualifying.map(h=>h.id),original.reverse());assert.deepEqual(e.qualifying.map(h=>h.number),[1,2]);assert.deepEqual(e.qualifying[0].pilotIds,['p8','p6','p5']);
+ const before=JSON.stringify(e);const bad=structuredClone(draft);bad[0].pilotIds=['p1','p1'];assert.throws(()=>updateHeatProgram(e,'qualifying',bad));assert.equal(JSON.stringify(e),before);
+ bad[0].pilotIds=['unknown'];assert.throws(()=>updateHeatProgram(e,'qualifying',bad));assert.equal(JSON.stringify(e),before);
+ assert.throws(()=>updateHeatProgram(e,'qualifying',[draft[0],draft[0]]));assert.throws(()=>updateHeatProgram(e,'qualifying',draft.slice(1)));
+});
+test('a phase with started or archived attempts keeps its original program',()=>{
+ const e=event(8);const draft=structuredClone(e.qualifying);saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]),'running');
+ assert.equal(canEditProgram(e,'qualifying'),false);assert.throws(()=>updateHeatProgram(e,'qualifying',draft));assert.equal(canEditProgram(e,'practice'),true);
+ reopenHeat(e,e.qualifying[0].id);assert.equal(canEditProgram(e,'qualifying'),false);assert.equal(e.qualifying[0].attempts.length,1);
+});
+test('finals editor allows swaps but preserves every advancing pilot exactly once',()=>{
+ const e=event();qualify(e);createFinals(e);const heats=programHeats(e,'finals');const draft=structuredClone(heats);
+ [draft[0].pilotIds[0],draft[1].pilotIds[0]]=[draft[1].pilotIds[0],draft[0].pilotIds[0]];draft.reverse();updateHeatProgram(e,'finals',draft);
+ assert.deepEqual(e.finals[0].heats[0].pilotIds,draft[0].pilotIds);const before=JSON.stringify(e);draft[0].pilotIds[0]=draft[1].pilotIds[0];assert.throws(()=>updateHeatProgram(e,'finals',draft));assert.equal(JSON.stringify(e),before);
+ assert.equal(canEditProgram(e,'qualifying'),false);
+});
+test('20 demo entrants have stable identities, valid seats and balanced simulated flights',()=>{
+ const p=demoPilots();assert.equal(p.length,20);assert.equal(new Set(p.map(x=>x.id)).size,20);assert.deepEqual(p.map(x=>x.id),demoPilots().map(x=>x.id));
+ assert.doesNotThrow(()=>validatePilots([...defaultPilots(),...p]));
+ const e=createEvent({practiceHeats:5,qualifyingHeats:20},p,defaultPilots(),'demo');assert.equal(e.roster.length,20);assert.equal(e.qualifying.length,20);
+ for(const pilot of p)assert.equal(e.qualifying.filter(h=>h.pilotIds.includes(pilot.id)).length,4);
+ const heat=e.qualifying[0];const active=heat.pilotIds.map((id,i)=>({...p.find(x=>x.id===id),...e.slots[i],id,enabled:true})).reverse();const r=new Race(active);assert.deepEqual(r.pilots.map(x=>x.id),[...heat.pilotIds].reverse());
+});
+
+test('trash retains completed qualifying times and restore returns them to ranking',()=>{
+ const e=event(8),heat=e.qualifying[0];saveHeatResult(e,heat.id,snapshot(heat));const result=structuredClone(heat.result);
+ deleteHeat(e,heat.id);assert.equal(e.qualifying.length,1);assert.equal(e.rules.qualifyingHeats,1);assert.equal(qualifyingRanking(e).find(p=>p.id==='p1').score,null);assert.deepEqual(e.deletedHeats[0].heat.result,result);assert.equal(canEditProgram(e,'qualifying'),false);
+ const restored=JSON.parse(JSON.stringify(e));restoreHeat(restored,heat.id);assert.equal(restored.qualifying[0].id,heat.id);assert.equal(restored.rules.qualifyingHeats,2);assert.deepEqual(restored.qualifying[0].result,result);assert.equal(qualifyingRanking(restored).find(p=>p.id==='p1').score,6000);assert.equal(restored.deletedHeats.length,0);
+});
+test('trash protects running heats and keeps one qualifying heat',()=>{
+ const e=event(8),heat=e.qualifying[0];saveHeatResult(e,heat.id,snapshot(heat),'running');assert.throws(()=>deleteHeat(e,heat.id));
+ deleteHeat(e,e.qualifying[1].id);assert.throws(()=>deleteHeat(e,heat.id));
+ const practice=e.practice[0];deleteHeat(e,practice.id);assert.equal(e.practice.length,0);restoreHeat(e,practice.id);assert.equal(e.practice.length,1);
+});
+test('finals trash is reversible before first start and locks once a heat starts',()=>{
+ const e=event();qualify(e);createFinals(e);const heat=e.finals[0].heats[0];deleteHeat(e,heat.id);assert.equal(e.finals[0].heats.length,3);restoreHeat(e,heat.id);assert.equal(e.finals[0].heats[0].id,heat.id);
+ saveHeatResult(e,heat.id,snapshot(heat));assert.throws(()=>deleteHeat(e,e.finals[0].heats[1].id));assert.throws(()=>deleteHeat(e,e.qualifying[0].id));
 });
