@@ -58,6 +58,18 @@ El selector **Sesión libre / Evento en curso** permite alternar sin perder la p
 
 Al terminar entrenamientos, **Pasar a clasificación** carga la primera manga de clasificación pendiente. Al terminar clasificación o una fase de finales, **Preparar finales** abre el cuadro para generar los cruces o confirmar los clasificados. Las mangas interrumpidas se revisan antes de continuar. La selección de evento y manga se conserva al recargar; una sesión libre no escribe tiempos en el evento. El selector queda bloqueado durante la cuenta atrás y el vuelo.
 
+### Calibrar los participantes de una manga
+
+El panel de Carrera centra el reloj y dispone de cuatro botones en dos filas: **Iniciar / Siguiente manga**, **Repetir manga**, **Seleccionar umbrales** y **Ver mangas**. Exportar CSV está junto a los participantes.
+
+**Seleccionar umbrales** abre una gráfica independiente de cada participante de la parrilla cargada (cuatro en una manga de cuatro). Muestra los últimos 20 segundos, nivel actual, mínimo, pico y cruces de prueba. Puedes pausar las gráficas y ajustar **Entrada** y **Salida** con el control deslizante o el valor numérico; las líneas se actualizan en la gráfica. Entrada detecta un paso y salida rearma la detección, evitando contar varias veces el mismo pico.
+
+Los cambios son un borrador hasta pulsar **Guardar umbrales**. **Descartar cambios** devuelve los valores guardados. Se requiere entrada mayor que salida, entre 0 y 100. Durante una cuenta atrás o manga activa se pueden observar las señales, pero los ajustes quedan bloqueados hasta terminarla.
+
+Los perfiles se conservan en este navegador por **piloto y frecuencia**, se recuperan al cargar otra manga y no se aplican a otro piloto por compartir canal. Una frecuencia nueva necesita su propio ajuste. Si cambia el dron o la potencia, revisa la calibración. Los resultados ya guardados mantienen los umbrales del intento original.
+
+Las señales siguen siendo **simuladas**: la demo utiliza intensidades diferentes por piloto y el simulador cuenta un nuevo cruce solo tras rearmar con el umbral de salida. Los cruces del gráfico de calibración no suman vueltas. La señal real y el guardado en el C5 requieren el firmware pendiente.
+
 ### Editar parrillas y probar con 20 pilotos
 
 En Entrenamientos, Clasificación o una fase de Finales, pulsa **Editar mangas y orden** antes de la primera salida de esa fase. Los desplegables cambian los pilotos de cada manga y su puesto/canal. **Mover antes / Mover después** cambia el orden de las salidas. Los puestos vacíos se eliminan al guardar, con los ocupados en el mismo orden. No se permite repetir un piloto dentro de la misma manga; en finales deben permanecer todos los clasificados exactamente una vez en esa fase. Una fase con tiempos o intentos archivados conserva su programa.
