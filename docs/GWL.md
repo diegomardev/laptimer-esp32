@@ -1,0 +1,55 @@
+# Galicia Whoop League · Top 16 con repesca
+
+En **Evento → Configuración → Formato de finales** se puede elegir eliminación simple o GWL. El formato GWL fija cuatro puestos, dos avances por manga y los 16 mejores de la clasificación por vuelta rápida. El número de vueltas de las finales sigue siendo configurable.
+
+## Parrillas y cruces
+
+Se utiliza el orden de puestos del cuadro GWL facilitado para este proyecto:
+
+| Bloque | Posiciones de clasificación, en orden de puesto |
+| --- | --- |
+| A | 1, 16, 8, 9 |
+| B | 2, 7, 10, 15 |
+| C | 3, 6, 11, 14 |
+| D | 4, 5, 12, 13 |
+
+Los bloques se disputan antes de Winners y Losers. Los puestos siguientes se refieren al resultado de cada manga, no a la clasificación inicial.
+
+| Manga | Puestos de origen |
+| --- | --- |
+| W1 | 1.º A, 1.º C, 2.º B, 2.º D |
+| W2 | 1.º D, 1.º B, 2.º C, 2.º A |
+| L1 | 3.º A, 3.º C, 4.º B, 4.º D |
+| L2 | 4.º A, 3.º B, 4.º C, 3.º D |
+| W3 | 1.º W1, 2.º W1, 1.º W2, 2.º W2 |
+| L3 | 1.º L1, 2.º L2, 3.º W1, 4.º W2 |
+| L4 | 1.º L2, 2.º L1, 3.º W2, 4.º W1 |
+| L5 | 1.º L3, 2.º L3, 1.º L4, 2.º L4 |
+| L6 | 3.º W3, 4.º W3, 1.º L5, 2.º L5 |
+| F1 | 1.º W3, 2.º W3, 1.º L6, 2.º L6 |
+
+L2 sigue el cuadro, según la preferencia del organizador; el texto del reglamento intercambia sus puestos primero y cuarto. Los canales se toman de los puestos configurados al crear el evento. Para reproducir también las frecuencias del cuadro, configurar previamente R1, R2, R6 y R8 en esos cuatro puestos.
+
+Las fases se cargan en orden: A–D; W1/W2/L1/L2; W3/L3/L4; L5; L6; F1 y, cuando corresponda, F2 y F3. Se muestran las parrillas futuras a medida que se conocen sus pilotos. Las flechas distinguen los recorridos de Winners y Losers.
+
+## Gran final
+
+Los cuatro finalistas participan en cada manga. Un piloto procedente de W3 necesita una victoria; uno procedente de L6 necesita dos victorias propias, que pueden ser no consecutivas. Como máximo se disputan tres mangas. F2 y F3 solo se habilitan cuando hacen falta y conservan los mismos cuatro finalistas.
+
+El campeón recibe el primer puesto. Los demás se ordenan por los puntos acumulados en las mangas finales: 4, 3, 2 y 1 por posición. Un empate se resuelve por la vuelta rápida de clasificación; si también coincide, se conserva la posición de clasificación previa.
+
+## Puntos de liga
+
+Por posición final del 1.º al 16.º: **25, 22, 20, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2**.
+
+Para comparar terceros o cuartos de mangas paralelas L1/L2 y L3/L4 se aplica el apartado 5 del reglamento: más vueltas, menor tiempo total de esas vueltas y mejor posición de clasificación. Este apartado específico prevalece sobre la referencia resumida a vuelta rápida de la sección de repesca.
+
+## Incidencias y guardado
+
+- Un empate de llegada en cualquier puesto requiere confirmar el orden completo con el lápiz. No se sortea un cruce por identificador de piloto.
+- Las mangas por vueltas necesitan suficientes pilotos que hayan completado el objetivo para resolver automáticamente el avance. Se puede validar una decisión del organizador desde el orden oficial.
+- Se pueden editar parrillas pendientes o repetir mangas de la fase actual conservando los intentos anteriores. Las fases que ya alimentaron otra fase quedan cerradas.
+- No se pueden eliminar mangas necesarias del cuadro GWL. Para una incidencia se utiliza repetir, corregir el orden o editar la parrilla pendiente.
+- El cuadro, los órdenes oficiales, los resultados y las victorias se incluyen en el guardado habitual del evento, tanto local como en el ESP32 conectado. No hace falta cambiar el firmware 0.3.0 para este formato.
+
+El formato de eliminación simple y los eventos anteriores conservan su comportamiento.

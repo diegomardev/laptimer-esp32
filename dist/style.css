@@ -103,3 +103,22 @@ html[data-theme=light] .pilot-times .current-lap.empty{color:#a1b394}
 #board-storage{grid-column:1/-1;padding:1.5rem}.board-space{display:flex;flex-wrap:wrap;gap:1.5rem}.board-space div{min-width:11rem}.board-space dt{font-size:.875rem;opacity:.75}.board-space dd{margin:.4rem 0;font-family:monospace}.board-sync-actions{display:flex;gap:.75rem;flex-wrap:wrap}.board-conflict{max-width:42rem;padding:2rem;color:var(--text);background:var(--surface)}
 
 .signal-archive-controls{margin:1rem 0 1.5rem;padding-top:1rem;border-top:1px solid var(--line);display:flex;align-items:end;gap:1rem;flex-wrap:wrap}.signal-archive-controls label{display:grid;gap:.5rem;font-size:.875rem;min-width:15rem}.signal-archive-controls select{padding:.65rem;background:var(--bg);color:var(--text);border-radius:.5rem}.signal-archive-controls>span{font-size:.875rem;padding-bottom:.65rem}.signal-archive-controls>p{flex-basis:100%;margin:0}
+
+/* The GWL route retains named races and both winners/losers paths. */
+.gwl-arena{gap:48px;align-items:flex-start;padding:12px 12px 40px;isolation:isolate}
+.gwl-arena .bracket-stage{width:310px;min-width:310px}
+.gwl-lane{display:flex;flex-direction:column;gap:16px}
+.gwl-lane h4{margin:0;font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.gwl-lane.winners h4{color:var(--lime)}
+.gwl-lane.losers h4{color:#d99b6a}
+.gwl-lane .event-heat{position:relative;z-index:1;background:var(--surface)}
+.gwl-arena .bracket-lines{z-index:-1}
+.gwl-arena .gwl-link.losers{stroke:#ad8056;opacity:.65}
+.gwl-final-summary{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:12px 0 24px;color:var(--muted);font-size:13px}
+.gwl-final-summary strong{color:var(--text)}
+.gwl-final-summary [data-user-text]{font-family:ui-monospace,monospace}
+.gwl-stage-heats{display:grid;grid-template-rows:700px auto;align-content:start;gap:32px}
+.gwl-lane.groups{grid-row:1 / span 2}
+.gwl-lane.winners{grid-row:1}
+.gwl-lane.losers{grid-row:2}
+.gwl-lane.final{grid-row:1 / span 2;align-self:center}

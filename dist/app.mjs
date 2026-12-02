@@ -5,11 +5,11 @@ import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261202-store';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261202-signal-window';
-import { localize, translate } from './i18n.mjs?v=20261202-store';
+import { localize, translate } from './i18n.mjs?v=20261202-gwl1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
 import { RfView } from './rf-view.mjs?v=20261202-usb';
-import { EventView } from './event-view.mjs?v=20261202-usb';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-usb';
+import { EventView } from './event-view.mjs?v=20261202-gwl1';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-gwl1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-usb';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
 import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-usb';
@@ -320,14 +320,14 @@ function renderRace() {
   const linked=currentHeat(),eventMode=timerMode==='event',heat=linked?.heat;
   $('#race-mode-label').textContent=eventMode?`Evento · ${heat?(heat.phase==='finals'?finalRoundName(linked.event.finals.find(s=>s.heats.some(h=>h.id===heat.id))):phaseName(heat.phase)):'Finales'}`:race.rules.mode==='race'?'CARRERA POR TIEMPO':'ENTRENAMIENTO LIBRE';
   $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
-  $('#race-name').textContent = eventMode?(heat?`Manga ${heat.number}`:selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
+  $('#race-name').textContent = eventMode?(heat?(heat.gwlCode??`Manga ${heat.number}`):selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
   const state = countdownAt !== null ? 'Cuenta atrás' : heat?.status==='complete'?'Manga completada':race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
   $('#race-state').textContent = state;
   $('#race-state').classList.toggle('running', race.status === 'running');
-  let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.number}`:'Iniciar sesión';
+  let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.gwlCode??heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.gwlCode??heat.number}`:'Iniciar sesión';
   if(eventMode&&!isBusy()&&heat?.status!=='pending'){
     const step=eventRaceStep(selectedTimerEvent(),heat?.id);
-    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':step.kind==='next-round'?`Pasar a ${step.roundName}`:'Preparar finales';
+    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.gwlCode??step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.gwlCode??step.heat.number}`:step.kind==='complete'?'Ver resultado final':step.kind==='next-round'?`Pasar a ${step.roundName}`:'Preparar finales';
   }
   $('#start-race').innerHTML=`<span>${isBusy()?'■':'▶'}</span> <span>${esc(action)}</span>`;
   $('#new-race').textContent='Ver mangas';renderRaceContext();
@@ -338,7 +338,7 @@ function renderRace() {
   const repeatLocked=heat&&(heat.phase==='qualifying'&&linked.event.finals.length||heat.phase==='finals'&&!linked.event.finals.at(-1)?.heats.some(h=>h.id===heat.id));
   $('#repeat-heat').hidden=false;
   $('#repeat-heat').disabled=isBusy()||(eventMode?(!heat?.result||!['complete','interrupted'].includes(heat.status)||Boolean(repeatLocked)):race.status!=='finished');
-  $('#repeat-heat').textContent=eventMode?(heat?`Repetir manga ${heat.number}`:'Repetir manga'):'Repetir sesión';
+  $('#repeat-heat').textContent=eventMode?(heat?`Repetir manga ${heat.gwlCode??heat.number}`:'Repetir manga'):'Repetir sesión';
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
@@ -679,7 +679,7 @@ function tick() {
 
 function reviewSource(selection){
   if(!selection)return null;
-  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate(`Manga ${heat.number}`,language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),futurePilotIds:heat.result.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id),event,heat};}
+  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate((heat.gwlCode??`Manga ${heat.number}`),language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),futurePilotIds:heat.result.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id),event,heat};}
   const snapshot=history.find(h=>h.id===selection.historyId);return snapshot?{snapshot,title:new Date(snapshot.savedAt).toLocaleString(language==='en'?'en-GB':'es-ES'),back:selection.back??'#historial',writable:true,futurePilotIds:snapshot.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id)}:null;
 }
 function openReview(selection){if(!reviewSource(selection))return;reviewSelection=selection;reviewView.open(selection);save();location.hash='revision';}

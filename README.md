@@ -1,10 +1,11 @@
 # Laptimer ESP32
 
 **[Abrir la web / Open the web app](https://diegomardev.github.io/laptimer-esp32/)**
+**Nuevo formato de finales:** Galicia Whoop League · Top 16 con repesca, Winners/Losers y gran final de hasta tres mangas. Se elige en Evento → Configuración. [Funcionamiento y reglas GWL](docs/GWL.md).
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.3.1 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.0 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.

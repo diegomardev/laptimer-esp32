@@ -125,3 +125,9 @@ del usuario se mantienen fuera del repositorio público.
 
 La reconexión reconstruye los tiempos nativos y repone la señal archivada antes
 de guardar ese resultado, evitando que un buffer nuevo vacío oculte su gráfica.
+
+## Formato GWL
+
+`test/gwl.test.mjs` simula el Top 16 completo: bloques y todos los cruces, eliminación y puntuación de los 16 puestos, victoria inmediata desde Winners, dos victorias desde Losers (incluidas no consecutivas), desempates del podio y entre mangas paralelas, incidencias, repeticiones, correcciones de parrilla y recuperación del evento mediante el mismo gzip utilizado por el almacenamiento USB. También comprueba que un evento con menos de 16 tiempos válidos no cree un cuadro parcial.
+
+Verificación de interfaz con datos sintéticos aislados: selector de formato, campos fijos GWL, edición del orden oficial y propagación a los cruces, segunda manga final tras victoria Losers, puntos de liga, traducción y presentación del cuadro. Las pruebas locales no sustituyen carreras reales con todos los drones en pista.
