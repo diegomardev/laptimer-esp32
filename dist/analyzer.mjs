@@ -1,4 +1,4 @@
-import { BANDS } from './bands.mjs?v=20261202-bracket-pilots';
+import { BANDS } from './bands.mjs?v=20261202-event-settings';
 
 // Original, simplified demo model. UI inspiration: Pwn3dP4nd4/FPVDesktopWiFiReceiver.
 // No RF hardware is read and no third-party advisor algorithm is incorporated.

@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-bracket-pilots';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-bracket-pilots';
-import { localize } from './i18n.mjs?v=20261202-bracket-pilots';
+import { BANDS } from './bands.mjs?v=20261202-event-settings';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-event-settings';
+import { localize } from './i18n.mjs?v=20261202-event-settings';
 
 export class RfView {
   constructor(options){
