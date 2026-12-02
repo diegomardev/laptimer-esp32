@@ -59,3 +59,23 @@ test('open crossing at heat end and checkpointed manual passes remain reviewable
  s.pendingManual=[{pilotId:s.pilots[0].id,at:4850,source:'manual'}];const replay=recalculateSignal(s,s.pilots);
  assert.deepEqual(replay.events.map(e=>e.at),[3000,4800,4850]);assert.deepEqual(replay.pendingManual,[]);assert.equal(replay.signalHistory.timing,'peak');
 });
+function twoPilots(){
+ const s=fixture(),second={...defaultPilots()[1],laps:[2990],anchor:null,passes:1};s.pilots.push(second);s.events.push({seq:2,pilotId:second.id,at:2990,source:'simulation',lapMs:2990,accepted:true});
+ s.signalHistory.timing='entry';s.signalHistory.series.push({...structuredClone(s.signalHistory.series[0]),pilotId:second.id,frequency:second.frequency});return s;
+}
+test('applying one pilot preserves every other pilot’s stored times and timing method',async()=>{
+ const {correctedPilotSnapshot,pilotUsesPeakTiming}=await import('../dist/signal-review.mjs'),s=twoPilots(),second=structuredClone(s.pilots[1]),r=correctedPilotSnapshot(s,{...s.pilots[0],enter:50,exit:30},s.pilots[0].id,0);
+ assert.deepEqual(r.pilots[0].laps,[1000,2000]);assert.deepEqual(r.pilots[1],second);assert.equal(r.events.find(e=>e.pilotId===second.id).at,2990);assert.equal(pilotUsesPeakTiming(r,s.pilots[0].id),true);assert.equal(pilotUsesPeakTiming(r,second.id),false);assert.equal(r.corrections[0].pilotId,s.pilots[0].id);assert.deepEqual(s.pilots[0].laps,[3000]);
+ assert.throws(()=>correctedPilotSnapshot(r,{...r.pilots[0],enter:60},r.pilots[0].id,0));
+});
+test('restoring one pilot retains corrections to the other pilot and a flat original audit',async()=>{
+ const {correctedPilotSnapshot,originalPilotSnapshot,pilotCanRestore,pilotUsesPeakTiming}=await import('../dist/signal-review.mjs'),s=twoPilots(),a=s.pilots[0].id,b=s.pilots[1].id;
+ const first=correctedPilotSnapshot(s,{...s.pilots[0],enter:50,exit:30},a),second=correctedPilotSnapshot(first,{...first.pilots[1],enter:50,exit:30},b),restored=originalPilotSnapshot(second,a,2);
+ assert.deepEqual(restored.pilots[0],s.pilots[0]);assert.deepEqual(restored.pilots[1],second.pilots[1]);assert.equal(pilotUsesPeakTiming(restored,a),false);assert.equal(pilotUsesPeakTiming(restored,b),true);assert.equal(pilotCanRestore(restored,a),false);assert.equal(pilotCanRestore(restored,b),true);assert.equal(restored.corrections.length,3);assert.equal(restored.corrections[2].previous.corrections,undefined);
+ assert.throws(()=>originalPilotSnapshot(restored,a,2));
+});
+test('pilot-only heat corrections obey closed phases and invalidate current final advancement',()=>{
+ const s=twoPilots(),heat={id:'h',status:'complete',phase:'finals',result:s,advancers:['p1']},event={finals:[{heats:[heat]}],champion:'p1'};
+ applyHeatReview(event,heat,{...s.pilots[0],enter:50,exit:30},0,s.pilots[0].id);assert.deepEqual(heat.result.pilots[1],s.pilots[1]);assert.equal(heat.advancers,undefined);assert.equal(event.champion,undefined);
+ event.finals.push({heats:[]});assert.throws(()=>applyHeatReview(event,heat,heat.result.pilots[0],1,s.pilots[0].id));
+});
