@@ -1,10 +1,12 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-repeat-heat';
-import { localize, translate } from './i18n.mjs?v=20261202-repeat-heat';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-repeat-heat';
-import { RfView } from './rf-view.mjs?v=20261202-repeat-heat';
-import { EventView } from './event-view.mjs?v=20261202-repeat-heat';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-repeat-heat';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-repeat-heat';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-calibration';
+import { localize, translate } from './i18n.mjs?v=20261202-calibration';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-calibration';
+import { RfView } from './rf-view.mjs?v=20261202-calibration';
+import { EventView } from './event-view.mjs?v=20261202-calibration';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-calibration';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-calibration';
+import { readProfiles,withCalibration,saveCalibration,SignalGate,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-calibration';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-calibration';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -22,6 +24,8 @@ let timerMode=saved.activeSession?.snapshot?(saved.activeSession.linkedHeat?'eve
 let linkedHeat=timerMode==='event'?eventCursor:null;
 let lastSelectedEventId=eventStore.activeId;
 let raceSessionId=crypto.randomUUID();
+let calibrationProfiles=readProfiles(saved.calibrationProfiles);
+let signalGates=new Map();
 let mirrorErrorShown=false;
 let language = saved.language === 'en' ? 'en' : 'es';
 let theme = ['light','dark'].includes(saved.theme) ? saved.theme : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
@@ -57,7 +61,7 @@ let audio;
 
 function save() {
   const activeSession=race.status==='running'?{id:raceSessionId,snapshot:race.snapshot(now()),startedAt:raceStartedWall,linkedHeat}:null;
-  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,timerContext:{mode:timerMode,cursor:eventCursor},savedSeq:++savedSeq});
+  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,calibrationProfiles,timerContext:{mode:timerMode,cursor:eventCursor},savedSeq:++savedSeq});
   let localOk=true;
   try { localStorage.setItem(storageKey,JSON.stringify(data)); }catch{localOk=false;}
   const status=$('#event-save-state');if(status)status.textContent=translate('Guardando…',language);
@@ -70,7 +74,8 @@ function save() {
   });
 }
 function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
-function timerPilots(){const linked=currentHeat();return linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots;}
+function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots).map(p=>withCalibration(p,calibrationProfiles));}
+function calibrationPilots(){return race.pilots.map(p=>withCalibration(p,calibrationProfiles));}
 function sessionRules(){const linked=currentHeat();return {...settings,...(linked?.heat?{mode:linked.heat.phase==='practice'?'training':'race'}:{})};}
 function checkpointHeat(status='running'){
   const linked=currentHeat();if(linked?.heat)saveHeatResult(linked.event,linked.heat.id,race.snapshot(now()),status);
@@ -145,6 +150,7 @@ function speak(pilot, time) {
   speechSynthesis.speak(speech);
 }
 function setupSchedule() {
+  signalGates=new Map(race.pilots.map(p=>[p.id,new SignalGate(p)]));
   schedule = new Map(race.pilots.map((p, i) => [p.id, { due: race.startedAt + 3000 + i * 850, period: 13200 + i * 1850, cycle: 0 }]));
 }
 function begin() {
@@ -165,15 +171,12 @@ function begin() {
   renderRace();
 }
 function newRace() {
-  if(timerMode==='event'){if(!isBusy())showEventProgram();return;}
-  if (isBusy()) { toast('Detén o cancela la sesión antes de crear otra.'); return; }
-  linkedHeat=null;
-  try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
-  countdownAt = null; archived = false; flashUntil.clear();
-  renderRace(); toast('Nueva sesión preparada.');
+  if(timerMode==='event')showEventProgram();
+  else{eventView.tab=selectedTimerEvent()?'practice':'setup';eventView.render();location.hash='evento';}
 }
 function repeatCurrentHeat(){
   if(isBusy()){toast('Termina la manga antes de repetirla.');return;}
+  if(timerMode!=='event'){if(race.status!=='finished')return;race=new Race(timerPilots(),sessionRules());archived=false;countdownAt=null;flashUntil.clear();save();renderRace();return;}
   const linked=currentHeat();if(!linked?.heat?.result)return;
   try{
     reopenHeat(linked.event,linked.heat.id);
@@ -222,13 +225,13 @@ function renderRace() {
     action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':'Preparar finales';
   }
   $('#start-race').innerHTML=`<span>${isBusy()?'■':'▶'}</span> <span>${esc(action)}</span>`;
-  $('#new-race').textContent=eventMode?'Ver programa':'Nueva sesión';renderRaceContext();
+  $('#new-race').textContent='Ver mangas';renderRaceContext();
   $('#start-race').classList.toggle('danger', isBusy());
-  $('#new-race').disabled = isBusy();
+  $('#new-race').disabled = !eventStore.events.length;
   const repeatLocked=heat&&(heat.phase==='qualifying'&&linked.event.finals.length||heat.phase==='finals'&&!linked.event.finals.at(-1)?.heats.some(h=>h.id===heat.id));
-  $('#repeat-heat').hidden=!eventMode||!heat?.result||!['complete','interrupted'].includes(heat.status)||Boolean(repeatLocked);
-  $('#repeat-heat').disabled=isBusy();
-  $('#repeat-heat').textContent=heat?`Repetir manga ${heat.number}`:'Repetir manga';
+  $('#repeat-heat').hidden=false;
+  $('#repeat-heat').disabled=isBusy()||(eventMode?(!heat?.result||!['complete','interrupted'].includes(heat.status)||Boolean(repeatLocked)):race.status!=='finished');
+  $('#repeat-heat').textContent=eventMode?(heat?`Repetir manga ${heat.number}`:'Repetir manga'):'Repetir sesión';
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
@@ -277,10 +280,7 @@ function renderPilots() {
   }).join('');
   localize(document.body,language);
 }
-function renderCalibration() {
-  $('#calibration-cards').innerHTML = pilots.filter(p=>p.enabled).map(p=>`<article class="panel calibration-card" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><h2 class="pilot-name" data-user-text>${esc(p.name)}</h2><span class="channel-tag">${channelName(p)} · ${p.frequency} MHz</span></div><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal y umbrales simulados de ${esc(p.name)}"></canvas><div class="thresholds"><label>Entrada <output id="enter-${esc(p.id)}">${p.enter}</output><input type="range" min="1" max="100" value="${p.enter}" data-threshold="enter" data-id="${esc(p.id)}"></label><label>Salida <output id="exit-${esc(p.id)}">${p.exit}</output><input type="range" min="0" max="99" value="${p.exit}" data-threshold="exit" data-id="${esc(p.id)}"></label></div><p class="calibration-note">Umbrales de demostración. La detección automática del simulador usa estos valores en la siguiente sesión.</p></article>`).join('');
-  drawCharts();
-}
+function renderCalibration(){calibrationView.render();}
 function renderHistory() {
   $('#export-history').disabled = !history.length;
   $('#history-list').innerHTML = history.length ? history.map(h=>{
@@ -345,6 +345,7 @@ function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-sim
 $('#start-race').addEventListener('click',begin);
 $('#new-race').addEventListener('click',newRace);
 $('#repeat-heat').addEventListener('click',repeatCurrentHeat);
+$('#select-thresholds').addEventListener('click',()=>{location.hash='calibracion';});
 $('#race-context-mode').addEventListener('change',e=>{
   if(isBusy()){renderRaceContext();return;}
   if(e.target.value==='event'){timerMode='event';syncTimerContext(true);}
@@ -400,12 +401,6 @@ $('#pilot-editor').addEventListener('click',e=>{
   try {validatePilots(next);}catch(error){toast(error.message);return;}
   pilots=next;save();renderPilots();if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
 });
-$('#calibration-cards').addEventListener('input',e=>{
-  const field=e.target.dataset.threshold,id=e.target.dataset.id;if(!field)return;
-  const p=pilots.find(p=>p.id===id);let value=Number(e.target.value);
-  value=field==='enter'?Math.max(p.exit+1,value):Math.min(p.enter-1,value);
-  p[field]=value;e.target.value=value;$(`#${field}-${CSS.escape(id)}`).textContent=value;save();drawCharts();
-});
 $('#settings-form').addEventListener('submit',e=>{
   e.preventDefault();const f=e.currentTarget;
   settings={mode:f.elements.mode.value,durationMs:Number(f.elements.duration.value)*1000,minLapMs:Number(f.elements.minLap.value)*1000,startMode:f.elements.startMode.value,voice:f.elements.voice.checked};
@@ -420,8 +415,8 @@ $('#history-list').addEventListener('click',e=>{
   detail.hidden=false;view.textContent='Ocultar vueltas';
 });
 window.addEventListener('hashchange',navigate);
-window.addEventListener('resize',()=>{drawCharts();rfView.draw();eventView.drawConnections();});
-$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderRace();renderHistory();rfView.render();eventView.render();applyPreferences();});
+window.addEventListener('resize',()=>{drawCharts();rfView.draw();eventView.drawConnections();calibrationView.draw();});
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderRace();renderHistory();rfView.render();eventView.render();if(currentPage==='calibracion')renderCalibration();applyPreferences();});
 $('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();});
 
 function tick() {
@@ -438,20 +433,22 @@ function tick() {
       const p=race.pilots.filter(p=>schedule.get(p.id)?.due+450<=t).sort((a,b)=>schedule.get(a.id).due-schedule.get(b.id).due)[0];
       if(!p)break;
       const s=schedule.get(p.id);
-        // A synthetic crossing peaks at 94 and returns to a baseline of 22.
-        // Real RSSI processing will be supplied by the device, not this model.
-        if(p.enter<=94&&p.exit>=23){addPass(p.id,s.due);changed=true;}
+        const levels=simulationLevels(p),gate=signalGates.get(p.id);
+        // Replay an ideal synthetic pulse; only a rising entry after rearming counts.
+        for(const level of [levels.floor,levels.peak,levels.floor])if(gate.sample(level)){addPass(p.id,s.due);changed=true;}
         s.cycle++;s.due+=s.period+Math.sin(s.cycle*2.7)*1300;
         if(s.cycle>=10000){race.stop(s.due,'limit');changed=true;break;}
     }
     race.tick(t);
     if(race.status==='finished'){finish();changed=true;}
   }
+  const calibrationFrames=[];
   for(const [i,p]of pilots.entries()){
     const s=schedule.get(p.id),distance=s&&race.status==='running'?s.due-t:((t/1000+i*2)%17-9)*1000;
-    const level=Math.min(96,22+72*Math.exp(-((distance/650)**2))+Math.sin(t*.009+i)*1.8+Math.cos(t*.017+i)*1.2);
-    const trace=traces.get(p.id)??Array(100).fill(22);trace.push(level);if(trace.length>100)trace.shift();traces.set(p.id,trace);lastLevels.set(p.id,level);
+    const level=simulatedPilotLevel(p,distance,t);
+    const trace=traces.get(p.id)??Array(100).fill(22);trace.push(level);if(trace.length>100)trace.shift();traces.set(p.id,trace);lastLevels.set(p.id,level);if(race.pilots.some(r=>r.id===p.id))calibrationFrames.push({pilot:race.pilots.find(r=>r.id===p.id),level});
   }
+  calibrationView.capture(calibrationFrames);
   if(changed)renderRace();
   updateClock(t);
   updateCurrentLaps(t);
@@ -460,6 +457,12 @@ function tick() {
   localize(document.body,language);
 }
 
+const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
+  if(isBusy())throw new Error('Termina la manga antes de guardar umbrales.');
+  const result=saveCalibration(calibrationProfiles,pilots,calibrationPilots(),drafts);calibrationProfiles=result.profiles;pilots=result.pilots;
+  if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}
+  save();renderRace();
+}});
 const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getPilots:()=>pilots,busy:isBusy,notify:toast,applyPicks:picks=>{
   const active=pilots.filter(p=>p.enabled);
   const next=pilots.map(p=>{const i=active.findIndex(a=>a.id===p.id);return i<0?p:selectBandChannel(p,picks[i].band,picks[i].channel);});
@@ -469,7 +472,7 @@ const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getP
   toast('Canales sugeridos aplicados a los pilotos activos.');
 }});
 function getSeatChannels(capacity){
-  const slots=pilots.filter(p=>p.enabled).slice(0,capacity).map(p=>({...p}));
+  const slots=pilots.filter(p=>p.enabled).slice(0,capacity).map(p=>({...p,...DEFAULT_THRESHOLDS}));
   for(const frequency of [5658,5732,5806,5880,...CHANNELS]){
     if(slots.length>=capacity)break;
     if(!slots.some(p=>p.frequency===frequency))slots.push({frequency,enter:72,exit:56});
@@ -478,7 +481,7 @@ function getSeatChannels(capacity){
 }
 function prepareHeat(event,heat){
   if(heat.result||heat.status!=='pending')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
-  const entries=heat.pilotIds.map((id,index)=>({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true}));
+  const entries=heat.pilotIds.map((id,index)=>withCalibration({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true},calibrationProfiles));
   const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
   for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
   validatePilots(next);pilots=next;timerMode='event';eventStore.activeId=event.id;lastSelectedEventId=event.id;linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};
