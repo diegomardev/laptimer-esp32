@@ -146,3 +146,23 @@ test('final lap target is editable in the saved event before a round starts and 
  const a=e.finals[0].heats[0];saveHeatResult(e,a.id,snapshot(a),'running');assert.throws(()=>setFinalLapTarget(e,4));saveHeatResult(e,a.id,snapshot(a));saveHeatResult(e,e.finals[0].heats[1].id,snapshot(e.finals[0].heats[1]));nextFinalStage(e);setFinalLapTarget(e,4);assert.equal(e.finals[0].finalLaps,2);assert.equal(e.finals[1].finalLaps,4);assert.equal(e.rules.finalLaps,4);
  for(const n of [0,101,1.2,NaN])assert.throws(()=>setFinalLapTarget(e,n));
 });
+
+test('the next round immediately shows known advancers in their eventual seats',()=>{
+ const e=event(20);qualify(e);createFinals(e);const [a,b]=e.finals[0].heats;
+ saveHeatResult(e,a.id,snapshot(a));saveHeatResult(e,b.id,snapshot(b));const before=JSON.stringify(e),preview=bracketPreview(e);
+ assert.deepEqual(preview[1].heats[0].pilotIds,[...a.advancers,...b.advancers]);assert.ok(preview[1].heats.slice(1).flatMap(h=>h.pilotIds).every(id=>id===null));assert.equal(preview[1].ready,false);assert.equal(JSON.stringify(e),before);
+ for(const h of e.finals[0].heats.slice(2))saveHeatResult(e,h.id,snapshot(h));const ready=bracketPreview(e)[1];assert.equal(ready.ready,true);assert.ok(ready.heats[1].sourceHeatIds.length>=2);nextFinalStage(e);assert.deepEqual(e.finals[1].heats.map(h=>h.pilotIds),ready.heats.map(h=>h.pilotIds));
+});
+test('correcting or repeating a source heat updates the displayed next-round pilots',()=>{
+ const e=event(8);qualify(e);createFinals(e);const h=e.finals[0].heats[0];saveHeatResult(e,h.id,snapshot(h));confirmAdvancers(e,h.id,h.pilotIds.slice(-2));assert.deepEqual(bracketPreview(e)[1].heats[0].pilotIds.slice(0,2),h.pilotIds.slice(-2));reopenHeat(e,h.id);assert.ok(bracketPreview(e)[1].heats[0].pilotIds.every(id=>id===null));
+});
+test('a pending heat is individually editable after another heat has flown',async()=>{
+ const {updateSingleHeat,canEditHeat}=await import('../dist/event.mjs'),e=event(8),a=e.qualifying[0],b=e.qualifying[1];saveHeatResult(e,a.id,snapshot(a));const original=JSON.stringify(a);assert.equal(canEditProgram(e,'qualifying'),false);assert.equal(canEditHeat(e,b.id),true);updateSingleHeat(e,b.id,['p8','p6','']);assert.deepEqual(b.pilotIds,['p8','p6']);assert.equal(JSON.stringify(a),original);
+ const before=JSON.stringify(e);for(const ids of [['p1','p1'],['unknown'],[]])assert.throws(()=>updateSingleHeat(e,b.id,ids));assert.equal(JSON.stringify(e),before);assert.throws(()=>updateSingleHeat(e,a.id,['p1']));
+});
+test('individual final edits atomically swap pending pilots without changing completed heats',async()=>{
+ const {updateSingleHeat}=await import('../dist/event.mjs'),e=event();qualify(e);createFinals(e);const [done,a,b]=e.finals[0].heats;saveHeatResult(e,done.id,snapshot(done));const finished=JSON.stringify(done),originalIds=e.finals[0].heats.flatMap(h=>h.pilotIds).sort(),displaced=a.pilotIds[0],incoming=b.pilotIds[0],next=[incoming,...a.pilotIds.slice(1)];
+ updateSingleHeat(e,a.id,next);assert.equal(b.pilotIds[0],displaced);assert.deepEqual(e.finals[0].heats.flatMap(h=>h.pilotIds).sort(),originalIds);assert.equal(JSON.stringify(done),finished);
+ const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,a.id,[done.pilotIds[0],...a.pilotIds.slice(1)]));assert.equal(JSON.stringify(e),before);assert.throws(()=>updateSingleHeat(e,a.id,a.pilotIds.slice(1)));
+ reopenHeat(e,done.id);const archived=JSON.stringify(done.attempts[0]);updateSingleHeat(e,done.id,[...done.pilotIds].reverse());assert.equal(JSON.stringify(done.attempts[0]),archived);
+});
