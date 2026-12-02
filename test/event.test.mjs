@@ -166,3 +166,29 @@ test('individual final edits atomically swap pending pilots without changing com
  const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,a.id,[done.pilotIds[0],...a.pilotIds.slice(1)]));assert.equal(JSON.stringify(e),before);assert.throws(()=>updateSingleHeat(e,a.id,a.pilotIds.slice(1)));
  reopenHeat(e,done.id);const archived=JSON.stringify(done.attempts[0]);updateSingleHeat(e,done.id,[...done.pilotIds].reverse());assert.equal(JSON.stringify(done.attempts[0]),archived);
 });
+
+function qualifyUnique(e){for(const h of e.qualifying){const s=snapshot(h);s.pilots.forEach(p=>p.laps=[1000+Number(p.id.slice(1))*10]);saveHeatResult(e,h.id,s);}}
+test('the event can be renamed and rescored in place while qualifying, retaining recorded times',async()=>{
+ const {updateEventRules,eventConfigLocks}=await import('../dist/event.mjs'),e=event(8),h=e.qualifying[0];saveHeatResult(e,h.id,snapshot(h));const result=JSON.stringify(h.result),ids=e.qualifying.map(h=>h.id);updateEventRules(e,{name:'Edited event',lapCount:2,finalists:4});assert.equal(e.id,'e');assert.equal(e.rules.name,'Edited event');assert.deepEqual(e.qualifying.map(h=>h.id),ids);assert.equal(JSON.stringify(h.result),result);assert.equal(eventConfigLocks(e).program,true);assert.equal(qualifyingRanking(e)[0].score,13000);
+ const before=JSON.stringify(e);assert.throws(()=>updateEventRules(e,{capacity:3}));assert.throws(()=>updateEventRules(e,{qualifyingHeats:3}));assert.equal(JSON.stringify(e),before);
+});
+test('pre-start settings resize pending heats and archive grids when capacity changes',async()=>{
+ const {updateEventRules}=await import('../dist/event.mjs'),e=event(8);e.qualifying[0].pilotIds.reverse();const original=[...e.qualifying[0].pilotIds];updateEventRules(e,{qualifyingHeats:3,practiceHeats:0});assert.deepEqual(e.qualifying[0].pilotIds,original);assert.equal(e.qualifying.length,3);assert.equal(e.deletedHeats.length,1);
+ updateEventRules(e,{capacity:3,advance:2},defaultPilots());assert.ok(e.qualifying.every(h=>h.pilotIds.length<=3));assert.equal(new Set([...e.qualifying,...e.deletedHeats.map(r=>r.heat)].map(h=>h.id)).size,e.qualifying.length+e.deletedHeats.length);
+});
+test('the finals field selects the top N and keeps all valid pilots as the default',async()=>{
+ const {updateEventRules,finalistSelection}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);assert.equal(finalistSelection(e).selected.length,20);updateEventRules(e,{finalists:16});assert.equal(bracketPreview(e)[0].heats.length,4);createFinals(e);assert.deepEqual(e.seedOrder,roster(16).map(p=>p.id));assert.deepEqual(e.finals[0].heats[0].pilotIds,['p1','p5','p9','p13']);assert.throws(()=>updateEventRules(e,{finalists:8}));assert.doesNotThrow(()=>updateEventRules(e,{name:'Same results'}));
+});
+test('an exact tie at the qualifying cutoff requires explicit ordering',async()=>{
+ const {updateEventRules,finalistSelection}=await import('../dist/event.mjs'),e=event(4);const h=e.qualifying[0],s=snapshot(h);s.pilots.forEach(p=>p.laps=[6000]);saveHeatResult(e,h.id,s);updateEventRules(e,{finalists:2});assert.equal(finalistSelection(e).unresolvedTie,true);assert.throws(()=>createFinals(e));moveTiedPilot(e,'p3',-1);assert.equal(finalistSelection(e).unresolvedTie,false);createFinals(e);assert.deepEqual(e.seedOrder,['p1','p3']);
+});
+test('completed heat order follows scoring or finish order and retains the original seats',async()=>{
+ const {heatResultOrder}=await import('../dist/event.mjs'),e=event(4),h=e.qualifying[0],s=snapshot(h);s.pilots.forEach((p,i)=>p.laps=i===0?[5000,90000]:[6000+i*100,6000+i*100]);saveHeatResult(e,h.id,s);assert.equal(heatResultOrder(e,h)[0].id,'p1');e.rules.lapCount=2;assert.equal(heatResultOrder(e,h)[0].id,'p2');
+ const final={...h,phase:'finals',result:{rules:{mode:'laps',targetLaps:2},pilots:h.pilotIds.map((id,i)=>({id,laps:i===2?[2000]:[5000,5000],finishedAt:[13000,10000,null,12000][i]}))}};assert.deepEqual(heatResultOrder(e,final).map(r=>r.id),['p2','p4','p1','p3']);assert.deepEqual(heatResultOrder(e,final).map(r=>r.seat),[1,3,0,2]);
+});
+test('a fully populated next-round heat can be edited before all source heats finish',async()=>{
+ const {updateProjectedHeat}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);createFinals(e);for(const h of e.finals[0].heats.slice(0,2))saveHeatResult(e,h.id,snapshot(h));let preview=bracketPreview(e)[1];assert.equal(preview.ready,false);const chosen=[...preview.heats[0].pilotIds].reverse();updateProjectedHeat(e,1,0,chosen);assert.equal(e.finals.length,1);assert.deepEqual(bracketPreview(JSON.parse(JSON.stringify(e)))[1].heats[0].pilotIds,chosen);assert.throws(()=>updateProjectedHeat(e,1,1,['p1']));for(const h of e.finals[0].heats.slice(2))saveHeatResult(e,h.id,snapshot(h));assert.deepEqual(bracketPreview(e)[1].heats[0].pilotIds,chosen);nextFinalStage(e);assert.deepEqual(e.finals[1].heats[0].pilotIds,chosen);
+});
+test('source result changes invalidate only the saved next-round draft when its entrants change',async()=>{
+ const {updateProjectedHeat}=await import('../dist/event.mjs'),e=event(16);qualifyUnique(e);createFinals(e);for(const h of e.finals[0].heats.slice(0,2))saveHeatResult(e,h.id,snapshot(h));const h=e.finals[0].heats[0],chosen=[...bracketPreview(e)[1].heats[0].pilotIds].reverse();updateProjectedHeat(e,1,0,chosen);confirmAdvancers(e,h.id,h.pilotIds.slice(-2));assert.equal(e.pendingFinalEdits,undefined);assert.deepEqual(bracketPreview(e)[1].heats[0].pilotIds.slice(0,2),h.pilotIds.slice(-2));
+});
