@@ -58,11 +58,21 @@ El selector **Sesión libre / Evento en curso** permite alternar sin perder la p
 
 Al terminar entrenamientos, **Pasar a clasificación** carga la primera manga de clasificación pendiente. Al terminar clasificación o una fase de finales, **Preparar finales** abre el cuadro para generar los cruces o confirmar los clasificados. Las mangas interrumpidas se revisan antes de continuar. La selección de evento y manga se conserva al recargar; una sesión libre no escribe tiempos en el evento. El selector queda bloqueado durante la cuenta atrás y el vuelo.
 
+### Revisar la señal de una manga ya disputada
+
+**Revisar señal y vueltas** aparece en Carrera después de terminar y en las fichas de mangas con resultados. También se puede abrir desde el historial de sesiones terminadas. Esta vista no tiene entrada propia en el menú lateral: cada revisión corresponde a una manga concreta.
+
+Cada piloto ocupa una fila completa, con una gráfica de todo el tiempo desde la salida al final, marcas de los pasos y sus vueltas. Ajustar entrada y salida recalcula una vista previa sobre las muestras guardadas, con las mismas reglas de salida y vuelta mínima. Los pasos manuales se mantienen. **Aplicar corrección a esta manga** actualiza sus tiempos y la clasificación que aún esté abierta; el resultado anterior queda archivado en una lista de correcciones. **Restaurar resultado original** permite volver al primer resultado. Los intentos repetidos y sus correcciones se conservan.
+
+Guardar los umbrales para próximas mangas es opcional, con una casilla independiente. La clasificación con finales ya creadas y las fases de finales anteriores solo admiten consulta y vista previa; no se modifican cruces ya cerrados. Una corrección en la fase final actual obliga a confirmar de nuevo los clasificados o el ganador.
+
+Desde esta versión se registra la señal simulada completa a 10 Hz. Se guarda junto a cada manga y se actualiza el punto de recuperación como máximo cada dos segundos y en cada paso. **Las mangas antiguas no contienen esa señal completa y no se puede reconstruir**: muestran sus tiempos, pero no permiten recalcular desde señal. Una captura incompleta tampoco permite aplicar una corrección. El firmware del C5 aún está pendiente.
+
 ### Calibrar los participantes de una manga
 
-El panel de Carrera centra el reloj y dispone de cuatro botones en dos filas: **Iniciar / Siguiente manga**, **Repetir manga**, **Seleccionar umbrales** y **Ver mangas**. Exportar CSV está junto a los participantes.
+El panel de Carrera centra el reloj y dispone de cuatro botones en dos filas: **Iniciar / Siguiente manga**, **Repetir manga**, **Revisar señal y vueltas** y **Ver mangas**. Exportar CSV está junto a los participantes.
 
-**Seleccionar umbrales** abre una gráfica independiente de cada participante de la parrilla cargada (cuatro en una manga de cuatro). Muestra los últimos 20 segundos, nivel actual, mínimo, pico y cruces de prueba. Puedes pausar las gráficas y ajustar **Entrada** y **Salida** con el control deslizante o el valor numérico; las líneas se actualizan en la gráfica. Entrada detecta un paso y salida rearma la detección, evitando contar varias veces el mismo pico.
+La sección **Calibración** del menú mantiene el ajuste previo a la salida, con una gráfica independiente de cada participante de la parrilla cargada (cuatro en una manga de cuatro). Muestra los últimos 20 segundos, nivel actual, mínimo, pico y cruces de prueba. Puedes pausar las gráficas y ajustar **Entrada** y **Salida** con el control deslizante o el valor numérico; las líneas se actualizan en la gráfica. Entrada detecta un paso y salida rearma la detección, evitando contar varias veces el mismo pico.
 
 Los cambios son un borrador hasta pulsar **Guardar umbrales**. **Descartar cambios** devuelve los valores guardados. Se requiere entrada mayor que salida, entre 0 y 100. Durante una cuenta atrás o manga activa se pueden observar las señales, pero los ajustes quedan bloqueados hasta terminarla.
 
