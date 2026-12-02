@@ -29,7 +29,7 @@ export class Race {
     if(!Array.isArray(snapshot?.events)||!Number.isFinite(snapshot.elapsedMs)||snapshot.elapsedMs<0)throw new Error('Invalid checkpoint');
     const race=new Race(snapshot.pilots,snapshot.rules);race.start(0);
     for(const event of snapshot.events){if(!Number.isFinite(event.at)||event.at<0||event.at>snapshot.elapsedMs)throw new Error('Invalid checkpoint event');race.pass(event.pilotId,event.at,event.source);}
-    race.stop(snapshot.elapsedMs,'interrupted');race.reason='interrupted';return race;
+    race.stop(snapshot.elapsedMs,'interrupted');race.reason='interrupted';race.signalHistory=snapshot.signalHistory?structuredClone(snapshot.signalHistory):null;return race;
   }
   constructor(pilots, rules = {}) {
     this.rules = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', ...rules };
@@ -40,6 +40,7 @@ export class Race {
     this.status = 'ready';
     this.startedAt = null;
     this.stoppedAt = null;
+    this.signalHistory=null;
     this.events = [];
     this.seen = new Set();
     this.nextSeq = 0;
@@ -109,7 +110,7 @@ export class Race {
   snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
     return { schema: 1, source: 'simulation', rules: { ...this.rules }, status: this.status,
       elapsedMs: this.elapsed(now),
-      reason: this.reason, pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
+      reason: this.reason, ...(this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
   }
 }
 

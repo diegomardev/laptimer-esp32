@@ -1,4 +1,29 @@
 const pairs = [
+ ["Revisión de señal y vueltas", "Signal and lap review"],
+ ["Revisar señal y vueltas", "Review signal and laps"],
+ ["Abre una manga disputada desde Carrera o Mangas.", "Open a completed heat from Race or Heats."],
+ ["REVISIÓN DE MANGA", "HEAT REVIEW"],
+ ["Señal completa desde la salida hasta el final de la manga.", "Full signal from the start to the end of the heat."],
+ ["Volver", "Back"],
+ ["Ajusta los umbrales para recalcular las vueltas de esta manga. Los pasos manuales se mantienen. El resultado cambia solo al aplicar la corrección.", "Adjust thresholds to recalculate this heat’s laps. Manual passes are retained. The result changes only when you apply the correction."],
+ ["Esta manga no tiene un histórico completo de señal. Se registra en las nuevas mangas a partir de esta versión.", "This heat has no complete signal history. New heats record it from this version onwards."],
+ ["Esta manga no tiene un histórico completo de señal.", "This heat has no complete signal history."],
+ ["Esta fase está cerrada. La revisión es de solo lectura.", "This round is closed. Review is read-only."],
+ ["Vueltas guardadas", "Saved laps"],
+ ["Vista previa", "Preview"],
+ ["Señal", "Signal"],
+ ["Marcas verticales: pasos detectados", "Vertical markers: detected passes"],
+ ["Umbrales guardados", "Saved thresholds"],
+ ["Vista previa · sin aplicar", "Preview · not applied"],
+ ["Usar también estos umbrales en próximas mangas", "Also use these thresholds in future heats"],
+ ["Restaurar resultado original", "Restore original result"],
+ ["Aplicar corrección a esta manga", "Apply correction to this heat"],
+ ["Corrección guardada. El resultado original se conserva.", "Correction saved. The original result is retained."],
+ ["Resultado original restaurado.", "Original result restored."],
+ ["El resultado ha cambiado. Abre de nuevo la revisión.", "The result has changed. Reopen the review."],
+ ["No hay una corrección anterior.", "There is no earlier correction."],
+ ["Termina la manga en pista antes de aplicar correcciones.", "End the current heat before applying corrections."],
+ ["Sin histórico de señal", "No signal history"],
  ["Ver mangas", "View heats"],
  ["Repetir sesión", "Repeat session"],
  ["Seleccionar umbrales", "Set signal thresholds"],
@@ -123,6 +148,7 @@ export function translate(text, language) {
     .replace(/^(\d+) pilotos$/, '$1 pilots')
     .replace(/^(\d+) pilotos · (\d+) vueltas$/, '$1 pilots · $2 laps')
     .replace(/^(.*) s de sesión$/, '$1 s session time')
+    .replace(/^Histórico completo de señal de (.*)$/, 'Complete signal history for $1')
     .replace(/^Señal y umbrales simulados de (.*)$/, 'Simulated signal and thresholds for $1')
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
     .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')

@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-calibration';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-calibration';
-import { localize } from './i18n.mjs?v=20261202-calibration';
+import { BANDS } from './bands.mjs?v=20261202-signal-review';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-signal-review';
+import { localize } from './i18n.mjs?v=20261202-signal-review';
 
 export class RfView {
   constructor(options){

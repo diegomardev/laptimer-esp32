@@ -6,7 +6,7 @@
   <meta name="description" content="Laptimer FPV para ESP32-C5. Configura tus pilotos, calibra la señal y prueba carreras con el simulador.">
   <title>Laptimer ESP32 · Cronometraje FPV</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=20261202-calibration">
+  <link rel="stylesheet" href="./style.css?v=20261202-signal-review">
 </head>
 <body>
   <aside class="sidebar">
@@ -33,12 +33,13 @@
         <div class="session-panel">
           <div class="session-info"><span class="section-label" id="race-mode-label">ENTRENAMIENTO LIBRE</span><h2 id="race-name">Una nueva oportunidad.</h2><div class="session-meta"><span id="active-count">4 pilotos</span><span>·</span><span id="start-label">Inicio al primer paso</span></div><span class="state-pill" id="race-state">Preparado</span></div>
           <div class="timer-block"><span id="timer-label">TIEMPO DE SESIÓN</span><div class="race-clock" id="race-clock" aria-label="Tiempo de sesión">00:00<span>.0</span></div><div class="timer-note" id="timer-note">Pulsa iniciar y despega.</div></div>
-          <div class="session-controls"><button class="button primary" id="start-race"><span>▶</span> Iniciar sesión</button><button class="button secondary" id="repeat-heat" hidden>Repetir manga</button><button class="button secondary" id="select-thresholds">Seleccionar umbrales</button><button class="button secondary" id="new-race">Ver mangas</button></div>
+          <div class="session-controls"><button class="button primary" id="start-race"><span>▶</span> Iniciar sesión</button><button class="button secondary" id="repeat-heat" hidden>Repetir manga</button><button class="button secondary" id="select-thresholds" disabled>Revisar señal y vueltas</button><button class="button secondary" id="new-race">Ver mangas</button></div>
         </div>
         <div class="section-heading"><h2>En pista <span id="pilot-caption">4 pilotos activos</span></h2><div class="race-pilot-actions"><button class="text-button" id="export-race">⇩ Exportar CSV</button><button class="text-button" id="edit-pilots">Configurar pilotos</button></div></div>
         <div class="pilot-grid" id="pilot-cards"></div>
         <div class="race-bottom"><section class="panel leaderboard-panel"><div class="panel-heading"><h2>Clasificación de sesión</h2><span class="subtle">Vueltas / tiempo acumulado</span></div><div class="table-scroll"><table><thead><tr><th>POS.</th><th>PILOTO</th><th>VUELTAS</th><th>ÚLTIMA</th><th>MEJOR</th><th>MEJOR 3</th><th>TOTAL</th></tr></thead><tbody id="standings"></tbody></table></div><div class="panel-foot">La primera pasada inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.</div></section><section class="panel activity-panel"><div class="panel-heading"><h2>Pasos por meta</h2><span class="live-label">EN DIRECTO</span></div><div class="activity" id="activity"></div></section></div>
       </section>
+      <section id="page-revision" class="page" hidden></section>
       <section id="page-evento" class="page" hidden></section>
       <section id="page-pilotos" class="page" hidden><div class="panel"><div class="panel-heading"><div><h2>Tu parrilla</h2><p class="subtle">Todos los inscritos del evento. Activo indica quién está ahora en el cronómetro.</p></div><button class="button secondary small" id="add-pilot">+ Añadir piloto</button></div><div class="demo-race-tool"><div><strong>Prueba una carrera completa</strong><p>Añade 20 pilotos ficticios y crea un evento solo con ellos. Tus pilotos y eventos anteriores se conservan.</p></div><button id="create-demo-race" class="button secondary small" type="button">Crear carrera demo · 20 pilotos</button></div><details class="bulk-pilots"><summary>Añadir varios pilotos</summary><label>Un nombre por línea<textarea id="bulk-pilot-names" rows="4" maxlength="5000"></textarea></label><button id="bulk-pilot-add" class="button secondary small" type="button">Añadir inscritos</button></details><div id="pilot-editor" class="pilot-editor"></div><div class="panel-foot">Los cambios se aplican a la siguiente sesión. Los nombres y canales se guardan en este navegador.</div></div></section>
       <section id="page-analizador" class="page" hidden>
@@ -55,6 +56,6 @@
   </div>
   <dialog id="info-dialog"><button id="dialog-close" class="dialog-close" aria-label="Cerrar">×</button><div class="dialog-symbol">⌁</div><div class="eyebrow">ESP32-C5 / USB</div><h2>Primero la web.<br>Después, la pista.</h2><p>Ya puedes probar pilotos, carreras y resultados con señales simuladas.</p><p>La conexión USB y la instalación del firmware aún no están implementadas. Esta web no se comunica todavía con widscan58 ni con una placa física.</p><div class="dialog-note">El objetivo es que el ESP32-C5 detecte y cronometre los pasos; la web configurará la carrera y mostrará sus resultados.</div><button class="button primary" id="dialog-ok">Seguir probando</button></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.mjs?v=20261202-calibration"></script>
+  <script type="module" src="./app.mjs?v=20261202-signal-review"></script>
 </body>
 </html>
