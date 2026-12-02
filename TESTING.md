@@ -40,6 +40,10 @@ se publica porque puede contener configuración de la placa.
   y nuevos casos de protocolo USB, fragmentación, CRC, origen y recuperación.
   Transporte Web Serial probado con un puerto simulado; la captura real anterior
   prueba además el mismo formato de la placa con el parser de la web.
+- Recorrido físico desde GitHub Pages en Chrome: preparar placa, instalar los
+  tres binarios, verificar la escritura por lectura y conectar al cronómetro.
+  La cabecera muestra «Conectado ESP32 C5» y el analizador recibe señal RF real
+  (398 barridos en la comprobación), sin errores ni avisos en la consola.
 
 ## Correcciones surgidas durante las pruebas
 
@@ -48,10 +52,16 @@ heap, sin reducir ni invadir la memoria de captura. Una prueba física detectó
 una pila insuficiente en la tarea de cronometraje al emitir el fin automático.
 Se aumentó de 2 KB a 4 KB; se repitió la batería completa y pasó correctamente.
 
+La prueba del instalador web reprodujo un fallo de conexión tras grabar: el
+reinicio del SDK no generaba un pulso real de RTS. Se añadió un pulso de 120 ms
+con DTR desactivado y liberación del puerto, seguido de consultas de disponibilidad
+al firmware durante hasta ocho segundos antes de activar el protocolo de datos.
+El ciclo completo de flasheo, verificación y conexión pasó con la corrección,
+sin desconectar físicamente el USB. Las pruebas automatizadas cubren arranque
+demorado, errores explícitos y liberación del puerto incluso si falla el reinicio.
+
 ## Pendiente de prueba física
 
-- Selección del puerto y recorrido completo en la web con permiso Web Serial
-  concedido por el usuario en Chrome. El selector requiere una interacción manual.
 - Cruces reales de drones/VTX por una meta y comparación con un reloj de referencia.
   En las pruebas de banco el nivel normalizado observado fue 10–31, sin VTX confirmado.
 - Corte físico de alimentación durante una escritura, almacenamiento lleno y
