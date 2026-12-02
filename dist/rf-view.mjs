@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-threshold-tools';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-threshold-tools';
-import { localize } from './i18n.mjs?v=20261202-threshold-tools';
+import { BANDS } from './bands.mjs?v=20261202-peak-timing';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-peak-timing';
+import { localize } from './i18n.mjs?v=20261202-peak-timing';
 
 export class RfView {
   constructor(options){

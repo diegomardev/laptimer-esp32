@@ -1,5 +1,5 @@
-import { Race } from './race.mjs?v=20261202-threshold-tools';
-import { SignalGate,validThresholds } from './calibration.mjs?v=20261202-threshold-tools';
+import { Race } from './race.mjs?v=20261202-peak-timing';
+import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-peak-timing';
 export const SIGNAL_INTERVAL_MS=100;
 // Estimate each pilot independently. Median smoothing removes one-sample spikes;
 // the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.
@@ -30,22 +30,22 @@ export function recalculateSignal(snapshot,thresholds){
   if(!signalHistoryAvailable(snapshot))throw new Error('Esta manga no tiene un histórico completo de señal.');
   if(thresholds.length!==snapshot.pilots.length||new Set(thresholds.map(p=>p.id)).size!==thresholds.length||thresholds.some(p=>!snapshot.pilots.some(s=>s.id===p.id&&s.frequency===p.frequency)||!validThresholds(p)))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');
   const pilots=snapshot.pilots.map(p=>({...p,...thresholds.find(t=>t.id===p.id),enabled:true})),race=new Race(pilots,snapshot.rules),passes=[];race.start(0);
-  for(const pilot of pilots){const gate=new SignalGate(pilot),series=snapshot.signalHistory.series.find(s=>s.pilotId===pilot.id);for(const [at,value]of series.samples)if(gate.sample(value))passes.push({pilotId:pilot.id,at,source:'simulation'});}
-  for(const e of snapshot.events??[])if(e.source==='manual')passes.push({...e});
+  for(const pilot of pilots){const gate=new SignalPeakGate(pilot),series=snapshot.signalHistory.series.find(s=>s.pilotId===pilot.id);for(const [at,value]of series.samples){const peak=gate.sample(value,at);if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:'simulation'});}const peak=gate.flush();if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:'simulation'});}
+  for(const e of [...(snapshot.events??[]),...(snapshot.pendingManual??[])])if(e.source==='manual')passes.push({...e});
   passes.sort((a,b)=>a.at-b.at||(a.source==='manual'?1:0)-(b.source==='manual'?1:0)||(a.seq??0)-(b.seq??0));
   for(const p of passes)race.pass(p.pilotId,p.at,p.source);
   race.stop(snapshot.elapsedMs,snapshot.reason??'manual');
-  return {...snapshot,...race.snapshot(),reason:snapshot.reason,signalHistory:snapshot.signalHistory};
+  return {...snapshot,...race.snapshot(),reason:snapshot.reason,signalHistory:{...snapshot.signalHistory,timing:'peak'},pendingManual:[]};
 }
 function previousResult(snapshot){const {signalHistory,corrections,...result}=snapshot;return structuredClone(result);}
 export function correctedSnapshot(snapshot,thresholds,expectedVersion=snapshot.reviewVersion??0){
   if(expectedVersion!==(snapshot.reviewVersion??0))throw new Error('El resultado ha cambiado. Abre de nuevo la revisión.');
   const result=recalculateSignal(snapshot,thresholds);
-  return {...result,reviewVersion:(snapshot.reviewVersion??0)+1,corrections:[...(snapshot.corrections??[]),{savedAt:new Date().toISOString(),action:'thresholds',previous:previousResult(snapshot)}]};
+  return {...result,reviewVersion:(snapshot.reviewVersion??0)+1,corrections:[...(snapshot.corrections??[]),{savedAt:new Date().toISOString(),action:'thresholds',signalTiming:snapshot.signalHistory?.timing??'entry',previous:previousResult(snapshot)}]};
 }
 export function originalSnapshot(snapshot){
   const original=snapshot.corrections?.[0]?.previous;if(!original)throw new Error('No hay una corrección anterior.');
-  return {...original,signalHistory:snapshot.signalHistory,reviewVersion:(snapshot.reviewVersion??0)+1,corrections:[...snapshot.corrections,{savedAt:new Date().toISOString(),action:'restore-original',previous:previousResult(snapshot)}]};
+  return {...original,signalHistory:{...snapshot.signalHistory,timing:snapshot.corrections[0].signalTiming??'entry'},reviewVersion:(snapshot.reviewVersion??0)+1,corrections:[...snapshot.corrections,{savedAt:new Date().toISOString(),action:'restore-original',previous:previousResult(snapshot)}]};
 }
 export function heatReviewWritable(event,heat){
   return Boolean(heat?.result&&['complete','interrupted'].includes(heat.status)&&!(heat.phase==='qualifying'&&event.finals.length)&&!(heat.phase==='finals'&&!event.finals.at(-1)?.heats.some(h=>h.id===heat.id)));

@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-threshold-tools';
-import { localize, translate } from './i18n.mjs?v=20261202-threshold-tools';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-threshold-tools';
-import { RfView } from './rf-view.mjs?v=20261202-threshold-tools';
-import { EventView } from './event-view.mjs?v=20261202-threshold-tools';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-threshold-tools';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-threshold-tools';
-import { readProfiles,withCalibration,saveCalibration,SignalGate,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-threshold-tools';
-import { CalibrationView } from './calibration-view.mjs?v=20261202-threshold-tools';
-import { SIGNAL_INTERVAL_MS,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-threshold-tools';
-import { ReviewView } from './review-view.mjs?v=20261202-threshold-tools';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-peak-timing';
+import { localize, translate } from './i18n.mjs?v=20261202-peak-timing';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-peak-timing';
+import { RfView } from './rf-view.mjs?v=20261202-peak-timing';
+import { EventView } from './event-view.mjs?v=20261202-peak-timing';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-peak-timing';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-peak-timing';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-peak-timing';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-peak-timing';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-peak-timing';
+import { ReviewView } from './review-view.mjs?v=20261202-peak-timing';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -27,7 +27,7 @@ let linkedHeat=timerMode==='event'?eventCursor:null;
 let lastSelectedEventId=eventStore.activeId;
 let raceSessionId=crypto.randomUUID();
 let calibrationProfiles=readProfiles(saved.calibrationProfiles);
-let signalGates=new Map();
+let peakPasses=null;
 let signalSampleAt=0;
 let capturingSignals=false;
 let lastSignalSaveAt=0;
@@ -157,11 +157,11 @@ function speak(pilot, time) {
 }
 function setupSchedule() {
   signalSampleAt=0;lastSignalSaveAt=now();
-  race.signalHistory={schema:1,source:'simulation',intervalMs:SIGNAL_INTERVAL_MS,series:race.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,samples:[]}))};
-  signalGates=new Map(race.pilots.map(p=>[p.id,new SignalGate(p)]));
+  race.signalHistory={schema:1,source:'simulation',timing:'peak',intervalMs:SIGNAL_INTERVAL_MS,series:race.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,samples:[]}))};
+  peakPasses=new PeakPassQueue(race.pilots);race.pendingManual=[];
   schedule = new Map(race.pilots.map((p, i) => [p.id, { due: race.startedAt + 3000 + i * 850, period: 13200 + i * 1850, cycle: 0 }]));
 }
-function recordRaceSignals(t){
+function recordRaceSignals(t,finish=false){
   if(race.status!=='running'||!race.signalHistory)return false;
   const before=race.nextSeq,deadline=race.rules.mode==='race'?race.rules.durationMs:Infinity,end=Math.min(t-race.startedAt,deadline);
   capturingSignals=true;
@@ -173,10 +173,12 @@ function recordRaceSignals(t){
         while(at>scheduled.due+2500){scheduled.cycle++;scheduled.due+=scheduled.period+Math.sin(scheduled.cycle*2.7)*1300;}
         const level=Math.round(simulatedPilotLevel(p,scheduled.due-at,at,scheduled.cycle)*10)/10;
         race.signalHistory.series[i].samples.push([signalSampleAt,level]);
-        if(signalGates.get(p.id).sample(level))addPass(p.id,at,'simulation');
+        peakPasses.sample(p.id,level,at);
       }
+      commitPeakPasses();
       signalSampleAt+=SIGNAL_INTERVAL_MS;
     }
+    if(finish||end>=deadline)commitPeakPasses(true);
   }finally{capturingSignals=false;}
   if(race.nextSeq!==before||t-lastSignalSaveAt>=2000){checkpointHeat();save();lastSignalSaveAt=t;}
   return race.nextSeq!==before;
@@ -184,7 +186,7 @@ function recordRaceSignals(t){
 function begin() {
   if (isBusy()) {
     if (countdownAt !== null) { countdownAt = null; lastCountdown = null; toast('Salida cancelada.'); }
-    else {const t=now();recordRaceSignals(t);race.stop(t);finish();}
+    else {const t=now();recordRaceSignals(t,true);race.stop(t);finish();}
     renderRace(); return;
   }
   if(timerMode==='event'&&(!currentHeat()?.heat||currentHeat().heat.status!=='pending')){nextEventAction();return;}
@@ -225,14 +227,26 @@ function finish() {
   tone(true);
   toast(race.reason === 'time' ? 'Tiempo agotado. Sesión guardada.' : 'Sesión finalizada y guardada.');
 }
-function addPass(id, at, source = 'simulation') {
-  if(source==='manual')recordRaceSignals(at);
-  const event = race.pass(id, at, source);
-  if (event.seq) {
-    flashUntil.set(id, now() + 650);
-    if (event.accepted && event.lapMs !== null) speak(race.pilots.find(p => p.id === id), event.lapMs);
-    if(!capturingSignals){try{checkpointHeat();}catch(error){toast(error.message);}save();}
+function commitPeakPasses(finish=false){
+  const results=[];
+  for(const pass of peakPasses?.drain(finish)??[]){
+    const event=commitPass(pass.pilotId,pass.at,pass.source);results.push({...pass,event});
+    if(pass.source==='manual')race.pendingManual=race.pendingManual.filter(p=>p.order!==pass.order);
   }
+  if(results.length){race.events.sort((a,b)=>a.at-b.at||(a.source==='manual'?1:0)-(b.source==='manual'?1:0)||a.seq-b.seq);race.events.forEach((event,i)=>event.seq=i+1);}
+  return results;
+}
+function addPass(id,at,source='simulation'){
+  if(source!=='manual')return commitPass(id,at,source);
+  recordRaceSignals(at);
+  if(race.status!=='running')return {accepted:false,reason:'inactive'};
+  const pass=peakPasses.manual(id,at);race.pendingManual.push({...pass,at:at-race.startedAt});
+  const result=commitPeakPasses().find(p=>p.order===pass.order)?.event;
+  checkpointHeat();save();return result??{accepted:false,reason:'pending'};
+}
+function commitPass(id,at,source){
+  const event=race.pass(id,at,source);
+  if(event.seq){flashUntil.set(id,now()+650);if(event.accepted&&event.lapMs!==null)speak(race.pilots.find(p=>p.id===id),event.lapMs);}
   return event;
 }
 
@@ -548,7 +562,9 @@ $('#create-demo-race').addEventListener('click',()=>{
 let recovered=false;
 if(saved.activeSession?.snapshot){
   try{
-    race=Race.fromCheckpoint(saved.activeSession.snapshot);raceSessionId=saved.activeSession.id;raceStartedWall=saved.activeSession.startedAt;archived=true;
+    const checkpoint=saved.activeSession.snapshot;
+    const recoveredSnapshot=checkpoint.signalHistory?.timing==='peak'&&signalHistoryAvailable(checkpoint)?recalculateSignal(checkpoint,checkpoint.pilots):checkpoint;
+    race=Race.fromCheckpoint(recoveredSnapshot);raceSessionId=saved.activeSession.id;raceStartedWall=saved.activeSession.startedAt;archived=true;
     checkpointHeat('interrupted');
     if(!history.some(h=>h.id===raceSessionId))history.unshift({...race.snapshot(),sessionId:raceSessionId,eventId:linkedHeat?.eventId,heatId:linkedHeat?.heatId,id:raceSessionId,savedAt:new Date().toISOString(),startedAt:raceStartedWall});
     history=history.slice(0,30);recovered=true;

@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-threshold-tools';
-import { channelLabel } from './bands.mjs?v=20261202-threshold-tools';
-import { localize,translate } from './i18n.mjs?v=20261202-threshold-tools';
+import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-peak-timing';
+import { channelLabel } from './bands.mjs?v=20261202-peak-timing';
+import { localize,translate } from './i18n.mjs?v=20261202-peak-timing';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

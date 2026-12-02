@@ -1,4 +1,5 @@
 const pairs = [
+ ["El paso se fecha en el máximo de cada cruce. Entrada abre la detección y salida confirma el pico.", "The pass is timed at each crossing’s maximum. Entry opens detection and exit confirms the peak."],
  ["Vueltas", "Laps"],
  ["Guardadas", "Saved"],
  ["Arrastra las líneas de entrada y salida para ajustar los umbrales.", "Drag the entry and exit lines to adjust thresholds."],

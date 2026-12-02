@@ -110,7 +110,7 @@ export class Race {
   snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
     return { schema: 1, source: 'simulation', rules: { ...this.rules }, status: this.status,
       elapsedMs: this.elapsed(now),
-      reason: this.reason, ...(this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
+      reason: this.reason, ...(this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), ...(this.pendingManual?.length?{pendingManual:this.pendingManual.map(p=>({...p}))}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
   }
 }
 

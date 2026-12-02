@@ -25,6 +25,30 @@ export class SignalGate{
     if(level>=this.enter){this.active=true;return true;}return false;
   }
 }
+export class SignalPeakGate{
+  constructor(thresholds){if(!validThresholds(thresholds))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');this.enter=thresholds.enter;this.exit=thresholds.exit;this.peak=null;}
+  sample(level,at){
+    if(!Number.isFinite(level)||!Number.isFinite(at))return null;
+    if(!this.peak){if(level>=this.enter)this.peak={level,at};return null;}
+    // Keep the first sample of a flat maximum rather than moving its timestamp.
+    if(level>this.peak.level)this.peak={level,at};
+    if(level<=this.exit)return this.flush();
+    return null;
+  }
+  flush(){const at=this.peak?.at??null;this.peak=null;return at;}
+}
+// Keep each pilot’s manual and automatic passes ordered while a peak is open.
+// A channel whose exit threshold is too low must not stall other pilots.
+export class PeakPassQueue{
+  constructor(pilots){this.gates=new Map(pilots.map(p=>[p.id,new SignalPeakGate(p)]));this.pending=[];this.sequence=0;}
+  sample(pilotId,level,at){const peak=this.gates.get(pilotId).sample(level,at);if(peak!==null)this.pending.push({pilotId,at:peak,source:'simulation',order:this.sequence++});}
+  manual(pilotId,at){const pass={pilotId,at,source:'manual',order:this.sequence++};this.pending.push(pass);return pass;}
+  drain(finish=false){
+    if(finish)for(const [pilotId,gate]of this.gates){const at=gate.flush();if(at!==null)this.pending.push({pilotId,at,source:'simulation',order:this.sequence++});}
+    this.pending.sort((a,b)=>a.at-b.at||(a.source==='manual'?1:0)-(b.source==='manual'?1:0)||a.order-b.order);
+    const ready=this.pending.filter(p=>p.at<(this.gates.get(p.pilotId).peak?.at??Infinity));this.pending=this.pending.filter(p=>!ready.includes(p));return ready;
+  }
+}
 // Deliberately different strengths make the browser calibration demo useful.
 export function simulationLevels(pilot){const hash=[...pilot.id].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0),i=hash%4;return {floor:[20,24,18,26][i],peak:[94,82,65,91][i],offset:hash%13};}
 export function simulatedPilotLevel(pilot,distance,t,cycle=0){
