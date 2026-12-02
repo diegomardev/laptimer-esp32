@@ -1,0 +1,73 @@
+// Portable event snapshots and revision-based synchronization. GPL-3.0-or-later.
+import {crc32} from './usb-parser.mjs?v=20261202-usb';
+import {validatePilots} from './race.mjs?v=20261202-signal-window';
+import {readProfiles} from './calibration.mjs?v=20261202-usb';
+const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history'];
+export const MAX_JSON_BYTES=8*1024*1024;
+function compact(value){
+ if(Array.isArray(value))return value.map(compact);
+ if(value&&typeof value==='object'){
+  const out={};for(const key of Object.keys(value).sort()){
+   if(key==='signalHistory')continue;
+   // Native timing events are durable already; avoid writing a full event copy
+   // for every sample or lap while a heat is running. Binding + journal rebuild it.
+   if(value.status==='running'&&key==='result'){out[key]=null;continue;}
+   if(value[key]!==undefined)out[key]=compact(value[key]);
+  }return out;
+ }return value;
+}
+export function workspaceSnapshot(state){return compact({schema:1,...Object.fromEntries(fields.map(k=>[k,state[k]??null]))});}
+export const workspaceText=state=>JSON.stringify(workspaceSnapshot(state));
+export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(state)));
+export function validateWorkspace(state){
+ if(state?.schema!==1)throw Error('Formato de evento incompatible.');validatePilots(state.pilots);
+ if(state.eventStore?.schema!==1||!Array.isArray(state.eventStore.events)||state.eventStore.events.length>100||!Array.isArray(state.history)||state.history.length>30||!state.settings||!['training','race','laps'].includes(state.settings.mode))throw Error('Los datos del evento no son válidos.');
+ const ids=new Set();for(const event of state.eventStore.events){
+  if(typeof event.id!=='string'||ids.has(event.id)||event.schema!==1||!Array.isArray(event.roster)||!Array.isArray(event.practice)||!Array.isArray(event.qualifying)||!Array.isArray(event.finals)||!event.rules?.name||![3,4].includes(event.rules.capacity))throw Error('Evento dañado.');ids.add(event.id);
+  const roster=new Set(event.roster.map(p=>p.id));if(roster.size!==event.roster.length||[...roster].some(id=>!state.pilots.some(p=>p.id===id)))throw Error('Inscritos del evento no válidos.');
+  const heatIds=new Set();for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats??[])]){
+   if(typeof heat?.id!=='string'||heatIds.has(heat.id)||!Array.isArray(heat.pilotIds)||heat.pilotIds.length>4||new Set(heat.pilotIds).size!==heat.pilotIds.length||heat.pilotIds.some(id=>!roster.has(id))||!['pending','running','complete','interrupted'].includes(heat.status))throw Error('Programa de mangas dañado.');heatIds.add(heat.id);
+  }
+ }
+ state.calibrationProfiles=readProfiles(state.calibrationProfiles);return state;
+}
+export async function encodeWorkspace(state){
+ const text=workspaceText(state),raw=new TextEncoder().encode(text);if(raw.length>MAX_JSON_BYTES)throw Error('El evento supera el tamaño admitido. Exporta los eventos antiguos.');
+ const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return {bytes,rawBytes:raw.length,crc:crc32(bytes),hash:crc32(raw)};
+}
+export async function decodeWorkspace(bytes){
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),chunks=[];let total=0;
+ try{for(;;){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>MAX_JSON_BYTES)throw Error('El evento descomprimido es demasiado grande.');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
+ const raw=new Uint8Array(total);let at=0;for(const chunk of chunks){raw.set(chunk,at);at+=chunk.length;}return validateWorkspace(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
+}
+export function syncDecision(info,baseline,state){
+ if(!info.revision)return 'push';
+ const hash=workspaceHash(state);
+ if(baseline?.board===info.board){
+  if(baseline.revision===info.revision&&baseline.crc===info.crc)return baseline.hash===hash?'same':'push';
+  if(baseline.hash===hash)return 'pull';
+ }
+ if(!state.eventStore.events.length&&!state.history.length&&!Object.keys(state.calibrationProfiles?.entries??{}).length)return 'pull';
+ return 'conflict';
+}
+export class BoardStore{
+ constructor(device){this.device=device;this.info=null;}
+ async refresh(){const line=await this.device.command('LT STORE INFO',l=>l.startsWith('LT STORE '));const info=JSON.parse(line.slice(9));if(info.schema!==1||!info.capacity||info.fault)throw Error('El almacenamiento de eventos de la placa no está disponible.');this.info=info;return info;}
+ async read(){
+  const info=await this.refresh();if(!info.revision)return null;
+  const bytes=new Uint8Array(info.length);
+  for(let at=0;at<bytes.length;at+=96){const n=Math.min(96,bytes.length-at),prefix=`LT DATA ${info.revision} ${at} `,line=await this.device.command(`LT STORE GET ${info.revision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=line.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');bytes.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
+  if(crc32(bytes)!==info.crc)throw Error('La comprobación del evento ha fallado.');
+  return {state:await decodeWorkspace(bytes),info};
+ }
+ async write(state,base=this.info?.revision){
+  const encoded=await encodeWorkspace(state);if(!this.info||encoded.bytes.length>this.info.capacity)throw Error('No cabe el evento en la placa. Exporta los eventos antiguos.');
+  try{
+   await this.device.command(`LT STORE BEGIN ${base} ${encoded.bytes.length} ${encoded.crc}`);
+   for(let at=0;at<encoded.bytes.length;at+=96){const hex=Array.from(encoded.bytes.subarray(at,at+96),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
+   const line=await this.device.command('LT STORE COMMIT',l=>l.startsWith('LT STORE '));this.info=JSON.parse(line.slice(9));
+   if(this.info.revision!==base+1||this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)throw Error('La placa no confirmó el guardado.');
+   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes};
+  }catch(error){if(this.device.connected)await this.device.command('LT STORE ABORT').catch(()=>{});throw error;}
+ }
+}

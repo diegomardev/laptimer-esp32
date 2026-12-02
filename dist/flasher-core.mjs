@@ -1,9 +1,9 @@
 // Laptimer installer, using the official Espressif loader. GPL-3.0-or-later.
 export const FLASH_BYTES=0x400000,JOURNAL_START=0x200000;
-const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,JOURNAL_START]]);
+const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,0x110000]]);
 export const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 export function validateManifest(manifest){
- if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.2.0'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
+ if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.3.0'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
  const offsets=new Set();for(const part of manifest.parts){
   if(!regions.has(part.offset)||offsets.has(part.offset)||!Number.isInteger(part.size)||part.size<1||Math.ceil(part.size/4096)*4096+part.offset>regions.get(part.offset)||!/^firmware-c5-[a-z.]+\.bin$/.test(part.path)||!/^\w{64}$/.test(part.sha256)||!/^[a-f0-9]+$/.test(part.sha256))throw Error('Particiones o archivos de firmware no válidos.');
   offsets.add(part.offset);
@@ -21,10 +21,12 @@ export async function prepareFirmware(fetcher=fetch,base=new URL('./',import.met
 export async function readRegion(loader,start,length,progress=()=>{}){
  const bytes=new Uint8Array(length);for(let offset=0;offset<length;offset+=65536){const size=Math.min(65536,length-offset),chunk=await loader.readFlash(start+offset,size);if(chunk.length!==size)throw Error('Lectura incompleta de la flash.');bytes.set(chunk,offset);progress(offset+size,length);}return bytes;
 }
-export function hasLaptimerJournal(table){
+export function hasPartition(table,label,type,start,size){
  const view=new DataView(table.buffer,table.byteOffset,table.byteLength),decoder=new TextDecoder();
- for(let offset=0;offset+32<=table.length;offset+=32){if(view.getUint16(offset,true)!==0x50aa)continue;const name=decoder.decode(table.subarray(offset+12,offset+28)).replace(/\0.*$/,'');if(name==='ltjournal'&&table[offset+2]===1&&table[offset+3]===0x40&&view.getUint32(offset+4,true)===JOURNAL_START&&view.getUint32(offset+8,true)===FLASH_BYTES-JOURNAL_START)return true;}return false;
+ for(let offset=0;offset+32<=table.length;offset+=32){if(view.getUint16(offset,true)!==0x50aa)continue;const name=decoder.decode(table.subarray(offset+12,offset+28)).replace(/\0.*$/,'');if(name===label&&table[offset+2]===1&&table[offset+3]===type&&view.getUint32(offset+4,true)===start&&view.getUint32(offset+8,true)===size)return true;}return false;
 }
+export const hasLaptimerJournal=table=>hasPartition(table,'ltjournal',0x40,JOURNAL_START,FLASH_BYTES-JOURNAL_START);
+export const hasEventStore=table=>hasPartition(table,'ltevent',0x41,0x110000,0xF0000);
 export async function prepareBoard(loader){
  await loader.detectChip('usb_reset');
  if(loader.chip?.CHIP_NAME!=='ESP32-C5')throw Error('Este firmware solo admite ESP32-C5.');
@@ -33,6 +35,9 @@ export async function prepareBoard(loader){
  const description=await loader.chip.getChipDescription(loader);if(loader.chip.postConnect)await loader.chip.postConnect(loader);
  await loader.runStub();const size=await loader.detectFlashSize();if(size!=='4MB')throw Error('Este firmware necesita una placa ESP32-C5 de 4 MB.');
  const table=await readRegion(loader,0x8000,4096);
+ if(!hasEventStore(table)){
+  for(let offset=0x110000;offset<JOURNAL_START;offset+=65536){const block=await readRegion(loader,offset,65536);if(block.some(b=>b!==255))throw Error('La nueva zona de eventos contiene datos. Descarga una copia y revisa la migración antes de actualizar.');}
+ }
  if(!hasLaptimerJournal(table)){
   // Preserve other applications' data rather than silently erasing the upper flash.
   for(let offset=JOURNAL_START;offset<FLASH_BYTES;offset+=65536){const block=await readRegion(loader,offset,65536);if(block.some(b=>b!==255))throw Error('La zona de registro contiene datos de otro firmware. Descarga una copia antes de preparar una instalación inicial.');}

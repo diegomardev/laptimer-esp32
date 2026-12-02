@@ -20,7 +20,7 @@ Credit: CapnBry and the contributors to widscan58. This is an adaptation, not an
 
 ## Firmware and USB protocol · 2026-12-02
 
-`firmware-source-0.2.0.zip` contains the complete preferred editable firmware source,
+`firmware-source-0.3.0.zip` contains the complete preferred editable firmware source,
 including CMake, PlatformIO configuration and dependency locks, derived from the
 same widscan58 revision above. The package is extracted into `firmware/` to build.
 The original GPL notices are retained. Changes add the Laptimer timing engine,
@@ -49,3 +49,5 @@ GPL-3.0-or-later. They limit installation to this project's ESP32-C5 4 MB images
 check SHA-256 before writing and after flash readback, and do not request a full
 chip erase. Firmware images originate from the corresponding source archive in
 this repository. `scripts/prepare-flasher.mjs` reproduces the copies and manifest.
+
+Version 0.3.0 adds original transactional event snapshot storage, bounded USB transfer, revision conflict detection and browser synchronization. The original scan/radio code remains under its existing notices.

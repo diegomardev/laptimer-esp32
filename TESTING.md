@@ -79,3 +79,26 @@ npm run test:firmware
 
 La última orden requiere un compilador C y descomprime el archivo de fuentes si
 `firmware/` no existe. La compilación del firmware completo se explica en su README.
+
+## Almacenamiento del evento · firmware 0.3.0
+
+- Compilación física ESP32-C5: aplicación de 701.104 bytes; partición de aplicación
+  de 1 MiB, zona de eventos de 960 KiB y registro de vueltas de 2 MiB.
+- Pruebas C con ASan/UBSan: interrupción en cada byte de una escritura, rotación
+  de bancos interrumpida, CRC, revisión base y límites. Se conserva la copia anterior.
+- Pruebas JavaScript: compresión, esquema, exclusión de señal RF, conflictos de
+  revisiones, transferencias por fragmentos, confirmación y lectura íntegra.
+- Prueba física por USB: versión desactualizada rechazada; carga incompleta
+  rechazada; reinicio con RTS durante una sustitución incompleta conserva la
+  versión confirmada; lectura de 3.773 bytes idéntica a la entrada. El registro
+  de vueltas conserva su cursor (191) durante estas pruebas de almacenamiento.
+- Medición sintética: 20 pilotos y perfiles, 5 mangas de entrenamiento y 20 de
+  clasificación, 800 vueltas: 115.743 bytes JSON y 3.773 bytes gzip. Una copia
+  admite 491.456 bytes comprimidos; quedan 487.683 bytes con esta prueba.
+- Interfaz local comprobada en español e inglés. La recuperación completa desde
+  otro navegador contra la web publicada queda pendiente del despliegue.
+
+El reinicio por RTS no equivale a un corte eléctrico durante una escritura. Las
+mediciones sintéticas no predicen el tamaño de cualquier evento real. El ESP32
+contiene temporalmente el evento sintético de prueba; el evento del usuario sigue
+conservado en el navegador y todavía debe sincronizarse con la nueva web.

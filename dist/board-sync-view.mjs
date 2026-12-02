@@ -1,0 +1,61 @@
+// Event storage controls; only a confirmed commit is labelled saved. GPL-3.0-or-later.
+import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261202-store';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bytes=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
+export class BoardSyncView{
+ constructor({device,root,getState,applyState,getBaseline,setBaseline,language,notify,onState}){
+  Object.assign(this,{device,root,getState,applyState,getBaseline,setBaseline,language,notify,onState});this.store=new BoardStore(device);this.connected=false;this.busy=false;this.blocked=false;this.pending=false;this.message='';this.timer=null;this.task=null;this.render();
+ }
+ text(es,en){return this.language()==='en'?en:es;}
+ render(){
+  const t=(es,en)=>this.text(es,en),info=this.store.info;
+  this.root.innerHTML=`<div class="panel-heading"><h2>${t('Evento guardado en ESP32','Event stored on ESP32')}</h2></div><p role="status">${esc(this.message)||t('Conecta la placa para sincronizar pilotos, calibración, mangas y resultados.','Connect the board to synchronize pilots, calibration, heats and results.')}</p>${info?`<dl class="board-space"><div><dt>${t('Evento comprimido','Compressed workspace')}</dt><dd>${bytes(info.length)} / ${bytes(info.capacity)}</dd></div><div><dt>${t('Zona reservada · dos bancos','Reserved area · two banks')}</dt><dd>${bytes(info.partition)}</dd></div><div><dt>${t('Copias en uso','Snapshot log usage')}</dt><dd>${bytes(info.used)}</dd></div><div><dt>${t('Registro de vueltas libre','Free timing journal')}</dt><dd>${bytes((this.device.status?.journal_free??0)*64)}</dd></div><div><dt>${t('Versión guardada','Saved revision')}</dt><dd>${info.revision}</dd></div></dl>`:''}<p class="subtle">${t('Incluye los eventos y sus intentos, pilotos, canales, tiempos, cuadro y perfiles de calibración. Las gráficas completas se conservan en este navegador.','Includes events and attempts, pilots, channels, times, bracket and calibration profiles. Full signal graphs stay in this browser.')}</p><div class="board-sync-actions"><button type="button" class="button primary" data-sync="save" ${!this.connected||this.busy||this.blocked?'disabled':''}>${t('Guardar ahora en ESP32','Save to ESP32 now')}</button><button type="button" class="button secondary" data-sync="restore-local">${t('Descargar respaldo anterior','Download previous browser backup')}</button></div><dialog class="board-conflict"><h2>${t('Hay dos versiones del evento','Two workspace versions found')}</h2><p>${t('La placa y este navegador tienen cambios diferentes. Elige cuál utilizar. Antes de sustituir la copia del navegador se conserva un respaldo local descargable.','The board and this browser contain different changes. Choose which to use. A downloadable local backup is kept before replacing the browser copy.')}</p><div class="board-sync-actions"><button type="button" class="button primary" data-sync="pull">${t('Usar los datos del ESP32','Use ESP32 data')}</button><button type="button" class="button secondary" data-sync="push">${t('Enviar esta web al ESP32','Send this browser to ESP32')}</button><button type="button" class="button ghost" data-sync="later">${t('Resolver después','Resolve later')}</button></div></dialog>`;
+  this.root.querySelector('[data-sync=save]').onclick=()=>this.flush().catch(e=>this.fail(e));
+  this.root.querySelector('[data-sync=restore-local]').onclick=()=>this.backupDownload();
+  this.root.querySelector('[data-sync=pull]').onclick=()=>this.resolve('pull');this.root.querySelector('[data-sync=push]').onclick=()=>this.resolve('push');this.root.querySelector('[data-sync=later]').onclick=()=>this.root.querySelector('dialog').close();
+  this.root.querySelector('dialog').addEventListener('cancel',()=>{});
+  if(this.blocked&&this.connected&&!this.busy)this.root.querySelector('dialog').showModal();
+  const badge=document.querySelector('#board-sync-state');if(badge){badge.hidden=!this.device.connected;badge.textContent=this.busy?t('Guardando en ESP32…','Saving to ESP32…'):this.blocked?t('Revisar sincronización','Review sync'):this.pending?t('Pendiente de guardar','Changes pending'):this.connected?t('Guardado en ESP32','Saved to ESP32'):t('Sin copia en placa','No board copy');badge.onclick=()=>{location.hash='ajustes';if(this.blocked)this.root.querySelector('dialog').showModal();};}
+  this.onState?.();
+ }
+ baseline(extra={}){const info=this.store.info;this.setBaseline({board:info.board,revision:info.revision,crc:info.crc,hash:workspaceHash(this.getState()),...extra});}
+ async connect(){
+  clearTimeout(this.timer);this.connected=false;this.busy=true;this.blocked=false;this.render();
+  try{
+   const info=await this.store.refresh(),decision=syncDecision(info,this.getBaseline(),this.getState());this.connected=true;
+   if(decision==='conflict'){this.blocked=true;this.pending=true;this.message=this.text('Elige qué copia utilizar antes de continuar.','Choose which copy to use before continuing.');return false;}
+   if(decision==='pull')await this.pull();else if(decision==='push')await this.push();else{this.pending=false;this.message=this.text('Evento sincronizado con el ESP32.','Workspace synchronized with ESP32.');}
+   return true;
+  }catch(error){this.connected=false;this.pending=true;this.message=this.text('No se pudo guardar en la placa: ','Board save unavailable: ')+error.message;this.notify(this.message);return true;}
+  finally{this.busy=false;this.render();}
+ }
+ disconnect(){clearTimeout(this.timer);this.connected=false;this.busy=false;this.pending=true;this.message=this.text('Placa desconectada. Los cambios permanecen en el navegador.','Board disconnected. Changes remain in this browser.');this.render();}
+ changed(){
+  if(!this.connected||this.blocked||workspaceHash(this.getState())===this.getBaseline()?.hash)return;
+  this.pending=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush().catch(e=>this.fail(e)),1200);if(!this.busy)this.render();
+ }
+ async push(){
+  const state=workspaceSnapshot(this.getState()),token=await this.store.write(state);this.setBaseline(token);this.pending=workspaceHash(this.getState())!==token.hash;this.message=this.text('Evento confirmado en la flash del ESP32.','Workspace confirmed in ESP32 flash.');
+ }
+ async pull(){
+  const result=await this.store.read();if(!result)return;
+  await this.applyState(result.state);this.baseline();this.pending=false;this.message=this.text('Evento recuperado del ESP32.','Workspace recovered from ESP32.');
+ }
+ flush(){
+  clearTimeout(this.timer);
+  if(this.task)return this.task.then(()=>this.pending?this.flush():undefined);
+  if(!this.device.connected||!this.connected)return Promise.reject(Error(this.text('Conecta y actualiza el firmware para guardar el evento en la placa.','Connect and update firmware to store the event on the board.')));
+  if(this.blocked)return Promise.reject(Error(this.text('Resuelve primero las dos versiones en Ajustes.','Resolve the two versions in Settings first.')));
+  if(workspaceHash(this.getState())===this.getBaseline()?.hash){this.pending=false;return Promise.resolve();}
+  this.task=(async()=>{let succeeded=false;this.busy=true;this.render();try{await this.store.refresh();const base=this.getBaseline();if(!base||this.store.info.revision!==base.revision||this.store.info.crc!==base.crc){this.blocked=true;throw Error(this.text('La copia de la placa ha cambiado. Revisa la sincronización.','Board copy changed. Review synchronization.'));}await this.push();succeeded=true;}finally{this.task=null;this.busy=false;this.render();if(succeeded&&this.pending&&!this.blocked&&this.connected)this.changed();}})();return this.task;
+ }
+ async resolve(choice){
+  this.busy=true;this.render();
+  try{await this.store.refresh();if(choice==='pull')await this.pull();else await this.push();this.blocked=false;this.notify(this.message);this.onResolved?.();}catch(e){this.fail(e);}finally{this.busy=false;this.render();}
+ }
+ fail(error){this.pending=true;this.message=this.text('Guardado pendiente: ','Save pending: ')+error.message;this.notify(this.message);this.render();}
+ backupDownload(){
+  const raw=localStorage.getItem('laptimer-esp32.before-board');if(!raw){this.notify(this.text('No hay un respaldo anterior.','No previous browser backup.'));return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='laptimer-respaldo-navegador.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ }
+}

@@ -4,30 +4,46 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Estado v0.2.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Estado v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.2.0.zip)
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.0.zip)
    (descomprime en `firmware/`; consulta su `README.md`).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.2.0, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.0, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
-El registro contiene hasta 32.768 eventos de 64 bytes y no sobrescribe resultados.
-La señal completa se guarda en el navegador mientras está conectado; la placa guarda
-los pasos y los tiempos. Los nombres, los cuadros y el evento se conservan en el
-navegador. Tras reiniciar, una sesión sin fin se recupera como interrumpida.
+La placa conserva dos tipos de datos: un registro de hasta 32.768 eventos de
+cronometraje y una copia comprimida del espacio de trabajo (pilotos, canales,
+perfiles de calibración, configuración, mangas, intentos, tiempos y cuadro).
+En **Ajustes → Evento guardado en ESP32** se muestran el tamaño del evento,
+la capacidad disponible y el estado de sincronización. Los cambios se guardan
+tras una pausa breve; **Guardado en ESP32** solo aparece después de confirmar
+la escritura. Antes de iniciar una manga se guarda su vinculación con el evento.
 
-[Descargar firmware compilado](firmware-c5-0.2.0.zip) · [Informe de pruebas](TESTING.md).
+Al conectar otro navegador se recupera la copia de la placa y se reconstruye la
+manga activa desde el registro nativo. Si las dos copias tienen cambios distintos,
+se pide elegir cuál utilizar; no se mezclan ni sobrescriben silenciosamente.
+Antes de recuperar una copia se conserva un respaldo local descargable. Las
+preferencias de idioma/tema y las gráficas completas permanecen en el navegador.
+
+La zona de eventos ocupa 960 KiB (`0x110000..0x1fffff`), en dos bancos alternos.
+Cada copia comprimida admite hasta 491.456 bytes; se añaden versiones hasta llenar
+un banco y después se rota conservando la última copia válida. Durante una manga
+no se permite un borrado de banco: si hace falta, el guardado queda pendiente hasta
+terminar. Los pasos siguen guardándose en el registro independiente de 2 MiB.
+Tras un reinicio, una sesión sin fin se recupera como interrumpida.
+
+[Descargar firmware compilado](firmware-c5-0.3.0.zip) · [Informe de pruebas](TESTING.md).
 Se ha probado un ESP32-C5HF4 rev. 1.2 con flash de 4 MB. Se conserva la configuración
 NVS original. No se utiliza `erase-flash` ni se modifican eFuses.
 
@@ -115,7 +131,7 @@ La sección **Calibración** del menú mantiene el ajuste previo a la salida, co
 
 Los cambios son un borrador hasta pulsar **Guardar umbrales**. **Descartar cambios** devuelve los valores guardados. Se requiere entrada mayor que salida, entre 0 y 100. Los sliders y las líneas de la gráfica se detienen antes de cruzar el otro umbral, tanto en el popup como en Calibración y en la revisión de mangas. La página de Calibración conserva el ajuste previo a la salida. Durante una manga, pulsa la gráfica de cualquier piloto en **Carrera** para abrir una ventana ampliada: permite arrastrar las líneas de entrada/salida o usar los controles numéricos y deslizantes mientras el cronómetro continúa. Los valores válidos se aplican inmediatamente a las siguientes muestras, conservando las vueltas anteriores y cualquier pico ya abierto. **Guardar para próximas mangas** conserva el perfil de ese piloto y frecuencia. Cerrar la ventana con **Cerrar**, **Escape** o pulsando fuera mantiene el ajuste de la manga actual. La minigráfica se abre también antes de salir: muestra señal simulada en directo y permite preparar los umbrales para la próxima salida. Los umbrales se pueden ajustar en cualquier momento, incluida la cuenta atrás y después de terminar. En una manga finalizada, mover las líneas prepara un perfil que se guarda con **Guardar para próximas mangas**, conservando los tiempos y umbrales del resultado; las correcciones de vueltas se hacen desde la revisión de la manga. Los controles siguen disponibles al terminar; la revisión posterior permite corregir todo su histórico. Cada cambio queda fechado en el histórico de señal para recuperar el mismo criterio si se interrumpe la sesión.
 
-Los perfiles se conservan en este navegador por **piloto y frecuencia**, se recuperan al cargar otra manga y no se aplican a otro piloto por compartir canal. Una frecuencia nueva necesita su propio ajuste. Si cambia el dron o la potencia, revisa la calibración. Los resultados ya guardados mantienen los umbrales del intento original.
+Los perfiles se conservan en la placa y en el navegador por **piloto y frecuencia**, se recuperan al cargar otra manga y no se aplican a otro piloto por compartir canal. Una frecuencia nueva necesita su propio ajuste. Si cambia el dron o la potencia, revisa la calibración. Los resultados ya guardados mantienen los umbrales del intento original.
 
 Sin USB, la demo utiliza intensidades ficticias y distintas por piloto. Con USB, las gráficas reciben la señal real del C5. Los cruces de prueba en Calibración no suman vueltas; la manga activa utiliza el detector nativo.
 
@@ -137,7 +153,11 @@ Cada paso actualiza un punto de recuperación síncrono en `localStorage` y una 
 
 Al abrir de nuevo, se elige la copia más reciente y la sesión queda **Interrumpida**. En Evento se revisan sus tiempos y se puede validar ese resultado o repetir conservando el intento. No se reanuda el reloj automáticamente. Haz exportaciones JSON para copias externas.
 
-Este guardado está en el navegador de ese dispositivo: borrar sus datos, cambiar de equipo o usar navegación privada puede eliminarlo. Una escritura todavía pendiente al cortar la alimentación podría perderse. El firmware añade un registro independiente en la flash para recuperar pasos y tiempos por USB. El último evento puede perderse si se corta la corriente durante su escritura; el programa del evento y los nombres siguen dependiendo de la copia del navegador.
+La copia confirmada en el ESP32 permite cambiar de ordenador; los cambios
+pendientes y las gráficas completas dependen todavía de ese navegador. Conserva
+exportaciones JSON como respaldo externo. Un corte durante un guardado del evento
+conserva la versión anterior; el último paso puede perderse si el corte coincide
+con su escritura en el registro de cronometraje.
 
 ## Pruebas
 
@@ -159,7 +179,7 @@ Todos los recursos utilizan rutas relativas, compatibles con el subdirectorio de
 - Validar el paso físico y la precisión frente a un reloj de referencia.
 - Calibrar en pista con dos, cuatro y ocho VTX, distintas potencias y antenas.
 - Añadir mantenimiento y borrado controlado del registro después de exportarlo.
-- Ampliar la persistencia de señal RF y los metadatos de eventos en la placa.
+- Añadir un histórico RF limitado en la placa, según las mediciones de espacio.
 
 Los umbrales del simulador no son ajustes recomendados para una instalación física.
 
@@ -177,15 +197,15 @@ La futura incorporación de firmware u otro material de terceros deberá preserv
 
 ## English
 
-ESP32-C5 FPV lap timer with Spanish/English and light/dark modes. Version 0.2.0
+ESP32-C5 FPV lap timer with Spanish/English and light/dark modes. Version 0.3.0
 adds native USB communication, actual RF data, on-board timing and an append-only
 flash journal. The simulator remains available. Physical finish-line detection
 still needs validation with real VTX and a reference timer.
 
 Use Chrome or Edge, click **Connect ESP32** and select the native USB serial port.
-**Recover board** imports stored events after a disconnect or reboot. Full RF
-history, pilot names and event brackets are kept in the browser; the board stores
-pass timestamps, rules and threshold changes. Interrupted races are recovered
+**Recover board** imports stored events after a disconnect or reboot. The board keeps compressed event snapshots, pilot names, calibration profiles and
+brackets as well as native timing events. The browser keeps a local backup and
+full RF history. Conflicting edits require an explicit choice before replacement. Interrupted races are recovered
 without automatically resuming them. See the firmware source archive for build,
 flash and protocol instructions. Run `npm test`, `npm run check` and
 `npm run test:firmware` for the available automated checks.

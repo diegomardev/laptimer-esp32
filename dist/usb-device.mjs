@@ -8,7 +8,8 @@ export class UsbDevice{
  async connect(port=null){
   this.parser=new StreamParser();
   if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
-  this.port=port??await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
+  const known=port?[]:(await navigator.serial.getPorts?.()??[]).filter(p=>{const i=p.getInfo();return i.usbVendorId===0x303a&&i.usbProductId===0x1001;});
+  this.port=port??(known.length===1?known[0]:await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]}));
   try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
    const line=await this.waitForFirmware();this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
    if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');
