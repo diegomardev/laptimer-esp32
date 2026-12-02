@@ -114,11 +114,11 @@ function backfillSignalArchive(){
   }finally{signalArchiveBatchBusy=false;boardSync?.render();}
  })();return signalArchiveBatch;
 }
-async function restoreArchivedRace(){
- if(race.status!=='finished')return;
- const snapshot={...race.snapshot(),sessionId:raceSessionId};
+async function restoreArchivedRace(recovered,sessionId){
+ if(recovered.status!=='finished')return;
+ const snapshot={...recovered.snapshot(),sessionId};
  await hydrateSignalArchive({signalArchive,history:[snapshot]});
- if(snapshot.signalHistory)race.signalHistory=snapshot.signalHistory;
+ if(snapshot.signalHistory)recovered.signalHistory=snapshot.signalHistory;
 }
 async function applyBoardState(state){
  const backup=structuredClone({...workspaceState(),schema:1,savedAt:new Date().toISOString()});
@@ -488,9 +488,12 @@ async function toggleDevice(port=null){
    const records=[...nativeRecords.values()].filter(e=>e.boot===deviceBinding.boot&&e.session===deviceBinding.session);
    if(records.length){
     const active=status.running&&status.boot===deviceBinding.boot&&status.session===deviceBinding.session;
-    race=deviceRace(records,deviceBinding.pilots,{running:active,startAt:active?device.offset+status.start_at:0});
+    // Decode before exposing a finished race to the render loop, which archives it.
+    const recovered=deviceRace(records,deviceBinding.pilots,{running:active,startAt:active?device.offset+status.start_at:0});
+    if(!active)await restoreArchivedRace(recovered,deviceBinding.webId);
+    race=recovered;
     raceSessionId=deviceBinding.webId;linkedHeat=deviceBinding.linkedHeat;timerMode=linkedHeat?'event':'free';raceStartedWall=deviceBinding.startedAt;countdownAt=active&&race.startedAt>now()?race.startedAt:null;archived=false;
-    setupSchedule();if(!active){await restoreArchivedRace();history=history.filter(h=>h.id!==raceSessionId);finish();}else{checkpointHeat();save();}
+    setupSchedule();if(!active){history=history.filter(h=>h.id!==raceSessionId);finish();}else{checkpointHeat();save();}
    }
   }
   if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
