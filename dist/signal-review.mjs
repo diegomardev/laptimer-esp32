@@ -1,4 +1,4 @@
-import { syncAutomaticAdvancers } from './event.mjs?v=20261202-gwl1';
+import { syncAutomaticAdvancers } from './event.mjs?v=20261202-gwl2';
 import { Race } from './race.mjs?v=20261202-usb';
 import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-usb';
 export const SIGNAL_INTERVAL_MS=100;

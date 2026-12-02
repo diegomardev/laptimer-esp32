@@ -1,4 +1,4 @@
-import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen} from './gwl.mjs?v=20261202-gwl1';
+import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261202-gwl2';
 // Event organization is independent of the receiver's simultaneous seat count.
 export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,finalLaps:3,finalists:0,seeding:'columns',finalFormat:'single' };
 
@@ -304,6 +304,7 @@ export function updateSingleHeat(event,id,pilotIds){
     if(source&&canEditHeat(event,source.id))changes.push({source,slot:source.pilotIds.indexOf(pilotId),replacement:replacements[i]});
   }
   for(const c of changes)c.source.pilotIds[c.slot]=c.replacement;
+  if(heat.gwlCode==='F1')heat.gwlOrigins=gwlLineupOrigins(heat,ids);
   heat.pilotIds=[...ids];return heat;
 }
 
@@ -357,7 +358,7 @@ function prunePendingFinalEdits(event){if(event.pendingFinalEdits&&!pendingFinal
 function applyProjectedLineups(stage,lineups){
   const edited=new Set(Object.keys(lineups).map(Number)),before=[...edited].flatMap(i=>stage.heats[i].pilotIds),after=Object.values(lineups).flat();
   const outgoing=before.filter(id=>!after.includes(id)),incoming=after.filter(id=>!before.includes(id));
-  for(const [i,ids]of Object.entries(lineups))stage.heats[Number(i)].pilotIds=[...ids];
+  for(const [i,ids]of Object.entries(lineups)){const heat=stage.heats[Number(i)];if(heat.gwlCode==='F1')heat.gwlOrigins=gwlLineupOrigins(heat,ids);heat.pilotIds=[...ids];}
   // A manually added entrant may qualify later in another source heat. Swap
   // their new automatic seat with the displaced entrant, retaining the edit.
   for(const [i,heat]of stage.heats.entries())if(!edited.has(i))heat.pilotIds=heat.pilotIds.map(id=>incoming.includes(id)?outgoing[incoming.indexOf(id)]:id);

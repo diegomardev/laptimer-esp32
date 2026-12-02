@@ -59,6 +59,12 @@ test('a Losers finalist needs two personal victories, potentially separated by t
 test('a Winners pilot may win the second final, even after losing the first',()=>{
  const e=toFinal(),[w1,w2,l1,l2]=heat(e,'F1').pilotIds;finish(e,'F1',[l1,w2,w1,l2]);nextFinalStage(e);finish(e,'F2',[w1,l2,w2,l1]);assert.equal(e.champion,w1);assert.equal(gwlFinalSummary(e).completed,2);
 });
+test('changing grand final seat order retains each pilot Winners or Losers origin',()=>{
+ const e=toFinal(),f=heat(e,'F1'),[w1,w2,l1,l2]=f.pilotIds;
+ updateSingleHeat(e,f.id,[l1,w1,l2,w2]);finish(e,'F1',[l1,w1,l2,w2]);
+ assert.equal(e.champion,undefined);assert.equal(gwlFinalSummary(e).origins[l1],'losers');assert.equal(gwlFinalSummary(e).origins[w2],'winners');
+ nextFinalStage(e);finish(e,'F2',[w2,l1,l2,w1]);assert.equal(e.champion,w2);
+});
 test('podium points ties use qualifying fastest lap; simultaneous losers use laps then elapsed time then seed',()=>{
  const e=toFinal(),[w1,w2,l1,l2]=heat(e,'F1').pilotIds;finish(e,'F1',[l1,l2,w1,w2]);nextFinalStage(e);finish(e,'F2',[w1,w2,l1,l2]);
  const ranking=[{id:l1,bestLap:6000},{id:l2,bestLap:7000},{id:w2,bestLap:5000}];
@@ -106,4 +112,13 @@ test('many complete race orders retain sixteen unique places and stop within thr
   assert.ok(e.champion);assert.ok(gwlFinalSummary(e).completed<=3);
   const table=gwlStandings(e,[]);assert.deepEqual(table.map(r=>r.position),Array.from({length:16},(_,i)=>i+1));assert.equal(new Set(table.map(r=>r.id)).size,16);
  }
+});
+
+
+test('an exceptional substitute keeps the replaced final seat origin after being reordered',()=>{
+ const e=toFinal(),f=heat(e,'F1'),[w1,w2,l1,l2]=f.pilotIds;
+ updateSingleHeat(e,f.id,[w1,w2,'p20',l2]);updateSingleHeat(e,f.id,['p20',l2,w1,w2]);
+ assert.equal(gwlFinalSummary(e).origins.p20,'losers');
+ finish(e,'F1',['p20',l2,w1,w2]);assert.equal(e.champion,undefined);
+ nextFinalStage(e);finish(e,'F2',['p20',w1,l2,w2]);assert.equal(e.champion,'p20');
 });

@@ -3,7 +3,7 @@
 // Modified 2026-12-02: JavaScript modules, Laptimer theme, Spanish labels and accessible controls.
 // Original source and attribution: see THIRD_PARTY_NOTICES.md in the repository.
 const isIsmProfile = (p)=>!!p && p.scale === 1 && p.channels.some((c)=>c.khz >= 2400000 && c.khz <= 2500000);
-import { translate } from './i18n.mjs?v=20261202-gwl1';
+import { translate } from './i18n.mjs?v=20261202-gwl2';
 import { axes, channelColor, drawGrid, el, prepare, seqLut, theme } from "./widscan-canvas.mjs?v=20261202-usb";
 export function bandRange(app) {
     const p = app.store.profile;

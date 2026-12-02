@@ -48,7 +48,7 @@ export function gwlPreview(event){
   const heats=def.heats.map(([code,lane,sources],i)=>{
    const finalCopy=index>5,ids=finalCopy?[...(firstFinal?.pilotIds??Array(4).fill(null))]:sources.map(s=>typeof s==='number'?event.seedOrder?.[s-1]??null:known.get(s.code)?.officialOrder?.[s.place-1]??null);
    const placeholders=finalCopy?Array(4).fill('Finalista de F1'):sources.map(s=>typeof s==='number'?`Clasificado ${s}`:`${s.place}.º ${s.code}`);
-   return {id:`${event.id}-gwl-${code}`,phase:'finals',number:i+1,gwlCode:code,lane,pilotIds:ids,placeholders,sourceHeatIds:finalCopy?[known.get(`F${index-5}`)?.id].filter(Boolean):[...new Set(sources.filter(s=>typeof s!=='number').map(s=>`${event.id}-gwl-${s.code}`))],status:'pending',result:null,attempts:[]};
+   return {id:`${event.id}-gwl-${code}`,phase:'finals',number:i+1,gwlCode:code,lane,pilotIds:ids,...(code==='F1'?{gwlOrigins:Object.fromEntries(ids.filter(Boolean).map(id=>[id,ids.indexOf(id)<2?'winners':'losers']))}:{}),placeholders,sourceHeatIds:finalCopy?[known.get(`F${index-5}`)?.id].filter(Boolean):[...new Set(sources.filter(s=>typeof s!=='number').map(s=>`${event.id}-gwl-${s.code}`))],status:'pending',result:null,attempts:[]};
   });
   const ready=index===0?Boolean(event.seedOrder?.length===16):Boolean(prior.actual&&prior.heats.every(h=>h.status==='complete'&&h.officialOrder?.length===4)&&heats.every(h=>h.pilotIds.every(Boolean)));
   const stage={index,gwl:true,name:def.name,actual:false,ready,heats,finalLaps:event.rules.finalLaps??3,advance:2};stages.push(stage);
@@ -58,6 +58,12 @@ export function gwlPreview(event){
  return stages;
 }
 export function gwlCanReopen(event,heat){return event.finals.at(-1)?.heats.includes(heat);}
+export function gwlLineupOrigins(heat,ids){
+ const origins=heat.gwlOrigins??Object.fromEntries(heat.pilotIds.map((id,i)=>[id,i<2?'winners':'losers'])),next={...origins};
+ const outgoing=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id));
+ incoming.forEach((id,i)=>next[id]=origins[outgoing[i]]);
+ return Object.fromEntries(ids.map(id=>[id,next[id]]));
+}
 export function gwlConfirmOrder(event,id,ids){
  const heat=all(event).find(h=>h.id===id);
  if(!heat||heat.status!=='complete'||!gwlCanReopen(event,heat))throw Error('Solo se puede corregir el orden de la fase actual terminada.');
@@ -81,7 +87,10 @@ export function syncGwl(event){
 }
 export function gwlFinalSummary(event){
  const heats=all(event).filter(h=>h.lane==='final'),first=heats[0],wins={},points={};let champion=null,completed=0;
- const origins=Object.fromEntries((first?.pilotIds??[]).map((id,i)=>[id,i<2?'winners':'losers']));
+ const winners=byCode(event,'W3')?.officialOrder?.slice(0,2)??[],losers=byCode(event,'L6')?.officialOrder?.slice(0,2)??[];
+ // Changing seat/channel order must not change the finalist's required wins.
+ // An exceptional substitute inherits the origin of the seat they replace.
+ const origins=Object.fromEntries((first?.pilotIds??[]).map((id,i)=>[id,first.gwlOrigins?.[id]??(winners.includes(id)?'winners':losers.includes(id)?'losers':i<2?'winners':'losers')]));
  for(const heat of heats){
   if(heat.status!=='complete'||heat.officialOrder?.length!==4||champion)break;
   const ids=heat.officialOrder;completed++;ids.forEach((id,i)=>points[id]=(points[id]??0)+4-i);
