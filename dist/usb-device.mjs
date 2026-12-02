@@ -5,10 +5,10 @@ export const normalizedRssi=db=>Math.round(Math.max(0,Math.min(100,(db+63.75)*40
 export class UsbDevice{
  constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;}
  boardNow(){return performance.now()-this.offset;}
- async connect(){
+ async connect(port=null){
   this.parser=new StreamParser();
   if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
-  this.port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
+  this.port=port??await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
   try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
    await this.command('PROTOCOL MONITOR',line=>line==='OK');
    const line=await this.command('LT INFO',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;

@@ -1,4 +1,6 @@
 const pairs = [
+ ['Flashear ESP32','Flash ESP32'],
+
  ['Conecta el ESP32 para iniciar o terminar la manga.','Connect the ESP32 to start or stop the heat.'],
  ['Resultados de la placa recuperados.','Board results recovered.'],
  ['Recuperar placa','Recover board'],['ESP32 desconectado','ESP32 disconnected'],['Desconectar ESP32','Disconnect ESP32'],
