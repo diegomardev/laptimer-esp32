@@ -52,3 +52,24 @@ test('open peaks order each pilot’s passes without blocking other pilots',asyn
  q.sample(p[0].id,20,200);assert.deepEqual(q.drain().map(p=>[p.at,p.source]),[[100,'simulation'],[150,'manual']]);
  q.sample(p[0].id,90,300);q.manual(p[0].id,300);assert.deepEqual(q.drain(),[]);assert.deepEqual(q.drain(true).map(p=>[p.at,p.source]),[[300,'simulation'],[300,'manual']]);
 });
+
+test('live thresholds keep an open peak and queued manual passes without adding a crossing',async()=>{
+ const {PeakPassQueue,applyLiveThresholds}=await import('../dist/calibration.mjs'),r=new Race(defaultPilots(),{startMode:'tone',minLapMs:0});r.start(0);
+ r.signalHistory={schema:1,timing:'peak',intervalMs:100,series:r.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,samples:[[0,20],[100,80]]}))};const q=new PeakPassQueue(r.pilots),p=r.pilots[0];q.sample(p.id,80,100);q.manual(p.id,150);
+ const events=JSON.stringify(r.events);applyLiveThresholds(r,q,p.id,{enter:65,exit:35},200);assert.equal(JSON.stringify(r.events),events);assert.equal(q.gates.get(p.id).peak.at,100);assert.equal(q.pending.length,1);assert.deepEqual(q.drain(),[]);
+ applyLiveThresholds(r,q,p.id,{enter:64,exit:34},200);assert.equal(r.signalHistory.series[0].thresholdChanges.length,1);assert.equal(r.signalHistory.series[0].initialThresholds.enter,72);
+ q.sample(p.id,20,200);assert.deepEqual(q.drain().map(p=>[p.at,p.source]),[[100,'simulation'],[150,'manual']]);assert.equal(r.pilots[1].enter,72);
+ const before=JSON.stringify(r.snapshot(200));assert.throws(()=>applyLiveThresholds(r,q,p.id,{enter:20,exit:30},300));assert.throws(()=>applyLiveThresholds(r,q,p.id,{enter:60,exit:30},100));assert.equal(JSON.stringify(r.snapshot(200)),before);
+ r.stop(300);assert.throws(()=>applyLiveThresholds(r,q,p.id,{enter:60,exit:30},400));
+});
+test('recovering live threshold changes replays each interval with its original settings',async()=>{
+ const {PeakPassQueue,applyLiveThresholds}=await import('../dist/calibration.mjs'),{recalculateSignal}=await import('../dist/signal-review.mjs');
+ const r=new Race(defaultPilots().map(p=>({...p,enter:90,exit:50})),{startMode:'tone',minLapMs:0});r.start(0);r.signalHistory={schema:1,timing:'peak',intervalMs:100,series:r.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,initialThresholds:{enter:p.enter,exit:p.exit},samples:[]}))};const q=new PeakPassQueue(r.pilots),id=r.pilots[0].id,levels=[20,80,20,95,100,60,20,80,20,20];
+ for(let i=0;i<levels.length;i++){
+  const at=i*100;if(i===5)applyLiveThresholds(r,q,id,{enter:60,exit:40},at);
+  for(const [j,p]of r.pilots.entries()){const level=j===0?levels[i]:20;r.signalHistory.series[j].samples.push([at,level]);q.sample(p.id,level,at);}if(i===4)q.manual(id,450);
+  for(const pass of q.drain())r.pass(pass.pilotId,pass.at,pass.source);
+ }
+ for(const pass of q.drain(true))r.pass(pass.pilotId,pass.at,pass.source);r.stop(900);const saved=JSON.parse(JSON.stringify(r.snapshot())),recovered=recalculateSignal(saved,saved.pilots,{useLiveThresholds:true});
+ assert.deepEqual(recovered.events,saved.events);assert.deepEqual(recovered.pilots.map(p=>p.laps),saved.pilots.map(p=>p.laps));assert.deepEqual(saved.events.map(e=>e.at),[400,450,700]);assert.ok(recalculateSignal(saved,saved.pilots).events.some(e=>e.at===100));
+});

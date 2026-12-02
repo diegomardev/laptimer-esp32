@@ -163,7 +163,7 @@ test('a pending heat is individually editable after another heat has flown',asyn
 test('individual final edits atomically swap pending pilots without changing completed heats',async()=>{
  const {updateSingleHeat}=await import('../dist/event.mjs'),e=event();qualify(e);createFinals(e);const [done,a,b]=e.finals[0].heats;saveHeatResult(e,done.id,snapshot(done));const finished=JSON.stringify(done),originalIds=e.finals[0].heats.flatMap(h=>h.pilotIds).sort(),displaced=a.pilotIds[0],incoming=b.pilotIds[0],next=[incoming,...a.pilotIds.slice(1)];
  updateSingleHeat(e,a.id,next);assert.equal(b.pilotIds[0],displaced);assert.deepEqual(e.finals[0].heats.flatMap(h=>h.pilotIds).sort(),originalIds);assert.equal(JSON.stringify(done),finished);
- const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,a.id,[done.pilotIds[0],...a.pilotIds.slice(1)]));assert.equal(JSON.stringify(e),before);assert.throws(()=>updateSingleHeat(e,a.id,a.pilotIds.slice(1)));
+ updateSingleHeat(e,a.id,[done.pilotIds[0],...a.pilotIds.slice(1)]);assert.equal(JSON.stringify(done),finished);assert.equal(a.pilotIds[0],done.pilotIds[0]);const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,a.id,a.pilotIds.slice(1)));assert.equal(JSON.stringify(e),before);
  reopenHeat(e,done.id);const archived=JSON.stringify(done.attempts[0]);updateSingleHeat(e,done.id,[...done.pilotIds].reverse());assert.equal(JSON.stringify(done.attempts[0]),archived);
 });
 
@@ -191,4 +191,22 @@ test('a fully populated next-round heat can be edited before all source heats fi
 });
 test('source result changes invalidate only the saved next-round draft when its entrants change',async()=>{
  const {updateProjectedHeat}=await import('../dist/event.mjs'),e=event(16);qualifyUnique(e);createFinals(e);for(const h of e.finals[0].heats.slice(0,2))saveHeatResult(e,h.id,snapshot(h));const h=e.finals[0].heats[0],chosen=[...bracketPreview(e)[1].heats[0].pilotIds].reverse();updateProjectedHeat(e,1,0,chosen);confirmAdvancers(e,h.id,h.pilotIds.slice(-2));assert.equal(e.pendingFinalEdits,undefined);assert.deepEqual(bracketPreview(e)[1].heats[0].pilotIds.slice(0,2),h.pilotIds.slice(-2));
+});
+
+
+test('a projected heat accepts any entrant, retaining previous results and persisting the correction',async()=>{
+ const {updateProjectedHeat,updateEventRules}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);updateEventRules(e,{finalists:16});createFinals(e);
+ for(const h of e.finals[0].heats.slice(0,2))saveHeatResult(e,h.id,snapshot(h));const previous=JSON.stringify(e.finals[0]),original=bracketPreview(e)[1].heats[0].pilotIds,chosen=['p20',...original.slice(1)];
+ updateProjectedHeat(e,1,0,chosen);assert.equal(JSON.stringify(e.finals[0]),previous);assert.deepEqual(bracketPreview(JSON.parse(JSON.stringify(e)))[1].heats[0].pilotIds,chosen);
+ const before=JSON.stringify(e);assert.throws(()=>updateProjectedHeat(e,1,0,['unknown',...chosen.slice(1)]));assert.throws(()=>updateProjectedHeat(e,1,0,[chosen[1],...chosen.slice(1)]));assert.equal(JSON.stringify(e),before);
+ for(const h of e.finals[0].heats.slice(2))saveHeatResult(e,h.id,snapshot(h));nextFinalStage(e);assert.deepEqual(e.finals[1].heats[0].pilotIds,chosen);
+});
+test('an entrant added manually cannot gain a duplicate automatic seat as remaining heats finish',async()=>{
+ const {updateProjectedHeat}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);createFinals(e);
+ for(const h of e.finals[0].heats.slice(0,2))saveHeatResult(e,h.id,snapshot(h));const first=bracketPreview(e)[1].heats[0],displaced=first.pilotIds[0],later=e.finals[0].heats[2].pilotIds[0],chosen=[later,...first.pilotIds.slice(1)];updateProjectedHeat(e,1,0,chosen);
+ for(const h of e.finals[0].heats.slice(2))saveHeatResult(e,h.id,snapshot(h));const groups=bracketPreview(e)[1].heats.map(h=>h.pilotIds),ids=groups.flat();assert.equal(ids.filter(id=>id===later).length,1);assert.ok(ids.includes(displaced));assert.equal(new Set(ids).size,ids.length);assert.deepEqual(groups[0],chosen);nextFinalStage(e);assert.deepEqual(e.finals[1].heats.map(h=>h.pilotIds),groups);
+});
+test('an actual pending final accepts an eliminated entrant without rewriting completed history',async()=>{
+ const {updateSingleHeat,updateEventRules}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);updateEventRules(e,{finalists:16});createFinals(e);const [done,h]=e.finals[0].heats;saveHeatResult(e,done.id,snapshot(done));const finished=JSON.stringify(done),chosen=['p20',...h.pilotIds.slice(1)];updateSingleHeat(e,h.id,chosen);assert.deepEqual(h.pilotIds,chosen);assert.equal(JSON.stringify(done),finished);
+ const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,h.id,['unknown',...chosen.slice(1)]));assert.equal(JSON.stringify(e),before);
 });
