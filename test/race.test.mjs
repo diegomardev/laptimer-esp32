@@ -158,3 +158,14 @@ test('English translates controls, dynamic counts and rejected passes',()=>{
   assert.equal(translate('Carrera','es'),'Carrera');
   assert.equal(translate('Iniciar manga 12','en'),'Start heat 12');assert.equal(translate('Siguiente manga · 3','en'),'Next heat · 3');assert.equal(translate('Evento · Entrenamiento','en'),'Event · Practice');
 });
+
+test('lap finals rank by finish order and stop counting each pilot at the target',()=>{
+ const p=defaultPilots().slice(0,2),r=new Race(p,{mode:'laps',targetLaps:2,startMode:'tone',minLapMs:0,durationMs:1000});r.start(10000);
+ r.pass('p1',11000);r.pass('p2',12000);r.pass('p2',13000);assert.equal(r.pilots[1].finishedAt,3000);assert.equal(r.currentLapMs('p2',14000),null);assert.equal(r.pass('p2',14000).reason,'finished');assert.equal(r.pilots[1].laps.length,2);
+ r.tick(14000);assert.equal(r.status,'running');r.pass('p1',15000);r.tick(15100);assert.equal(r.status,'finished');assert.equal(r.reason,'laps');assert.deepEqual(r.standings().map(p=>p.id),['p2','p1']);
+ const recovered=Race.fromCheckpoint(r.snapshot());assert.equal(recovered.pilots[1].finishedAt,3000);assert.deepEqual(recovered.standings().map(p=>p.id),['p2','p1']);
+});
+test('short passes do not finish a lap final and an unfinished heat can be closed manually',()=>{
+ const r=new Race(defaultPilots().slice(0,2),{mode:'laps',targetLaps:2,startMode:'tone',minLapMs:5000});r.start(0);assert.equal(r.pass('p1',1000).accepted,false);r.pass('p1',6000);assert.equal(r.pilots[0].finishedAt,null);r.pass('p1',12000);r.stop(15000);assert.equal(r.pilots[0].laps.length,2);assert.equal(r.pilots[1].laps.length,0);assert.equal(r.elapsed(999999),15000);
+ for(const targetLaps of [0,101,2.5,NaN])assert.throws(()=>new Race(defaultPilots(),{mode:'laps',targetLaps}));
+});

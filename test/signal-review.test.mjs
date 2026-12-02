@@ -21,9 +21,9 @@ test('corrections retain original result, complete signal and flat audit history
  const restored=originalSnapshot(r);assert.deepEqual(restored.pilots[0].laps,[3000]);assert.equal(restored.corrections.length,2);assert.equal(restored.reviewVersion,2);assert.throws(()=>correctedSnapshot(r,r.pilots,0));
 });
 test('closed qualifying and older final rounds cannot change bracket results',()=>{
- const heat={id:'h',phase:'qualifying',status:'complete',result:fixture()},event={finals:[]};assert.equal(heatReviewWritable(event,heat),true);applyHeatReview(event,heat,[{...heat.result.pilots[0],enter:50,exit:30}],0);assert.equal(heat.result.pilots[0].laps.length,2);
+ const heat={id:'h',phase:'qualifying',status:'complete',pilotIds:['p1'],result:fixture()},event={finals:[]};assert.equal(heatReviewWritable(event,heat),true);applyHeatReview(event,heat,[{...heat.result.pilots[0],enter:50,exit:30}],0);assert.equal(heat.result.pilots[0].laps.length,2);
  event.finals=[{heats:[]}];assert.equal(heatReviewWritable(event,heat),false);assert.throws(()=>applyHeatReview(event,heat,heat.result.pilots,1));
- heat.phase='finals';heat.advancers=['p1'];event.finals=[{heats:[heat]}];event.champion='p1';applyHeatReview(event,heat,[{...heat.result.pilots[0],enter:72,exit:56}],1);assert.equal(heat.advancers,undefined);assert.equal(event.champion,undefined);
+ heat.phase='finals';heat.advancers=['p1'];event.finals=[{heats:[heat]}];event.champion='p1';applyHeatReview(event,heat,[{...heat.result.pilots[0],enter:72,exit:56}],1);assert.deepEqual(heat.advancers,['p1']);assert.equal(event.champion,'p1');
  event.finals.push({heats:[]});assert.equal(heatReviewWritable(event,heat),false);
 });
 test('recovery retains the waveform independently of later edits to a checkpoint',()=>{const s=fixture(),r=Race.fromCheckpoint(s);s.signalHistory.series[0].samples[0][1]=99;assert.equal(r.snapshot().signalHistory.series[0].samples[0][1],20);assert.equal(r.reason,'interrupted');});
@@ -75,7 +75,10 @@ test('restoring one pilot retains corrections to the other pilot and a flat orig
  assert.throws(()=>originalPilotSnapshot(restored,a,2));
 });
 test('pilot-only heat corrections obey closed phases and invalidate current final advancement',()=>{
- const s=twoPilots(),heat={id:'h',status:'complete',phase:'finals',result:s,advancers:['p1']},event={finals:[{heats:[heat]}],champion:'p1'};
- applyHeatReview(event,heat,{...s.pilots[0],enter:50,exit:30},0,s.pilots[0].id);assert.deepEqual(heat.result.pilots[1],s.pilots[1]);assert.equal(heat.advancers,undefined);assert.equal(event.champion,undefined);
+ const s=twoPilots(),heat={id:'h',status:'complete',phase:'finals',pilotIds:s.pilots.map(p=>p.id),result:s,advancers:['p1']},event={finals:[{heats:[heat]}],champion:'p1'};
+ applyHeatReview(event,heat,{...s.pilots[0],enter:50,exit:30},0,s.pilots[0].id);assert.deepEqual(heat.result.pilots[1],s.pilots[1]);assert.deepEqual(heat.advancers,['p1']);assert.equal(event.champion,'p1');
  event.finals.push({heats:[]});assert.throws(()=>applyHeatReview(event,heat,heat.result.pilots[0],1,s.pilots[0].id));
+});
+test('replaying a lap final retains the lap cap, finish timestamps and manual passes',()=>{
+ const s=fixture({mode:'laps',targetLaps:1,startMode:'tone'}),r=recalculateSignal(s,[{...s.pilots[0],enter:50,exit:30}]);assert.deepEqual(r.pilots[0].laps,[1000]);assert.equal(r.pilots[0].finishedAt,1000);assert.equal(r.elapsedMs,5000);
 });

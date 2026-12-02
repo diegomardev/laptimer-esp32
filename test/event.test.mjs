@@ -114,9 +114,35 @@ test('race screen requires bracket review between final rounds and stops at the 
  assert.equal(eventRaceStep(e,e.qualifying.at(-1).id).heat.id,e.finals[0].heats[0].id);
  for(const h of e.finals[0].heats){saveHeatResult(e,h.id,snapshot(h));confirmAdvancers(e,h.id,h.pilotIds.slice(0,2));}
  assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).kind,'finals');nextFinalStage(e);const final=e.finals[1].heats[0];assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).heat.id,final.id);
- saveHeatResult(e,final.id,snapshot(final));assert.equal(eventRaceStep(e,final.id).kind,'finals');confirmAdvancers(e,final.id,[final.pilotIds[0]]);assert.equal(eventRaceStep(e,final.id).kind,'complete');
+ saveHeatResult(e,final.id,snapshot(final));assert.equal(eventRaceStep(e,final.id).kind,'complete');confirmAdvancers(e,final.id,[final.pilotIds[0]]);assert.equal(eventRaceStep(e,final.id).kind,'complete');
 });
 test('resuming event mode honors the phase already in progress',()=>{
  const e=event(8);saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]));assert.equal(eventRaceStep(e).heat.id,e.qualifying[1].id);
  const practice=e.practice[0];saveHeatResult(e,practice.id,snapshot(practice),'interrupted');assert.equal(eventRaceStep(e,practice.id).kind,'review');
+});
+
+test('finals advance through the bracket automatically and elect a winner',()=>{
+ const e=event();qualify(e);createFinals(e);
+ for(let i=0;i<2;i++){for(const h of e.finals.at(-1).heats){saveHeatResult(e,h.id,snapshot(h));assert.deepEqual(h.advancers,h.pilotIds.slice(0,2));assert.equal(h.advancementMode,'automatic');}nextFinalStage(e);}
+ const h=e.finals.at(-1).heats[0];saveHeatResult(e,h.id,snapshot(h));assert.equal(e.champion,h.pilotIds[0]);
+});
+test('lap finals advance only finishers, ordered by when they complete the target',async()=>{
+ const {syncAutomaticAdvancers,useAutomaticAdvancers}=await import('../dist/event.mjs'),e=event(8);qualify(e);createFinals(e);const h=e.finals[0].heats[0],s=snapshot(h);s.rules={mode:'laps',targetLaps:3};
+ s.pilots.forEach((p,i)=>{p.laps=i===2?[1000,1000]:[5000,5000,5000];p.finishedAt=[15000,17000,null,12000][i];});saveHeatResult(e,h.id,s);assert.deepEqual(h.advancers,[h.pilotIds[3],h.pilotIds[0]]);
+ h.result.pilots[1].finishedAt=15000;syncAutomaticAdvancers(e);assert.equal(h.advancers,undefined);assert.equal(h.advancementReason,'tie');assert.throws(()=>nextFinalStage(e));
+ confirmAdvancers(e,h.id,[h.pilotIds[3],h.pilotIds[1]]);syncAutomaticAdvancers(e);assert.equal(h.advancementMode,'manual');useAutomaticAdvancers(e,h.id);assert.equal(h.advancementReason,'tie');
+ h.result.pilots[0].laps=[];h.result.pilots[1].laps=[];syncAutomaticAdvancers(e);assert.equal(h.advancementReason,'insufficient');assert.equal(h.advancers,undefined);
+});
+test('configurable advancement count works without manual choices for incomplete heats',()=>{
+ const e=event(10,{advance:3});qualify(e);createFinals(e);for(const h of e.finals[0].heats){saveHeatResult(e,h.id,snapshot(h));assert.equal(h.advancers.length,Math.min(3,h.pilotIds.length-1));}assert.doesNotThrow(()=>nextFinalStage(e));
+});
+test('existing completed heats are filled automatically while manual and older rounds are preserved',async()=>{
+ const {syncAutomaticAdvancers}=await import('../dist/event.mjs'),e=event(8);qualify(e);createFinals(e);const [a,b]=e.finals[0].heats;
+ a.result=snapshot(a);a.status='complete';b.result=snapshot(b);b.status='interrupted';syncAutomaticAdvancers(e);assert.equal(a.advancementMode,'automatic');assert.equal(b.advancers,undefined);
+ b.status='complete';b.advancers=b.pilotIds.slice(-2);syncAutomaticAdvancers(e);assert.equal(b.advancementMode,'manual');const old=JSON.stringify(e.finals[0]);nextFinalStage(e);syncAutomaticAdvancers(e);assert.equal(JSON.stringify(e.finals[0]),old);
+});
+test('final lap target is editable in the saved event before a round starts and frozen per round',async()=>{
+ const {setFinalLapTarget}=await import('../dist/event.mjs'),e=event(8);assert.equal(e.rules.finalLaps,3);setFinalLapTarget(e,2);qualify(e);createFinals(e);assert.equal(e.finals[0].finalLaps,2);
+ const a=e.finals[0].heats[0];saveHeatResult(e,a.id,snapshot(a),'running');assert.throws(()=>setFinalLapTarget(e,4));saveHeatResult(e,a.id,snapshot(a));saveHeatResult(e,e.finals[0].heats[1].id,snapshot(e.finals[0].heats[1]));nextFinalStage(e);setFinalLapTarget(e,4);assert.equal(e.finals[0].finalLaps,2);assert.equal(e.finals[1].finalLaps,4);assert.equal(e.rules.finalLaps,4);
+ for(const n of [0,101,1.2,NaN])assert.throws(()=>setFinalLapTarget(e,n));
 });
