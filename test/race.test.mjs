@@ -179,3 +179,10 @@ test('the panorama adapter keeps linear-power averages, holds, and frequency ali
  feed.configure([5600.5,5601],[{name:'R2',frequency:5601}]);assert.ok(Math.abs(bandRange(app)[0]-5600500)<1e-6);assert.equal(feed.profile.channels[0].name,'R2');
  const before=JSON.stringify(feed.frame);assert.throws(()=>feed.ingest({minMhz:5600,stepMhz:0,noiseDbfs:-90,values:[0]}));assert.equal(JSON.stringify(feed.frame),before);
 });
+
+
+test('signal markers follow counted lap timestamps and exclude holeshots, rejects and other pilots',async()=>{
+ const {lapMarkers}=await import('../dist/race.mjs'),r=new Race(defaultPilots(),{minLapMs:1000,startMode:'first-pass'});r.start(0);
+ r.pass('p1',100);r.pass('p1',500);r.pass('p1',2100,'simulation');r.pass('p2',2200);r.pass('p2',4200);r.pass('p1',4100,'manual');r.stop(5000);
+ assert.deepEqual(lapMarkers(r.events,'p1',0,5000).map(e=>[e.at,e.source]),[[2100,'simulation'],[4100,'manual']]);assert.deepEqual(lapMarkers(r.events,'p1',3000,5000).map(e=>e.at),[4100]);assert.deepEqual(lapMarkers(r.snapshot().events,'p1',4100,4100).map(e=>e.at),[4100]);assert.deepEqual(lapMarkers(new Race(defaultPilots()).events,'p1',0,5000),[]);
+});
