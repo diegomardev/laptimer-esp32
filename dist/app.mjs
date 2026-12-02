@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-compact-review';
-import { localize, translate } from './i18n.mjs?v=20261202-compact-review';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-compact-review';
-import { RfView } from './rf-view.mjs?v=20261202-compact-review';
-import { EventView } from './event-view.mjs?v=20261202-compact-review';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-compact-review';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-compact-review';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-compact-review';
-import { CalibrationView } from './calibration-view.mjs?v=20261202-compact-review';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-compact-review';
-import { ReviewView } from './review-view.mjs?v=20261202-compact-review';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-wide-sliders';
+import { localize, translate } from './i18n.mjs?v=20261202-wide-sliders';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-wide-sliders';
+import { RfView } from './rf-view.mjs?v=20261202-wide-sliders';
+import { EventView } from './event-view.mjs?v=20261202-wide-sliders';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-wide-sliders';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-wide-sliders';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-wide-sliders';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-wide-sliders';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-wide-sliders';
+import { ReviewView } from './review-view.mjs?v=20261202-wide-sliders';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
