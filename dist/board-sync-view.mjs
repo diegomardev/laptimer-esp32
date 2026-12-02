@@ -14,8 +14,8 @@ export class BoardSyncView{
   this.root.querySelector('[data-sync=restore-local]').onclick=()=>this.backupDownload();
   this.root.querySelector('[data-sync=pull]').onclick=()=>this.resolve('pull');this.root.querySelector('[data-sync=push]').onclick=()=>this.resolve('push');this.root.querySelector('[data-sync=later]').onclick=()=>this.root.querySelector('dialog').close();
   this.root.querySelector('dialog').addEventListener('cancel',()=>{});
-  if(this.blocked&&this.connected&&!this.busy)this.root.querySelector('dialog').showModal();
-  const badge=document.querySelector('#board-sync-state');if(badge){badge.hidden=!this.device.connected;badge.textContent=this.busy?t('Guardando en ESP32…','Saving to ESP32…'):this.blocked?t('Revisar sincronización','Review sync'):this.pending?t('Pendiente de guardar','Changes pending'):this.connected?t('Guardado en ESP32','Saved to ESP32'):t('Sin copia en placa','No board copy');badge.onclick=()=>{location.hash='ajustes';if(this.blocked)this.root.querySelector('dialog').showModal();};}
+  if(this.blocked&&this.connected&&!this.busy){location.hash='ajustes';requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});}
+  const badge=document.querySelector('#board-sync-state');if(badge){badge.hidden=!this.device.connected;badge.textContent=this.busy?t('Guardando en ESP32…','Saving to ESP32…'):this.blocked?t('Revisar sincronización','Review sync'):this.pending?t('Pendiente de guardar','Changes pending'):this.connected?t('Guardado en ESP32','Saved to ESP32'):t('Sin copia en placa','No board copy');badge.onclick=()=>{location.hash='ajustes';if(this.blocked)requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});};}
   this.onState?.();
  }
  baseline(extra={}){const info=this.store.info;this.setBaseline({board:info.board,revision:info.revision,crc:info.crc,hash:workspaceHash(this.getState()),...extra});}

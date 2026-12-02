@@ -1,4 +1,4 @@
-import {BoardSyncView} from './board-sync-view.mjs?v=20261202-store';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261202-store-r2';
 import {workspaceSnapshot} from './board-store.mjs?v=20261202-store';
 import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261202-store';
