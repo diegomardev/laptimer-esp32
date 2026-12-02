@@ -109,11 +109,11 @@ test('next heat follows edited order and excludes trashed heats',()=>{
  const e=event(12,{practiceHeats:0});updateHeatProgram(e,'qualifying',structuredClone(e.qualifying).reverse());deleteHeat(e,e.qualifying[1].id);
  assert.equal(eventRaceStep(e).heat.id,e.qualifying[0].id);saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]));assert.equal(eventRaceStep(e,e.qualifying[0].id).heat.id,e.qualifying[1].id);
 });
-test('race screen requires bracket review between final rounds and stops at the winner',()=>{
+test('race screen offers the prepared next round and stops at the winner',()=>{
  const e=event(8,{practiceHeats:0});qualify(e);assert.equal(eventRaceStep(e,e.qualifying.at(-1).id).kind,'finals');createFinals(e);
  assert.equal(eventRaceStep(e,e.qualifying.at(-1).id).heat.id,e.finals[0].heats[0].id);
  for(const h of e.finals[0].heats){saveHeatResult(e,h.id,snapshot(h));confirmAdvancers(e,h.id,h.pilotIds.slice(0,2));}
- assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).kind,'finals');nextFinalStage(e);const final=e.finals[1].heats[0];assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).heat.id,final.id);
+ assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).kind,'next-round');assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).roundName,'Final');nextFinalStage(e);const final=e.finals[1].heats[0];assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).heat.id,final.id);
  saveHeatResult(e,final.id,snapshot(final));assert.equal(eventRaceStep(e,final.id).kind,'complete');confirmAdvancers(e,final.id,[final.pilotIds[0]]);assert.equal(eventRaceStep(e,final.id).kind,'complete');
 });
 test('resuming event mode honors the phase already in progress',()=>{
@@ -209,4 +209,14 @@ test('an entrant added manually cannot gain a duplicate automatic seat as remain
 test('an actual pending final accepts an eliminated entrant without rewriting completed history',async()=>{
  const {updateSingleHeat,updateEventRules}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);updateEventRules(e,{finalists:16});createFinals(e);const [done,h]=e.finals[0].heats;saveHeatResult(e,done.id,snapshot(done));const finished=JSON.stringify(done),chosen=['p20',...h.pilotIds.slice(1)];updateSingleHeat(e,h.id,chosen);assert.deepEqual(h.pilotIds,chosen);assert.equal(JSON.stringify(done),finished);
  const before=JSON.stringify(e);assert.throws(()=>updateSingleHeat(e,h.id,['unknown',...chosen.slice(1)]));assert.equal(JSON.stringify(e),before);
+});
+
+
+test('five completed knockout heats lead directly to round two without recreating finals',async()=>{
+ const {updateProjectedHeat}=await import('../dist/event.mjs'),e=event(20);qualifyUnique(e);createFinals(e);for(const h of e.finals[0].heats)saveHeatResult(e,h.id,snapshot(h));const last=e.finals[0].heats.at(-1),original=JSON.stringify(e.finals[0]);
+ const chosen=[...bracketPreview(e)[1].heats[0].pilotIds].reverse();updateProjectedHeat(e,1,0,chosen);const step=eventRaceStep(e,last.id);assert.equal(step.kind,'next-round');assert.equal(step.stageIndex,1);assert.equal(step.roundName,'Eliminatoria 2');assert.equal(e.finals.length,1);
+ nextFinalStage(e);const next=eventRaceStep(e,last.id);assert.equal(next.kind,'heat');assert.equal(next.heat,e.finals[1].heats[0]);assert.deepEqual(next.heat.pilotIds,chosen);assert.equal(next.heat.status,'pending');assert.equal(next.heat.result,null);assert.equal(JSON.stringify(e.finals[0]),original);
+});
+test('a completed round with unresolved advancers opens the affected heat instead of advancing',()=>{
+ const e=event(20);qualifyUnique(e);createFinals(e);for(const h of e.finals[0].heats)saveHeatResult(e,h.id,snapshot(h));const h=e.finals[0].heats[1];delete h.advancers;h.advancementReason='tie';const step=eventRaceStep(e,e.finals[0].heats.at(-1).id);assert.equal(step.kind,'review');assert.equal(step.heat,h);assert.equal(e.finals.length,1);
 });
