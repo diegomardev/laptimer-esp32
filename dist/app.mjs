@@ -1,15 +1,14 @@
-import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261202-archive-r2';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261202-archive-r2';
-import {workspaceSnapshot} from './board-store.mjs?v=20261202-archive-r2';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261202-store';
+import {workspaceSnapshot} from './board-store.mjs?v=20261202-store';
 import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261202-store';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261202-signal-window';
-import { localize, translate } from './i18n.mjs?v=20261202-gwl2';
+import { localize, translate } from './i18n.mjs?v=20261202-store';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
 import { RfView } from './rf-view.mjs?v=20261202-usb';
-import { EventView } from './event-view.mjs?v=20261202-gwl2';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-gwl2';
+import { EventView } from './event-view.mjs?v=20261202-usb';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-usb';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-usb';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
 import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-usb';
@@ -33,8 +32,6 @@ let linkedHeat=timerMode==='event'?eventCursor:null;
 let lastSelectedEventId=eventStore.activeId;
 let raceSessionId=crypto.randomUUID();
 let calibrationProfiles=readProfiles(saved.calibrationProfiles);
-let signalArchive;try{signalArchive=readSignalArchive(saved.signalArchive);}catch{signalArchive=emptySignalArchive();}
-let signalArchiveJob=Promise.resolve(),signalArchiveBatch=Promise.resolve(),signalArchiveJobs=0,signalArchiveBatchBusy=false;
 let peakPasses=null;
 const readyThresholds=new Map();
 let signalSampleAt=0;
@@ -62,7 +59,6 @@ try { validatePilots(saved.pilots); pilots = saved.pilots; } catch { /* use init
 let settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', voice: false, ...(saved.settings ?? {}) };
 try { new Race(pilots, settings); } catch { settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', voice: false }; }
 let history = Array.isArray(saved.history) ? saved.history.filter(h => h?.schema === 1 && ['simulation','device'].includes(h.source) && Array.isArray(h.pilots) && h.pilots.every(p => typeof p.name === 'string' && Array.isArray(p.laps) && p.laps.every(t => Number.isFinite(t) && t >= 0))).slice(0,30) : [];
-const signalRestore=await hydrateSignalArchive({signalArchive,history,eventStore});
 let race = new Race(pilots, settings);
 let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
@@ -81,7 +77,7 @@ let audio;
 
 function save() {
   const activeSession=race.status==='running'?{id:raceSessionId,snapshot:race.snapshot(now()),startedAt:raceStartedWall,linkedHeat}:null;
-  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,calibrationProfiles,signalArchive,reviewSelection,deviceBinding,boardBaseline,hardwareMode,timerContext:{mode:timerMode,cursor:eventCursor},savedSeq:++savedSeq});
+  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,calibrationProfiles,reviewSelection,deviceBinding,boardBaseline,hardwareMode,timerContext:{mode:timerMode,cursor:eventCursor},savedSeq:++savedSeq});
   let localOk=true;
   try { localStorage.setItem(storageKey,JSON.stringify(data)); }catch{localOk=false;}
   const status=$('#event-save-state');if(status)status.textContent=translate('Guardando…',language);
@@ -94,40 +90,13 @@ function save() {
   });
   boardSync?.changed();
 }
-function workspaceState(){return {pilots,settings,eventStore,calibrationProfiles,deviceBinding,timerContext:{mode:timerMode,cursor:eventCursor},history,signalArchive};}
-function queueSignalArchive(snapshot){
- const copy=structuredClone(snapshot);signalArchiveJobs++;boardSync?.render();
- signalArchiveJob=signalArchiveJob.catch(()=>{}).then(async()=>{
-  const result=await archiveSignal(signalArchive,copy);signalArchive=result.archive;
-  if(result.stored)save();
-  else if(result.reason==='too-large')toast(language==='en'?'Waveform exceeds its limit and remains in this browser.':'La señal supera su límite y se conserva en este navegador.');
-  else if(result.reason==='invalid')toast(language==='en'?'Waveform could not be archived. Saved times are preserved.':'No se pudo archivar la señal. Los tiempos se conservan.');
- }).catch(error=>toast(error.message)).finally(()=>{signalArchiveJobs--;boardSync?.render();});
- return signalArchiveJob;
-}
-function backfillSignalArchive(){
- if(signalArchiveBatchBusy)return signalArchiveBatch;
- signalArchiveBatch=(async()=>{
-  signalArchiveBatchBusy=true;
-  try{await signalArchiveJob;const recent=collectSignalSnapshots(workspaceState()).slice(0,signalArchive.maxSessions).reverse();
-   for(const snapshot of recent)if(!signalArchive.entries.some(e=>e.id===(snapshot.sessionId??snapshot.id)))await queueSignalArchive(snapshot);
-  }finally{signalArchiveBatchBusy=false;boardSync?.render();}
- })();return signalArchiveBatch;
-}
-async function restoreArchivedRace(recovered,sessionId){
- if(recovered.status!=='finished')return;
- const snapshot={...recovered.snapshot(),sessionId};
- await hydrateSignalArchive({signalArchive,history:[snapshot]});
- if(snapshot.signalHistory)recovered.signalHistory=snapshot.signalHistory;
-}
+function workspaceState(){return {pilots,settings,eventStore,calibrationProfiles,deviceBinding,timerContext:{mode:timerMode,cursor:eventCursor},history};}
 async function applyBoardState(state){
  const backup=structuredClone({...workspaceState(),schema:1,savedAt:new Date().toISOString()});
  localStorage.setItem('laptimer-esp32.before-board',JSON.stringify(backup));await writeDurable('laptimer-esp32.before-board',backup);
  // Keep local signal traces when the saved timing result is exactly the same.
  const traces=new Map();const collect=v=>{if(!v||typeof v!=='object')return;if(v.signalHistory)traces.set(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]),v.signalHistory);for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(collect);else if(item&&typeof item==='object')collect(item);};collect(workspaceState());
  const restore=v=>{if(!v||typeof v!=='object')return;if(v.schema===1&&v.pilots&&v.events){const trace=traces.get(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]));if(trace)v.signalHistory=trace;}for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(restore);else if(item&&typeof item==='object')restore(item);};restore(state);
- const restored=await hydrateSignalArchive(state);if(restored.warnings.length)toast(language==='en'?'Some waveforms could not be recovered. Event results are preserved.':'Algunas señales no se pudieron recuperar. Los resultados del evento se conservan.');
- signalArchive=readSignalArchive(state.signalArchive);
  pilots=state.pilots;settings=state.settings;eventStore=state.eventStore;calibrationProfiles=readProfiles(state.calibrationProfiles);deviceBinding=state.deviceBinding;history=state.history;timerMode=state.timerContext?.mode==='event'?'event':'free';eventCursor=state.timerContext?.cursor??null;linkedHeat=timerMode==='event'?eventCursor:null;lastSelectedEventId=eventStore.activeId;readyThresholds.clear();
  race=new Race(timerPilots(),sessionRules());countdownAt=null;archived=false;raceSessionId=crypto.randomUUID();
  for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running')heat.status='interrupted';
@@ -280,7 +249,6 @@ function finish() {
   try{checkpointHeat(race.reason==='interrupted'?'interrupted':'complete');}catch(error){toast(error.message);}
   history.unshift({ ...snapshot, id:raceSessionId,eventId:linkedHeat?.eventId,heatId:linkedHeat?.heatId,savedAt:new Date().toISOString(),startedAt:raceStartedWall });
   history = history.slice(0, 30);
-  queueSignalArchive({...snapshot,savedAt:history[0].savedAt});
   save();
   eventView.render();
   renderHistory();
@@ -312,7 +280,7 @@ function commitPass(id,at,source){
 }
 
 function renderRace() {
-  $('#usb-flash').disabled=isBusy()||deviceBusy||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
+  $('#usb-flash').disabled=isBusy()||deviceBusy||Boolean(boardSync?.busy);
   $('#start-race').disabled=flashing;
   const standings = race.standings();
   $('#active-count').textContent = `${race.pilots.length} pilotos`;
@@ -320,14 +288,14 @@ function renderRace() {
   const linked=currentHeat(),eventMode=timerMode==='event',heat=linked?.heat;
   $('#race-mode-label').textContent=eventMode?`Evento · ${heat?(heat.phase==='finals'?finalRoundName(linked.event.finals.find(s=>s.heats.some(h=>h.id===heat.id))):phaseName(heat.phase)):'Finales'}`:race.rules.mode==='race'?'CARRERA POR TIEMPO':'ENTRENAMIENTO LIBRE';
   $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
-  $('#race-name').textContent = eventMode?(heat?(heat.gwlCode??`Manga ${heat.number}`):selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
+  $('#race-name').textContent = eventMode?(heat?`Manga ${heat.number}`:selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
   const state = countdownAt !== null ? 'Cuenta atrás' : heat?.status==='complete'?'Manga completada':race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
   $('#race-state').textContent = state;
   $('#race-state').classList.toggle('running', race.status === 'running');
-  let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.gwlCode??heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.gwlCode??heat.number}`:'Iniciar sesión';
+  let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.number}`:'Iniciar sesión';
   if(eventMode&&!isBusy()&&heat?.status!=='pending'){
     const step=eventRaceStep(selectedTimerEvent(),heat?.id);
-    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.gwlCode??step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.gwlCode??step.heat.number}`:step.kind==='complete'?'Ver resultado final':step.kind==='next-round'?`Pasar a ${step.roundName}`:'Preparar finales';
+    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':step.kind==='next-round'?`Pasar a ${step.roundName}`:'Preparar finales';
   }
   $('#start-race').innerHTML=`<span>${isBusy()?'■':'▶'}</span> <span>${esc(action)}</span>`;
   $('#new-race').textContent='Ver mangas';renderRaceContext();
@@ -338,7 +306,7 @@ function renderRace() {
   const repeatLocked=heat&&(heat.phase==='qualifying'&&linked.event.finals.length||heat.phase==='finals'&&!linked.event.finals.at(-1)?.heats.some(h=>h.id===heat.id));
   $('#repeat-heat').hidden=false;
   $('#repeat-heat').disabled=isBusy()||(eventMode?(!heat?.result||!['complete','interrupted'].includes(heat.status)||Boolean(repeatLocked)):race.status!=='finished');
-  $('#repeat-heat').textContent=eventMode?(heat?`Repetir manga ${heat.gwlCode??heat.number}`:'Repetir manga'):'Repetir sesión';
+  $('#repeat-heat').textContent=eventMode?(heat?`Repetir manga ${heat.number}`:'Repetir manga'):'Repetir sesión';
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
@@ -462,7 +430,7 @@ function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-${s
 
 function renderDevice(){
   const en=language==='en',connected=device.connected;
-  $('#usb-open').textContent=connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
+  $('#usb-open').textContent=connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||Boolean(boardSync?.busy);
   $('#usb-flash').disabled=isBusy()||deviceBusy||Boolean(boardSync?.busy);
   $('.connection').textContent=hardwareMode?(connected?(en?'Connected ESP32 C5':'Conectado ESP32 C5'):en?'ESP32 disconnected':'ESP32 desconectado'):en?'Simulator active':'Simulador activo';
   $('.connection').dataset.state=connected?'connected':hardwareMode?'disconnected':'simulation';
@@ -480,7 +448,6 @@ async function toggleDevice(port=null){
  if(isBusy()&&race.source!=='device'){toast('Termina la simulación antes de conectar el ESP32.');return;}
  deviceBusy=true;renderDevice();
  try{
-  await backfillSignalArchive();
   const status=await device.connect(port);hardwareMode=true;nativeLevels.clear();rfView.resetForDevice();
   if(!await boardSync.connect()){renderRace();return;}
   if(deviceBinding){
@@ -488,10 +455,7 @@ async function toggleDevice(port=null){
    const records=[...nativeRecords.values()].filter(e=>e.boot===deviceBinding.boot&&e.session===deviceBinding.session);
    if(records.length){
     const active=status.running&&status.boot===deviceBinding.boot&&status.session===deviceBinding.session;
-    // Decode before exposing a finished race to the render loop, which archives it.
-    const recovered=deviceRace(records,deviceBinding.pilots,{running:active,startAt:active?device.offset+status.start_at:0});
-    if(!active)await restoreArchivedRace(recovered,deviceBinding.webId);
-    race=recovered;
+    race=deviceRace(records,deviceBinding.pilots,{running:active,startAt:active?device.offset+status.start_at:0});
     raceSessionId=deviceBinding.webId;linkedHeat=deviceBinding.linkedHeat;timerMode=linkedHeat?'event':'free';raceStartedWall=deviceBinding.startedAt;countdownAt=active&&race.startedAt>now()?race.startedAt:null;archived=false;
     setupSchedule();if(!active){history=history.filter(h=>h.id!==raceSessionId);finish();}else{checkpointHeat();save();}
    }
@@ -510,7 +474,6 @@ async function beginDeviceRace(){
    if(countdownAt!==null&&race.status==='ready'){deviceBinding.cancelled=true;save();}await device.command('LT STOP');countdownAt=null;if(race.status==='running'){race.stop(Math.max(now(),race.startedAt),'manual');finish();}
   }else{
    if(boardSync.blocked)throw Error(language==='en'?'Resolve synchronization in Settings first.':'Resuelve la sincronización en Ajustes antes de iniciar.');
-   await Promise.all([signalArchiveJob,signalArchiveBatch]);
    const next=new Race(timerPilots(),sessionRules()),session=crypto.getRandomValues(new Uint32Array(1))[0]||1;
    race=next;race.source='device';raceSessionId=crypto.randomUUID();archived=false;flashUntil.clear();nativeRecords.clear();
    const prior=await device.refresh();
@@ -546,7 +509,7 @@ function acceptDeviceFrame(type,data){
  }
 }
 const device=new UsbDevice({onFrame:acceptDeviceFrame,onEvent:acceptDeviceEvent,onState:connected=>{if(!connected&&boardSync?.connected)boardSync.disconnect();renderDevice();},onFault:message=>toast(message)});
-const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||deviceBusy||boardSync?.busy||signalArchiveJobs>0,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
+const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||deviceBusy||boardSync?.busy,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
 $('#recover-device').addEventListener('click',async()=>{
  if(isBusy()||deviceBusy)return;deviceBusy=true;renderDevice();
  try{
@@ -679,7 +642,7 @@ function tick() {
 
 function reviewSource(selection){
   if(!selection)return null;
-  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate((heat.gwlCode??`Manga ${heat.number}`),language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),futurePilotIds:heat.result.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id),event,heat};}
+  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate(`Manga ${heat.number}`,language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),futurePilotIds:heat.result.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id),event,heat};}
   const snapshot=history.find(h=>h.id===selection.historyId);return snapshot?{snapshot,title:new Date(snapshot.savedAt).toLocaleString(language==='en'?'en-GB':'es-ES'),back:selection.back??'#historial',writable:true,futurePilotIds:snapshot.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id)}:null;
 }
 function openReview(selection){if(!reviewSource(selection))return;reviewSelection=selection;reviewView.open(selection);save();location.hash='revision';}
@@ -752,7 +715,7 @@ $('#create-demo-race').addEventListener('click',()=>{
     toast('Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.');
   }catch(error){toast(error.message);}
 });
-boardSync=new BoardSyncView({device,root:$('#board-storage'),getState:workspaceState,applyState:applyBoardState,getBaseline:()=>boardBaseline,setBaseline:value=>{boardBaseline=value;save();},language:()=>language,notify:toast,onState:()=>renderDevice(),beforeWrite:()=>Promise.all([signalArchiveJob,signalArchiveBatch]),preparing:()=>signalArchiveJobs>0||signalArchiveBatchBusy,archiveAvailable:()=>collectSignalSnapshots(workspaceState()).length,onArchiveExisting:async()=>{if(isBusy())throw Error(language==='en'?'Finish the active session first.':'Termina la sesión en curso primero.');await backfillSignalArchive();save();if(device.connected)await boardSync.flush();},onArchiveSessions:count=>{signalArchive=trimSignalArchive({...signalArchive,maxSessions:count});save();boardSync.render();},onArchiveChange:(archive,expected)=>{if(signalArchiveKey(signalArchive)===signalArchiveKey(expected))signalArchive=archive;},onArchiveLimit:limit=>{signalArchive=trimSignalArchive(signalArchive,limit);save();boardSync.render();}});
+boardSync=new BoardSyncView({device,root:$('#board-storage'),getState:workspaceState,applyState:applyBoardState,getBaseline:()=>boardBaseline,setBaseline:value=>{boardBaseline=value;save();},language:()=>language,notify:toast,onState:()=>renderDevice()});
 boardSync.onResolved=()=>{const port=device.port;if(device.connected)device.disconnect().then(()=>toggleDevice(port));};
 let recovered=false;
 if(saved.activeSession?.snapshot){
@@ -772,7 +735,6 @@ for(const event of eventStore.events)advancementMigrated=syncAutomaticAdvancers(
 syncTimerContext();
 renderPilots();renderRace();renderHistory();renderSettings();eventView.render();navigate();
 applyPreferences();renderDevice();boardSync?.render();
-if(signalRestore.warnings.length)toast(language==='en'?'Some archived waveforms could not be read.':'Algunas señales archivadas no se pudieron leer.');
 if(advancementMigrated&&!recovered)save();
 if(recovered){save();toast('Sesión recuperada como interrumpida. Revisa los tiempos en Evento.');}
 window.addEventListener('pagehide',()=>{if(race.status==='running')save();});
