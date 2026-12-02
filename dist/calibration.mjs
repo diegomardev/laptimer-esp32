@@ -1,6 +1,7 @@
 export const DEFAULT_THRESHOLDS={enter:72,exit:56};
 export const calibrationKey=p=>`${p.id}@${p.frequency}`;
 export function validThresholds(value){return Number.isFinite(value?.enter)&&Number.isFinite(value?.exit)&&value.exit>=0&&value.enter<=100&&value.enter>value.exit;}
+export function clampThreshold(value,field,thresholds){return field==='enter'?Math.max(Math.floor(thresholds.exit)+1,Math.min(100,value)):Math.min(Math.ceil(thresholds.enter)-1,Math.max(0,value));}
 export function readProfiles(saved){
   const entries={};
   if(saved?.schema===1)for(const value of Object.values(saved.entries??{}))if(typeof value?.pilotId==='string'&&Number.isInteger(value.frequency)&&value.frequency>=5300&&value.frequency<=6000&&validThresholds(value))entries[calibrationKey({id:value.pilotId,frequency:value.frequency})]={...value};

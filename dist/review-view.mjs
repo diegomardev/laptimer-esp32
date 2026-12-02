@@ -1,11 +1,11 @@
-import { formatTime } from './race.mjs?v=20261202-unlocked-thresholds';
-import { validThresholds } from './calibration.mjs?v=20261202-unlocked-thresholds';
-import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-unlocked-thresholds';
-import { localize,translate } from './i18n.mjs?v=20261202-unlocked-thresholds';
+import { formatTime } from './race.mjs?v=20261202-slider-limits';
+import { validThresholds,clampThreshold } from './calibration.mjs?v=20261202-slider-limits';
+import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-slider-limits';
+import { localize,translate } from './i18n.mjs?v=20261202-slider-limits';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ReviewView{
   constructor(options){Object.assign(this,options);this.selection=null;this.draft=[];this.preview=null;this.version=0;
-    this.root.addEventListener('input',e=>{const f=e.target.dataset.reviewField;if(!f){if(e.target.hasAttribute('data-review-future'))this.update();return;}const i=Number(e.target.dataset.reviewPilot);this.draft[i][f]=e.target.value===''?NaN:Number(e.target.value);this.syncInputs(i);this.update();});
+    this.root.addEventListener('input',e=>{const f=e.target.dataset.reviewField;if(!f){if(e.target.hasAttribute('data-review-future'))this.update();return;}const i=Number(e.target.dataset.reviewPilot);const value=e.target.value===''?NaN:Number(e.target.value);this.draft[i][f]=e.target.type==='range'?clampThreshold(value,f,this.draft[i]):value;this.syncInputs(i);this.update();});
     this.root.addEventListener('pointerdown',e=>{const canvas=e.target.closest('[data-review-chart]');if(!canvas||e.button!==0||this.drag)return;const hit=this.thresholdHit(canvas,e);if(!hit)return;e.preventDefault();this.drag={canvas,i:Number(canvas.dataset.reviewChart),field:hit,pointerId:e.pointerId};canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');this.draw();});
     this.root.addEventListener('pointermove',e=>{
       if(this.drag){if(e.pointerId!==this.drag.pointerId)return;this.dragTo(e);return;}
@@ -38,7 +38,7 @@ export class ReviewView{
     Object.assign(this.draft[i],proposal);this.syncInputs(i);this.update();
   }
   thresholdHit(canvas,e){if(!signalHistoryAvailable(this.source()?.snapshot))return null;const p=this.draft[Number(canvas.dataset.reviewChart)];if(!validThresholds(p))return null;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<40||x>r.width-12)return null;const tolerance=e.pointerType==='touch'?20:12;return ['enter','exit'].map(field=>({field,distance:Math.abs(y-(18+(100-p[field])*(r.height-50)/100))})).sort((a,b)=>a.distance-b.distance).find(hit=>hit.distance<=tolerance)?.field??null;}
-  dragTo(e){const {canvas,i,field}=this.drag,r=canvas.getBoundingClientRect(),p=this.draft[i],value=Math.round(100-(e.clientY-r.top-18)*100/(r.height-50));p[field]=field==='enter'?Math.max(Math.floor(p.exit)+1,Math.min(100,value)):Math.min(Math.ceil(p.enter)-1,Math.max(0,value));this.syncInputs(i);if(!this.dragFrame)this.dragFrame=requestAnimationFrame(()=>{this.dragFrame=null;this.update();});}
+  dragTo(e){const {canvas,i,field}=this.drag,r=canvas.getBoundingClientRect(),p=this.draft[i],value=Math.round(100-(e.clientY-r.top-18)*100/(r.height-50));p[field]=clampThreshold(value,field,p);this.syncInputs(i);if(!this.dragFrame)this.dragFrame=requestAnimationFrame(()=>{this.dragFrame=null;this.update();});}
   render(){const source=this.source();
     if(!source){this.root.innerHTML='<section class="panel review-empty"><h2>Revisión de señal y vueltas</h2><p>Abre una manga disputada desde Carrera o Mangas.</p><a class="button secondary" href="#carrera">Volver a Carrera</a></section>';localize(this.root,this.language());return;}
     const snapshot=source.snapshot,available=signalHistoryAvailable(snapshot);

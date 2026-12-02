@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-unlocked-thresholds';
-import { channelLabel } from './bands.mjs?v=20261202-unlocked-thresholds';
-import { localize,translate } from './i18n.mjs?v=20261202-unlocked-thresholds';
+import { calibrationKey,validThresholds,SignalGate,clampThreshold } from './calibration.mjs?v=20261202-slider-limits';
+import { channelLabel } from './bands.mjs?v=20261202-slider-limits';
+import { localize,translate } from './i18n.mjs?v=20261202-slider-limits';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){
@@ -8,7 +8,7 @@ export class CalibrationView{
     this.root.addEventListener('input',e=>{
       const input=e.target;if(!input.matches('[data-cal-field]')||this.busy())return;
       const p=this.drafts.get(input.dataset.calKey);if(!p)return;
-      p[input.dataset.calField]=input.value===''?NaN:Number(input.value);
+      const field=input.dataset.calField,value=input.value===''?NaN:Number(input.value);p[field]=input.type==='range'?clampThreshold(value,field,p):value;if(input.type==='range')input.value=String(p[field]);
       this.root.querySelectorAll('[data-cal-field]').forEach(other=>{if(other.dataset.calKey===input.dataset.calKey&&other.dataset.calField===input.dataset.calField&&other!==input)other.value=String(p[input.dataset.calField]);});
       this.gates.delete(input.dataset.calKey);this.crossings.set(input.dataset.calKey,0);this.updateState();this.draw();
     });
@@ -71,12 +71,12 @@ export class CalibrationView{
 export class LiveThresholdView{
   constructor(options){
     Object.assign(this,options);this.root=document.createElement('dialog');this.root.className='live-threshold-dialog';document.body.append(this.root);this.pilotId=null;this.drag=null;
-    this.root.addEventListener('input',e=>{const field=e.target.dataset.liveField;if(!field)return;this.draft[field]=e.target.value===''?NaN:Number(e.target.value);this.syncInputs();this.apply();});
+    this.root.addEventListener('input',e=>{const field=e.target.dataset.liveField;if(!field)return;const value=e.target.value===''?NaN:Number(e.target.value);this.draft[field]=e.target.type==='range'?clampThreshold(value,field,this.draft):value;this.syncInputs();this.apply();});
     this.root.addEventListener('change',()=>this.onCommit());
     this.root.addEventListener('close',()=>{this.drag=null;this.pilotId=null;this.onCommit();});
     this.root.addEventListener('click',e=>{if(e.target===this.root&&this.backdropStart&&this.outside(e)){this.root.close();return;}const button=e.target.closest('button');if(!button)return;if(button.hasAttribute('data-live-close'))this.root.close();if(button.hasAttribute('data-live-save')){try{this.onSave(this.pilotId,{...this.draft});this.update();this.notify('Umbrales guardados para cada piloto y frecuencia.');}catch(error){this.error(error.message);}}});
     this.root.addEventListener('pointerdown',e=>{this.backdropStart=e.target===this.root&&this.outside(e);const canvas=e.target.closest('[data-live-chart]');if(!canvas||e.button!==0||!this.source()?.editable)return;const field=this.hit(canvas,e);if(!field)return;e.preventDefault();this.drag={canvas,field,pointerId:e.pointerId};canvas.setPointerCapture(e.pointerId);});
-    this.root.addEventListener('pointermove',e=>{if(this.drag){if(e.pointerId!==this.drag.pointerId||!this.source()?.editable)return;const {canvas,field}=this.drag,g=this.geometry(canvas),value=Math.round(Math.max(0,Math.min(100,(g.top+g.height-(e.clientY-g.rect.top))*100/g.height)));this.draft[field]=field==='enter'?Math.max(this.draft.exit+1,value):Math.min(this.draft.enter-1,value);this.syncInputs();this.apply();}else{const canvas=e.target.closest('[data-live-chart]');if(canvas)canvas.style.cursor=this.source()?.editable&&this.hit(canvas,e)?'ns-resize':'';}});
+    this.root.addEventListener('pointermove',e=>{if(this.drag){if(e.pointerId!==this.drag.pointerId||!this.source()?.editable)return;const {canvas,field}=this.drag,g=this.geometry(canvas),value=Math.round(Math.max(0,Math.min(100,(g.top+g.height-(e.clientY-g.rect.top))*100/g.height)));this.draft[field]=clampThreshold(value,field,this.draft);this.syncInputs();this.apply();}else{const canvas=e.target.closest('[data-live-chart]');if(canvas)canvas.style.cursor=this.source()?.editable&&this.hit(canvas,e)?'ns-resize':'';}});
     const end=e=>{if(!this.drag||e.pointerId!==this.drag.pointerId)return;const {canvas,pointerId}=this.drag;this.drag=null;if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);this.onCommit();};
     for(const name of ['pointerup','pointercancel','lostpointercapture'])this.root.addEventListener(name,end);
   }
