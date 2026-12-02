@@ -1,6 +1,22 @@
-import { Race } from './race.mjs?v=20261202-signal-review';
-import { SignalGate,validThresholds } from './calibration.mjs?v=20261202-signal-review';
+import { Race } from './race.mjs?v=20261202-threshold-tools';
+import { SignalGate,validThresholds } from './calibration.mjs?v=20261202-threshold-tools';
 export const SIGNAL_INTERVAL_MS=100;
+// Estimate each pilot independently. Median smoothing removes one-sample spikes;
+// the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.
+export function suggestThresholds(samples){
+  if(!Array.isArray(samples)||samples.length<10||samples.some((s,i)=>!Array.isArray(s)||s.length!==2||!Number.isFinite(s[0])||!Number.isFinite(s[1])||s[1]<0||s[1]>100||(i&&s[0]<=samples[i-1][0])))return null;
+  const quantile=(values,q)=>{const a=[...values].sort((a,b)=>a-b),at=(a.length-1)*q,lo=Math.floor(at);return a[lo]+(a[Math.ceil(at)]-a[lo])*(at-lo);};
+  const smooth=samples.map((s,i)=>i&&i<samples.length-1?[samples[i-1][1],s[1],samples[i+1][1]].sort((a,b)=>a-b)[1]:s[1]);
+  const floor=quantile(smooth,.2),noise=Math.max(1,quantile(smooth,.5)-floor),cutoff=floor+Math.max(8,noise*4),peaks=[];
+  let start=-1,peak=0;
+  for(let i=0;i<=smooth.length;i++){
+    if(i<smooth.length&&smooth[i]>cutoff){if(start<0){start=i;peak=smooth[i];}else peak=Math.max(peak,smooth[i]);}
+    else if(start>=0){if(start>0&&i<smooth.length&&samples[i-1][0]-samples[start][0]>=100&&peak-floor>=Math.max(12,noise*6))peaks.push(peak);start=-1;}
+  }
+  if(!peaks.length)return null;
+  const height=quantile(peaks,.25)-floor,enter=Math.min(100,Math.ceil(floor+height*.65)),exit=Math.max(0,Math.floor(floor+height*.35));
+  return validThresholds({enter,exit})?{enter,exit}:null;
+}
 export function signalHistoryAvailable(snapshot){
   const history=snapshot?.signalHistory;
   if(history?.schema!==1||!Array.isArray(history.series)||!Number.isFinite(snapshot.elapsedMs)||snapshot.elapsedMs<=0)return false;

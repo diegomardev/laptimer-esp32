@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-signal-review';
-import { localize, translate } from './i18n.mjs?v=20261202-signal-review';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-signal-review';
-import { RfView } from './rf-view.mjs?v=20261202-signal-review';
-import { EventView } from './event-view.mjs?v=20261202-signal-review';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-signal-review';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-signal-review';
-import { readProfiles,withCalibration,saveCalibration,SignalGate,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-signal-review';
-import { CalibrationView } from './calibration-view.mjs?v=20261202-signal-review';
-import { SIGNAL_INTERVAL_MS,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-signal-review';
-import { ReviewView } from './review-view.mjs?v=20261202-signal-review';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-threshold-tools';
+import { localize, translate } from './i18n.mjs?v=20261202-threshold-tools';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-threshold-tools';
+import { RfView } from './rf-view.mjs?v=20261202-threshold-tools';
+import { EventView } from './event-view.mjs?v=20261202-threshold-tools';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-threshold-tools';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-threshold-tools';
+import { readProfiles,withCalibration,saveCalibration,SignalGate,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-threshold-tools';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-threshold-tools';
+import { SIGNAL_INTERVAL_MS,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-threshold-tools';
+import { ReviewView } from './review-view.mjs?v=20261202-threshold-tools';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -170,8 +170,8 @@ function recordRaceSignals(t){
       const at=race.startedAt+signalSampleAt;
       for(const [i,p]of race.pilots.entries()){
         const scheduled=schedule.get(p.id);
-        while(at>scheduled.due+1000){scheduled.cycle++;scheduled.due+=scheduled.period+Math.sin(scheduled.cycle*2.7)*1300;}
-        const level=Math.round(simulatedPilotLevel(p,scheduled.due-at,at)*10)/10;
+        while(at>scheduled.due+2500){scheduled.cycle++;scheduled.due+=scheduled.period+Math.sin(scheduled.cycle*2.7)*1300;}
+        const level=Math.round(simulatedPilotLevel(p,scheduled.due-at,at,scheduled.cycle)*10)/10;
         race.signalHistory.series[i].samples.push([signalSampleAt,level]);
         if(signalGates.get(p.id).sample(level))addPass(p.id,at,'simulation');
       }
@@ -465,7 +465,8 @@ function tick() {
   const calibrationFrames=[];
   for(const [i,p]of pilots.entries()){
     const s=schedule.get(p.id),distance=s&&race.status==='running'?s.due-t:((t/1000+i*2)%17-9)*1000;
-    const level=simulatedPilotLevel(p,distance,t);
+    const cycle=s&&race.status==='running'?s.cycle:Math.floor((t/1000+i*2)/17);
+    const level=simulatedPilotLevel(p,distance,t,cycle);
     const trace=traces.get(p.id)??Array(100).fill(22);trace.push(level);if(trace.length>100)trace.shift();traces.set(p.id,trace);lastLevels.set(p.id,level);if(race.pilots.some(r=>r.id===p.id))calibrationFrames.push({pilot:race.pilots.find(r=>r.id===p.id),level});
   }
   calibrationView.capture(calibrationFrames);

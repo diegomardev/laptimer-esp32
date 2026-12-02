@@ -1,7 +1,7 @@
-import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from './event.mjs?v=20261202-signal-review';
-import { formatTime,csvCell } from './race.mjs?v=20261202-signal-review';
-import { channelLabel } from './bands.mjs?v=20261202-signal-review';
-import { localize } from './i18n.mjs?v=20261202-signal-review';
+import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from './event.mjs?v=20261202-threshold-tools';
+import { formatTime,csvCell } from './race.mjs?v=20261202-threshold-tools';
+import { channelLabel } from './bands.mjs?v=20261202-threshold-tools';
+import { localize } from './i18n.mjs?v=20261202-threshold-tools';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 

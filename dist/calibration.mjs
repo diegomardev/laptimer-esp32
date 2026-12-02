@@ -27,4 +27,11 @@ export class SignalGate{
 }
 // Deliberately different strengths make the browser calibration demo useful.
 export function simulationLevels(pilot){const hash=[...pilot.id].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0),i=hash%4;return {floor:[20,24,18,26][i],peak:[94,82,65,91][i],offset:hash%13};}
-export function simulatedPilotLevel(pilot,distance,t){const shape=simulationLevels(pilot);return Math.max(0,Math.min(100,shape.floor+(shape.peak-shape.floor)*Math.exp(-((distance/650)**2))+Math.sin(t*.009+shape.offset)*.65+Math.cos(t*.017+shape.offset)*.35));}
+export function simulatedPilotLevel(pilot,distance,t,cycle=0){
+  const shape=simulationLevels(pilot),seed=shape.offset+cycle*2.399963;
+  // One stable shape per pass: varying height, width and approach/departure.
+  // Deterministic cycles keep live display, saved samples and catch-up consistent.
+  const strength=.72+.28*(Math.sin(seed*1.73)+1)/2,width=420+470*(Math.cos(seed*.91)+1)/2,asymmetry=distance<0?1.12:.88;
+  const background=shape.floor+Math.sin(t*.00037+shape.offset)*1.3,noise=Math.sin(t*.009+shape.offset)*.65+Math.cos(t*.017+shape.offset)*.35;
+  return Math.max(0,Math.min(100,background+(shape.peak-shape.floor)*strength*Math.exp(-((distance/(width*asymmetry))**2))+noise));
+}

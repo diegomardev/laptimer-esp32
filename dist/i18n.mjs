@@ -1,4 +1,10 @@
 const pairs = [
+ ["Vueltas", "Laps"],
+ ["Guardadas", "Saved"],
+ ["Arrastra las líneas de entrada y salida para ajustar los umbrales.", "Drag the entry and exit lines to adjust thresholds."],
+ ["Umbrales automáticos", "Automatic thresholds"],
+ ["No se detectan picos claros. Ajusta los umbrales manualmente.", "No clear peaks detected. Adjust thresholds manually."],
+ ["Propuesta automática · revisa las vueltas antes de aplicar.", "Automatic suggestion · review the laps before applying."],
  ["Revisión de señal y vueltas", "Signal and lap review"],
  ["Revisar señal y vueltas", "Review signal and laps"],
  ["Abre una manga disputada desde Carrera o Mangas.", "Open a completed heat from Race or Heats."],

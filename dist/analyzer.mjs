@@ -1,4 +1,4 @@
-import { BANDS } from './bands.mjs?v=20261202-signal-review';
+import { BANDS } from './bands.mjs?v=20261202-threshold-tools';
 
 // Original, simplified demo model. UI inspiration: Pwn3dP4nd4/FPVDesktopWiFiReceiver.
 // No RF hardware is read and no third-party advisor algorithm is incorporated.
