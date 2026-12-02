@@ -12,8 +12,25 @@ Upstream revision: `4b101a29dd6fe2708d93a4231944e56bd3af0a25`.
 
 Modified on 2026-12-02: TypeScript converted to readable JavaScript ES modules; imports adapted; theme mapped to Laptimer light/dark colors; Spanish/English labels and accessible toggle states added; styles scoped, panorama placed at full width and denser vertical grid adapted for the simulated dB range. Rendering, spectrum compositing, channel windows, hover readout, maximum hold, average, auto scale and waterfall remain derived from the upstream component.
 
-`dist/panorama-feed.mjs` connects Laptimer's simulated spectrum to the interface expected by that component. It does not import the upstream device protocol or firmware. Its linear-power averaging follows the behavior required by the original Panorama interface.
+`dist/panorama-feed.mjs` connects Laptimer's simulated spectrum to the interface expected by that component. Since 0.2.0, it also accepts actual device spectra. Its linear-power averaging follows the behavior required by the original Panorama interface.
 
 The complete preferred editable source is the readable, unminified `.mjs` and `.css` files in this repository. No build step or external runtime dependency is needed. They are served directly by GitHub Pages; use Node.js 24 and `npm run dev` for local preview.
 
 Credit: CapnBry and the contributors to widscan58. This is an adaptation, not an official widscan58 release. GPL license text and upstream notices are retained. The software is supplied without warranty; see LICENSE.
+
+## Firmware and USB protocol · 2026-12-02
+
+`firmware-source-0.2.0.zip` contains the complete preferred editable firmware source,
+including CMake, PlatformIO configuration and dependency locks, derived from the
+same widscan58 revision above. The package is extracted into `firmware/` to build.
+The original GPL notices are retained. Changes add the Laptimer timing engine,
+append-only flash journal, ASCII LT commands, binary capture-level frame 7,
+and heap allocation for the command input buffer to preserve the RF SRAM aperture.
+
+`dist/usb-parser.mjs` and `dist/usb-frames.mjs` are readable JavaScript conversions
+of upstream `web/src/serial/parser.ts` and `web/src/proto/frames.ts` at that revision.
+Their wire format, CRC parser and frame decoding retain upstream behavior.
+`usb-device.mjs` and `device-session.mjs` are Laptimer integration code, GPL-3.0-or-later.
+The firmware archive includes a copy of LICENSE. Build tools and SDK dependencies
+are downloaded from their pinned official sources by PlatformIO; their own notices
+remain in those distributions.

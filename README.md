@@ -4,7 +4,28 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Estado v0.1.0: prototipo web con simulador.** Los tiempos y señales son ficticios. La conexión USB, el firmware y el cronometraje físico todavía no están implementados. Actualmente el navegador ejecuta la simulación; el objetivo es trasladar el cronometraje al C5.
+**Estado v0.2.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
+El simulador sigue disponible sin placa. La detección física de drones aún necesita
+validación en pista.
+
+## Usar el ESP32-C5
+
+1. Instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.2.0.zip)
+   (descomprime en `firmware/`; consulta su `README.md`).
+2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
+3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
+4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
+5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
+
+El registro contiene hasta 32.768 eventos de 64 bytes y no sobrescribe resultados.
+La señal completa se guarda en el navegador mientras está conectado; la placa guarda
+los pasos y los tiempos. Los nombres, los cuadros y el evento se conservan en el
+navegador. Tras reiniciar, una sesión sin fin se recupera como interrumpida.
+
+[Descargar firmware compilado](firmware-c5-0.2.0.zip) · [Informe de pruebas](TESTING.md).
+Se ha probado un ESP32-C5HF4 rev. 1.2 con flash de 4 MB. Se conserva la configuración
+NVS original. No se utiliza `erase-flash` ni se modifican eFuses.
 
 ## Probar la web
 
@@ -28,21 +49,21 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 
 - Lista de hasta 128 inscritos y hasta ocho puestos activos, con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
 - Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician. Las minigráficas y su ventana ampliada muestran una línea vertical por cada vuelta válida, incluidos pasos manuales; el paso inicial sin vuelta y los descartados no se marcan. Ambas vistas usan los últimos 20 segundos de la señal registrada y quedan fijas al terminar.
-- Analizador RF con el componente **Panorama original de widscan58**, a todo el ancho: ventanas por canal, señal actual, máximo retenido, promedio, autoescala, lectura al pasar el cursor e historial de espectro. Los datos siguen siendo simulados; permite sugerir y aplicar canales con separación configurable.
+- Analizador RF con el componente **Panorama original de widscan58**, a todo el ancho: ventanas por canal, señal actual, máximo retenido, promedio, autoescala, lectura al pasar el cursor e historial de espectro. Con USB conectado muestra espectro real; sin placa utiliza simulación. Permite sugerir y aplicar canales con separación configurable.
 - Entrenamiento libre y carreras por tiempo, con cuenta atrás.
 - Inicio individual al primer paso o simultáneo con la señal de salida.
 - Rechazo de vueltas inferiores al mínimo configurado.
 - Última vuelta, mejor vuelta, promedio, mejor tres consecutivas y clasificación.
-- Gráficas de señal y umbrales de demostración en una escala 0–100; no son valores RSSI reales.
-- Historial local y exportación con identificación explícita de simulación.
+- Gráficas de señal y umbrales en escala normalizada 0–100; con USB usan el RSSI medido por la placa, expresado en dBFS y normalizado, no en dBm.
+- Historial local y exportación con origen ESP32-C5 o simulación.
 - Avisos de voz cuando el navegador ofrece síntesis de voz.
 - Diseño adaptable a móvil, español/inglés y tema claro/oscuro.
 
-La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa. Los pasos guardados se recuperan como una sesión interrumpida, sin sumar el tiempo que estuvo cerrada.
+La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una simulación activa. En modo USB, el C5 continúa y se pueden recuperar los pasos guardados. Los pasos guardados se recuperan como una sesión interrumpida, sin sumar el tiempo que estuvo cerrada.
 
 El analizador RF integra directamente **Panorama**, de [widscan58](https://github.com/CapnBry/widscan58), con sus utilidades de canvas, bajo GPL-3.0-or-later. Conserva las franjas de los canales, máximo retenido y promedio activables, autoescala, reinicio de retenciones, lectura de frecuencia/niveles al pasar el cursor y waterfall. Al pulsar el gráfico se selecciona el canal más cercano; no cambia automáticamente los canales de los pilotos. La gráfica ocupa todo el ancho y la selección recomendada queda debajo. Con una banda concreta muestra sus ocho canales; en «Todas las bandas» marca los puestos activos para evitar superponer todas las franjas.
 
-El simulador entrega muestras cada 125 kHz y actualiza diez veces por segundo. Es resolución de demostración: no una medición ni una especificación del ESP32-C5. La conexión USB y la captura física siguen pendientes. Las sugerencias conservan el algoritmo simplificado propio, con separación mínima; no evalúan intermodulación ni garantizan que un canal esté libre. Consulta las atribuciones y modificaciones en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+El simulador entrega muestras cada 125 kHz y actualiza diez veces por segundo. Es resolución de demostración: no una medición ni una especificación del ESP32-C5. En modo USB se usan las muestras reales del firmware y su resolución de FFT. Las sugerencias conservan el algoritmo simplificado propio, con separación mínima; no evalúan intermodulación ni garantizan que un canal esté libre. Consulta las atribuciones y modificaciones en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Eventos, clasificación y finales
 
@@ -70,7 +91,7 @@ Al terminar entrenamientos, **Pasar a clasificación** carga la primera manga de
 
 Cada piloto ocupa una fila completa, con una gráfica de todo el tiempo desde la salida al final, marcas de los pasos y sus vueltas. Ajustar entrada y salida recalcula una vista previa sobre las muestras guardadas, con las mismas reglas de salida y vuelta mínima. Los pasos manuales se mantienen. **Aplicar corrección a esta manga** actualiza sus tiempos y la clasificación que aún esté abierta; el resultado anterior queda archivado en una lista de correcciones. **Restaurar resultado original** permite volver al primer resultado. Los intentos repetidos y sus correcciones se conservan.
 
-**Instante del paso:** se registra el máximo de señal dentro de cada cruce, con la resolución actual de 100 ms. Entrada abre la ventana y salida la cierra; al cerrar se confirma la vuelta con la hora del pico, por lo que aparece con un pequeño retraso. Si hay máximos iguales se usa el primero. Al terminar la manga se utiliza el máximo observado del cruce que siga abierto. Los pasos manuales mantienen el instante del botón y se ordenan con los automáticos. Cambiar umbrales conserva el tiempo si sigue delimitando el mismo pico; si une o separa cruces, puede cambiar las vueltas. Los históricos anteriores pueden previsualizarse con este criterio y guardarse al aplicar la corrección.
+**Instante del paso:** se registra el máximo de señal dentro de cada cruce, con la resolución del muestreo: 100 ms en simulación y tiempos de captura reales en USB (normalmente alrededor de 20 ms por rotación). Entrada abre la ventana y salida la cierra; al cerrar se confirma la vuelta con la hora del pico, por lo que aparece con un pequeño retraso. Si hay máximos iguales se usa el primero. Al terminar la manga se utiliza el máximo observado del cruce que siga abierto. Los pasos manuales mantienen el instante del botón y se ordenan con los automáticos. Cambiar umbrales conserva el tiempo si sigue delimitando el mismo pico; si une o separa cruces, puede cambiar las vueltas. Los históricos anteriores pueden previsualizarse con este criterio y guardarse al aplicar la corrección.
 
 Las nuevas simulaciones varían la altura, anchura y asimetría de los picos en cada paso, además del ruido y el fondo de señal. El histórico conserva las muestras originales; una revisión posterior no vuelve a generar la señal.
 
@@ -80,7 +101,7 @@ Las vueltas aparecen en una lista vertical a la derecha de cada gráfica, con lo
 
 Cada tarjeta permite **Aplicar**, **Descartar** o **Restaurar original** exclusivamente para ese piloto. Aplicar una corrección conserva los resultados y los borradores pendientes de los demás. Guardar sus umbrales para próximas mangas es opcional, con la casilla **Usar en próximas mangas** de su tarjeta. La clasificación con finales ya creadas y las fases de finales anteriores solo admiten consulta y vista previa; no se modifican cruces ya cerrados. Una corrección en la fase final actual recalcula los clasificados o el ganador; si produce un empate en el corte o faltan finalistas, exige revisión manual.
 
-Desde esta versión se registra la señal simulada completa a 10 Hz. Se guarda junto a cada manga y se actualiza el punto de recuperación como máximo cada dos segundos y en cada paso. **Las mangas antiguas no contienen esa señal completa y no se puede reconstruir**: muestran sus tiempos, pero no permiten recalcular desde señal. Una captura incompleta tampoco permite aplicar una corrección. El firmware del C5 aún está pendiente.
+Desde esta versión se registra la señal simulada completa a 10 Hz. Se guarda junto a cada manga y se actualiza el punto de recuperación como máximo cada dos segundos y en cada paso. **Las mangas antiguas no contienen esa señal completa y no se puede reconstruir**: muestran sus tiempos, pero no permiten recalcular desde señal. Una captura incompleta tampoco permite aplicar una corrección. El firmware C5 registra tiempos de captura reales; la simulación mantiene muestras cada 100 ms.
 
 ### Calibrar los participantes de una manga
 
@@ -92,7 +113,7 @@ Los cambios son un borrador hasta pulsar **Guardar umbrales**. **Descartar cambi
 
 Los perfiles se conservan en este navegador por **piloto y frecuencia**, se recuperan al cargar otra manga y no se aplican a otro piloto por compartir canal. Una frecuencia nueva necesita su propio ajuste. Si cambia el dron o la potencia, revisa la calibración. Los resultados ya guardados mantienen los umbrales del intento original.
 
-Las señales siguen siendo **simuladas**: la demo utiliza intensidades diferentes por piloto y el simulador cuenta un nuevo cruce solo tras rearmar con el umbral de salida. Los cruces del gráfico de calibración no suman vueltas. La señal real y el guardado en el C5 requieren el firmware pendiente.
+Sin USB, la demo utiliza intensidades ficticias y distintas por piloto. Con USB, las gráficas reciben la señal real del C5. Los cruces de prueba en Calibración no suman vueltas; la manga activa utiliza el detector nativo.
 
 ### Editar parrillas y probar con 20 pilotos
 
@@ -112,7 +133,7 @@ Cada paso actualiza un punto de recuperación síncrono en `localStorage` y una 
 
 Al abrir de nuevo, se elige la copia más reciente y la sesión queda **Interrumpida**. En Evento se revisan sus tiempos y se puede validar ese resultado o repetir conservando el intento. No se reanuda el reloj automáticamente. Haz exportaciones JSON para copias externas.
 
-Este guardado está en el navegador de ese dispositivo: borrar sus datos, cambiar de equipo o usar navegación privada puede eliminarlo. Una escritura todavía pendiente al cortar la alimentación podría perderse. La memoria persistente del ESP32-C5 y la recuperación por USB requieren el firmware pendiente; esta versión no garantiza conservar pasos físicos ante un apagón de la placa.
+Este guardado está en el navegador de ese dispositivo: borrar sus datos, cambiar de equipo o usar navegación privada puede eliminarlo. Una escritura todavía pendiente al cortar la alimentación podría perderse. El firmware añade un registro independiente en la flash para recuperar pasos y tiempos por USB. El último evento puede perderse si se corta la corriente durante su escritura; el programa del evento y los nombres siguen dependiendo de la copia del navegador.
 
 ## Pruebas
 
@@ -131,19 +152,18 @@ Todos los recursos utilizan rutas relativas, compatibles con el subdirectorio de
 
 ## Siguientes etapas
 
-1. Confirmar el modelo exacto de la placa Mini ESP32-C5 y su USB/memoria.
-2. Integrar la captura RF de widscan58, conservando su licencia y atribuciones.
-3. Implementar el motor de carreras y un historial acotado de eventos en la placa.
-4. Definir un protocolo USB versionado con identidad de arranque, sesión y secuencia para recuperar eventos sin duplicarlos al reconectar.
-5. Conectar la web y validar en pista con dos, cuatro y ocho VTX.
+- Validar el paso físico y la precisión frente a un reloj de referencia.
+- Calibrar en pista con dos, cuatro y ocho VTX, distintas potencias y antenas.
+- Añadir mantenimiento y borrado controlado del registro después de exportarlo.
+- Ampliar la persistencia de señal RF y los metadatos de eventos en la placa.
 
-Los umbrales y tiempos del simulador no son ajustes recomendados para una instalación física.
+Los umbrales del simulador no son ajustes recomendados para una instalación física.
 
 ## Referencias y licencias
 
 La aplicación combinada se distribuye bajo **GPL-3.0-or-later** al incorporar el componente Panorama de widscan58. El aviso MIT de los módulos originales de Laptimer se conserva en [LICENSE-MIT](LICENSE-MIT); el texto GPL está en [LICENSE](LICENSE). Las atribuciones, revisión de origen y modificaciones están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No es una versión oficial de ninguno de los proyectos de referencia.
 
-- Base prevista de firmware: [widscan58, de CapnBry](https://github.com/CapnBry/widscan58), GPL-3.0-or-later, que a su vez reconoce a esp-sdr y C5VRX.
+- Base del firmware: [widscan58, de CapnBry](https://github.com/CapnBry/widscan58), GPL-3.0-or-later, que a su vez reconoce a esp-sdr y C5VRX.
 - Referencia RF: [C5VRX, de Twotoz y los colaboradores de C5VRX](https://github.com/Twotoz/C5VRX), GPL-3.0-only. El [sitio oficial de C5VRX](https://twotoz.github.io/C5VRX/) incluye su invitación a Discord.
 - Referencias adicionales: [kepyur](https://github.com/gilankpam/kepyur), [FPVDesktopWiFiReceiver](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver), [tinyviewplus](https://github.com/t-asano/tinyviewplus) y [RotorHazard](https://github.com/RotorHazard/RotorHazard).
 
@@ -153,6 +173,15 @@ La futura incorporación de firmware u otro material de terceros deberá preserv
 
 ## English
 
-An FPV lap timer web prototype for ESP32-C5, with English/Spanish and light/dark modes. Version 0.1.0 is a **simulator only**: no USB connection, firmware or physical timing is available yet. Run `npm run dev`, then open the printed local URL. Run `npm test` for timing/export/translation tests.
+ESP32-C5 FPV lap timer with Spanish/English and light/dark modes. Version 0.2.0
+adds native USB communication, actual RF data, on-board timing and an append-only
+flash journal. The simulator remains available. Physical finish-line detection
+still needs validation with real VTX and a reference timer.
 
-Set up pilots with distinct frequencies, select practice or a timed race, start the countdown and try automatic or manual simulated passes. Finished sessions are kept locally (up to 30) and can be exported as CSV/JSON. The future firmware will own timing and supply device events over USB. See the references above for project provenance and the planned firmware base.
+Use Chrome or Edge, click **Connect ESP32** and select the native USB serial port.
+**Recover board** imports stored events after a disconnect or reboot. Full RF
+history, pilot names and event brackets are kept in the browser; the board stores
+pass timestamps, rules and threshold changes. Interrupted races are recovered
+without automatically resuming them. See the firmware source archive for build,
+flash and protocol instructions. Run `npm test`, `npm run check` and
+`npm run test:firmware` for the available automated checks.
