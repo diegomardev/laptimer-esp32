@@ -33,3 +33,22 @@ test('too-low exit prevents repeated detections while the carrier remains above 
 test('synthetic per-pilot levels are repeatable and finite across time',()=>{
  for(const p of defaultPilots()){assert.deepEqual(simulationLevels(p),simulationLevels({...p,name:'Renamed'}));for(const distance of [-20000,-500,0,500,20000]){const v=simulatedPilotLevel(p,distance,2000);assert.ok(Number.isFinite(v)&&v>=0&&v<=100);}}
 });
+test('successive simulated passes vary height and width while remaining repeatable',()=>{
+ for(const p of defaultPilots()){
+  const passes=Array.from({length:6},(_,cycle)=>Array.from({length:61},(_,i)=>simulatedPilotLevel(p,(i-30)*100,3000+(i-30)*100,cycle)));
+  assert.ok(new Set(passes.map(a=>Math.round(Math.max(...a)))).size>=4);
+  assert.ok(new Set(passes.map(a=>a.filter(v=>v>simulationLevels(p).floor+15).length)).size>=3);
+  assert.deepEqual(passes[2],Array.from({length:61},(_,i)=>simulatedPilotLevel(p,(i-30)*100,3000+(i-30)*100,2)));
+ }
+});
+test('peak timing confirms at exit, keeps the first highest sample and flushes open passages',async()=>{
+ const {SignalPeakGate}=await import('../dist/calibration.mjs'),g=new SignalPeakGate({enter:70,exit:40});
+ assert.equal(g.sample(20,0),null);assert.equal(g.sample(75,100),null);assert.equal(g.sample(90,200),null);assert.equal(g.sample(90,300),null);assert.equal(g.sample(65,400),null);assert.equal(g.sample(40,500),200);assert.equal(g.flush(),null);
+ g.sample(80,600);assert.equal(g.flush(),600);assert.equal(g.flush(),null);
+});
+test('open peaks order each pilot’s passes without blocking other pilots',async()=>{
+ const {PeakPassQueue}=await import('../dist/calibration.mjs'),p=defaultPilots().slice(0,2),q=new PeakPassQueue(p);
+ q.sample(p[0].id,80,100);q.sample(p[1].id,90,110);q.manual(p[0].id,150);q.sample(p[1].id,20,180);assert.deepEqual(q.drain().map(p=>[p.at,p.source]),[[110,'simulation']]);
+ q.sample(p[0].id,20,200);assert.deepEqual(q.drain().map(p=>[p.at,p.source]),[[100,'simulation'],[150,'manual']]);
+ q.sample(p[0].id,90,300);q.manual(p[0].id,300);assert.deepEqual(q.drain(),[]);assert.deepEqual(q.drain(true).map(p=>[p.at,p.source]),[[300,'simulation'],[300,'manual']]);
+});
