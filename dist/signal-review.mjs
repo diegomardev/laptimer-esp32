@@ -1,5 +1,5 @@
-import { Race } from './race.mjs?v=20261202-peak-timing';
-import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-peak-timing';
+import { Race } from './race.mjs?v=20261202-compact-review';
+import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-compact-review';
 export const SIGNAL_INTERVAL_MS=100;
 // Estimate each pilot independently. Median smoothing removes one-sample spikes;
 // the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.
