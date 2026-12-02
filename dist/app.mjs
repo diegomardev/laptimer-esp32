@@ -1,5 +1,5 @@
 import {UsbDevice} from './usb-device.mjs?v=20261202-usb';
-import {deviceRace} from './device-session.mjs?v=20261202-usb';
+import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers } from './race.mjs?v=20261202-usb';
 import { localize, translate } from './i18n.mjs?v=20261202-usb';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
@@ -224,6 +224,7 @@ function repeatCurrentHeat(){
   }catch(error){toast(error.message);}
 }
 function finish() {
+  if(race.reason==='cancelled'){deviceBinding=null;race=new Race(timerPilots(),sessionRules());countdownAt=null;archived=false;save();renderRace();return;}
   if (archived || race.status !== 'finished') return;
   archived = true;
   const snapshot = {...race.snapshot(),sessionId:raceSessionId};
@@ -445,7 +446,7 @@ async function beginDeviceRace(){
  deviceBusy=true;renderDevice();
  try{
   if(isBusy()){
-   await device.command('LT STOP');countdownAt=null;if(race.status==='running'){race.stop(Math.max(now(),race.startedAt),'manual');finish();}
+   if(countdownAt!==null&&race.status==='ready'){deviceBinding.cancelled=true;save();}await device.command('LT STOP');countdownAt=null;if(race.status==='running'){race.stop(Math.max(now(),race.startedAt),'manual');finish();}
   }else{
    const next=new Race(timerPilots(),sessionRules()),session=crypto.getRandomValues(new Uint32Array(1))[0]||1;
    race=next;race.source='device';raceSessionId=crypto.randomUUID();archived=false;flashUntil.clear();nativeRecords.clear();
@@ -465,7 +466,7 @@ function acceptDeviceEvent(e){
   const result=race.pass(id,race.startedAt+e.at,e.manual?'manual':'device',`${e.boot}:${e.seq}`);
   if(result.seq){flashUntil.set(id,now()+650);checkpointHeat();save();}
  }else if(e.kind===7){const p=race.pilots[e.seat];if(p){p.enter=e.level;p.exit=e.manual;const series=race.signalHistory?.series[e.seat];if(series)(series.thresholdChanges??=[]).push({at:e.at,enter:e.level,exit:e.manual});}}
- else if(e.kind===6){countdownAt=null;if(race.status==='ready'){race.start(0);setupSchedule();}race.stop(race.startedAt+e.at,race.rules.mode==='race'&&e.at>=race.rules.durationMs?'time':race.rules.mode==='laps'&&race.pilots.every(p=>p.finishedAt!==null)?'laps':'manual');finish();renderDevice();}
+ else if(e.kind===6){if(deviceBinding.cancelled&&race.status==='ready'){countdownAt=null;deviceBinding=null;race=new Race(timerPilots(),sessionRules());archived=false;save();renderRace();renderDevice();return;}countdownAt=null;if(race.status==='ready'){race.start(0);setupSchedule();}race.stop(race.startedAt+e.at,race.rules.mode==='race'&&e.at>=race.rules.durationMs?'time':race.rules.mode==='laps'&&race.pilots.every(p=>p.finishedAt!==null)?'laps':'manual');finish();renderDevice();}
  renderRace();
 }
 function acceptDeviceFrame(type,data){
@@ -487,7 +488,7 @@ $('#recover-device').addEventListener('click',async()=>{
  try{
   recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;
   const groups=new Map();for(const e of nativeRecords.values()){const key=`${e.boot}:${e.session}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e);}
-  for(const [key,records]of groups){const binding=deviceBinding&&key===`${deviceBinding.boot}:${deviceBinding.session}`?deviceBinding:null,id=binding?.webId??`esp32-${key}`;if(history.some(h=>h.id===id)&&!binding)continue;const recovered=deviceRace(records,binding?.pilots);if(binding){history=history.filter(h=>h.id!==id);const event=eventStore.events.find(e=>e.id===binding.linkedHeat?.eventId),heat=event&&findHeat(event,binding.linkedHeat?.heatId);if(heat)saveHeatResult(event,heat.id,{...recovered.snapshot(),sessionId:id},recovered.reason==='interrupted'?'interrupted':'complete');}
+  for(const [key,records]of groups){const binding=deviceBinding&&key===`${deviceBinding.boot}:${deviceBinding.session}`?deviceBinding:null,id=binding?.webId??`esp32-${key}`;if(history.some(h=>h.id===id)&&!binding)continue;const recovered=deviceRace(records,binding?.pilots);if(recovered.reason==='cancelled')continue;if(binding){history=history.filter(h=>h.id!==id);const event=eventStore.events.find(e=>e.id===binding.linkedHeat?.eventId),heat=event&&findHeat(event,binding.linkedHeat?.heatId);if(heat)saveHeatResult(event,heat.id,{...recovered.snapshot(),sessionId:id},recovered.reason==='interrupted'?'interrupted':'complete');}
    history.unshift({...recovered.snapshot(),id,sessionId:id,savedAt:new Date().toISOString(),startedAt:binding?.startedAt??null});}
   history=history.slice(0,30);save();renderHistory();eventView.render();toast('Resultados de la placa recuperados en Historial.');
  }catch(error){toast(error.message);}finally{recoveringDevice=false;deviceBusy=false;renderDevice();}

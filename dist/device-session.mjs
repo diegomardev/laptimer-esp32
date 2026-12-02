@@ -12,7 +12,7 @@ export function deviceRace(records,roster=null,{running=false,startAt=0}={}){
   if(result.accepted!==(e.kind!==5)||(e.kind===4&&result.lapMs!==e.lap_ms))throw Error('El registro de vueltas no es coherente.');
  }else if(e.kind===7&&p){p.enter=e.level;p.exit=e.manual;}}
  const stop=group.findLast(e=>e.kind===6);
- if(stop)race.stop(startAt+stop.at,race.rules.mode==='race'&&stop.at>=race.rules.durationMs?'time':race.rules.mode==='laps'&&race.pilots.every(p=>p.finishedAt!==null)?'laps':'manual');
+ if(stop)race.stop(startAt+stop.at,stop.at===0&&!race.events.length?'cancelled':race.rules.mode==='race'&&stop.at>=race.rules.durationMs?'time':race.rules.mode==='laps'&&race.pilots.every(p=>p.finishedAt!==null)?'laps':'manual');
  else if(!running)race.stop(startAt+Math.max(0,...group.map(e=>e.at)),'interrupted');
  return race;
 }
