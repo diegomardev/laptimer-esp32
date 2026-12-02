@@ -246,7 +246,7 @@ export function bracketPreview(event,applyEdits=true) {
     sizes=groups.map(g=>g.length);
     stages.push({index:stages.length,actual:false,ready,heats:groups.map((group,i)=>({id:`preview-${stages.length}-${i}`,phase:'finals',pilotIds:group.map(s=>s.pilotId),sourceHeatIds:[...new Set(group.map(s=>s.sourceHeatId))],status:'pending'}))});
   }
-  if(applyEdits&&pendingFinalEditsValid(event,stages)){const target=stages.find(s=>s.index===event.pendingFinalEdits.stageIndex);for(const [i,ids]of Object.entries(event.pendingFinalEdits.lineups))target.heats[Number(i)].pilotIds=[...ids];}
+  if(applyEdits&&pendingFinalEditsValid(event,stages))applyProjectedLineups(stages.find(s=>s.index===event.pendingFinalEdits.stageIndex),event.pendingFinalEdits.lineups);
   return stages;
 }
 
@@ -271,8 +271,7 @@ export function updateSingleHeat(event,id,pilotIds){
   const replacements=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id)),changes=[];
   for(const [i,pilotId]of incoming.entries()){
     const source=stage.heats.find(h=>h.pilotIds.includes(pilotId));
-    if(!source||!canEditHeat(event,source.id))throw new Error('Solo se pueden intercambiar pilotos con otras mangas pendientes de esta fase.');
-    changes.push({source,slot:source.pilotIds.indexOf(pilotId),replacement:replacements[i]});
+    if(source&&canEditHeat(event,source.id))changes.push({source,slot:source.pilotIds.indexOf(pilotId),replacement:replacements[i]});
   }
   for(const c of changes)c.source.pilotIds[c.slot]=c.replacement;
   heat.pilotIds=[...ids];return heat;
@@ -324,12 +323,21 @@ function pendingFinalEditsValid(event,stages){
   return Object.entries(saved.baselines).every(([i,baseline])=>{const ids=target.heats[Number(i)]?.pilotIds;return ids?.every(Boolean)&&JSON.stringify([...ids].sort())===JSON.stringify(baseline);});
 }
 function prunePendingFinalEdits(event){if(event.pendingFinalEdits&&!pendingFinalEditsValid(event,bracketPreview(event,false)))delete event.pendingFinalEdits;}
+function applyProjectedLineups(stage,lineups){
+  const edited=new Set(Object.keys(lineups).map(Number)),before=[...edited].flatMap(i=>stage.heats[i].pilotIds),after=Object.values(lineups).flat();
+  const outgoing=before.filter(id=>!after.includes(id)),incoming=after.filter(id=>!before.includes(id));
+  for(const [i,ids]of Object.entries(lineups))stage.heats[Number(i)].pilotIds=[...ids];
+  // A manually added entrant may qualify later in another source heat. Swap
+  // their new automatic seat with the displaced entrant, retaining the edit.
+  for(const [i,heat]of stage.heats.entries())if(!edited.has(i))heat.pilotIds=heat.pilotIds.map(id=>incoming.includes(id)?outgoing[incoming.indexOf(id)]:id);
+}
 export function updateProjectedHeat(event,stageIndex,heatIndex,pilotIds){
   const raw=bracketPreview(event,false),shown=bracketPreview(event),stage=shown.find(s=>s.index===stageIndex),heat=stage?.heats[heatIndex];
   if(stageIndex!==event.finals.length||!heat||!heat.pilotIds.every(Boolean))throw new Error('Esta manga todavía no tiene todos sus pilotos.');
   const ids=pilotIds.filter(Boolean);if(ids.length!==heat.pilotIds.length||new Set(ids).size!==ids.length)throw new Error('Conserva el número de pilotos de esta manga de finales.');
+  if(ids.some(id=>!event.roster.some(p=>p.id===id)))throw new Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
   const groups=stage.heats.map(h=>[...h.pilotIds]),outgoing=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id)),affected=new Set([heatIndex]);
-  for(const [i,id]of incoming.entries()){const source=groups.findIndex(g=>g.every(Boolean)&&g.includes(id));if(source<0)throw new Error('Solo se pueden intercambiar pilotos con otras mangas completas de esta ronda.');groups[source][groups[source].indexOf(id)]=outgoing[i];affected.add(source);}
+  for(const [i,id]of incoming.entries()){const source=groups.findIndex(g=>g.every(Boolean)&&g.includes(id));if(source>=0){groups[source][groups[source].indexOf(id)]=outgoing[i];affected.add(source);}}
   groups[heatIndex]=[...ids];const record=pendingFinalEditsValid(event,raw)?structuredClone(event.pendingFinalEdits):{stageIndex,baselines:{},lineups:{}};
   for(const i of affected){record.baselines[i]=[...raw.find(s=>s.index===stageIndex).heats[i].pilotIds].sort();record.lineups[i]=groups[i];}
   event.pendingFinalEdits=record;

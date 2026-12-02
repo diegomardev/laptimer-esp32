@@ -26,7 +26,8 @@ export class SignalGate{
   }
 }
 export class SignalPeakGate{
-  constructor(thresholds){if(!validThresholds(thresholds))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');this.enter=thresholds.enter;this.exit=thresholds.exit;this.peak=null;}
+  constructor(thresholds){this.configure(thresholds);this.peak=null;}
+  configure(thresholds){if(!validThresholds(thresholds))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');this.enter=thresholds.enter;this.exit=thresholds.exit;}
   sample(level,at){
     if(!Number.isFinite(level)||!Number.isFinite(at))return null;
     if(!this.peak){if(level>=this.enter)this.peak={level,at};return null;}
@@ -48,6 +49,17 @@ export class PeakPassQueue{
     this.pending.sort((a,b)=>a.at-b.at||(a.source==='manual'?1:0)-(b.source==='manual'?1:0)||a.order-b.order);
     const ready=this.pending.filter(p=>p.at<(this.gates.get(p.pilotId).peak?.at??Infinity));this.pending=this.pending.filter(p=>!ready.includes(p));return ready;
   }
+}
+export function applyLiveThresholds(race,queue,pilotId,thresholds,at){
+  if(race.status!=='running')throw new Error('La manga ha terminado. Los umbrales en directo están bloqueados.');
+  const pilot=race.pilots.find(p=>p.id===pilotId),series=race.signalHistory?.series.find(s=>s.pilotId===pilotId),gate=queue?.gates.get(pilotId);
+  if(!pilot||!series||!gate||!Number.isFinite(at)||at<0||at<=(series.samples.at(-1)?.[0]??-1)||!validThresholds(thresholds))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');
+  if(pilot.enter===thresholds.enter&&pilot.exit===thresholds.exit)return false;
+  series.initialThresholds??={enter:pilot.enter,exit:pilot.exit};
+  const change={at,enter:thresholds.enter,exit:thresholds.exit};series.thresholdChanges??=[];
+  if(series.thresholdChanges.at(-1)?.at===at)series.thresholdChanges[series.thresholdChanges.length-1]=change;else series.thresholdChanges.push(change);
+  // Keep the open peak and queued manual passes; moving a line is not a pass.
+  gate.configure(thresholds);pilot.enter=thresholds.enter;pilot.exit=thresholds.exit;return true;
 }
 // Deliberately different strengths make the browser calibration demo useful.
 export function simulationLevels(pilot){const hash=[...pilot.id].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0),i=hash%4;return {floor:[20,24,18,26][i],peak:[94,82,65,91][i],offset:hash%13};}
