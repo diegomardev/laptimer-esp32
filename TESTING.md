@@ -95,10 +95,18 @@ La última orden requiere un compilador C y descomprime el archivo de fuentes si
 - Medición sintética: 20 pilotos y perfiles, 5 mangas de entrenamiento y 20 de
   clasificación, 800 vueltas: 115.743 bytes JSON y 3.773 bytes gzip. Una copia
   admite 491.456 bytes comprimidos; quedan 487.683 bytes con esta prueba.
-- Interfaz local comprobada en español e inglés. La recuperación completa desde
-  otro navegador contra la web publicada queda pendiente del despliegue.
+- Interfaz local comprobada en español e inglés; web publicada en Chrome
+  conectada al ESP32-C5. Se resolvió el conflicto con el ensayo de banco enviando
+  la copia existente del navegador a la placa, con confirmación en flash.
+- Copia real recuperada por USB desde un cliente independiente: 14.058 bytes
+  comprimidos, CRC verificado y validación del esquema con el mismo módulo de la
+  web en un proceso Node nuevo. Contiene 24 pilotos, dos eventos y 42 mangas; el
+  evento activo se conserva. No incluye histórico RF. Este navegador aún no tenía
+  perfiles guardados; la prueba sintética anterior sí incluye 20 perfiles.
+- La prueba publicada detectó un diálogo modal dentro de Ajustes oculto; se
+  corrigió mostrando primero esa sección. Aviso y resolución comprobados después
+  de publicar la corrección. No se ha usado físicamente un segundo ordenador.
 
 El reinicio por RTS no equivale a un corte eléctrico durante una escritura. Las
-mediciones sintéticas no predicen el tamaño de cualquier evento real. El ESP32
-contiene temporalmente el evento sintético de prueba; el evento del usuario sigue
-conservado en el navegador y todavía debe sincronizarse con la nueva web.
+mediciones sintéticas no predicen el tamaño de cualquier evento real. El evento actual del usuario
+ya se ha sincronizado con la placa y se conserva también en el navegador.
