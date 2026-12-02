@@ -27,7 +27,7 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 ## Funciones
 
 - Lista de hasta 128 inscritos y hasta ocho puestos activos, con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
-- Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician.
+- Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician. Las minigráficas y su ventana ampliada muestran una línea vertical por cada vuelta válida, incluidos pasos manuales; el paso inicial sin vuelta y los descartados no se marcan. Ambas vistas usan los últimos 20 segundos de la señal registrada y quedan fijas al terminar.
 - Analizador RF con el componente **Panorama original de widscan58**, a todo el ancho: ventanas por canal, señal actual, máximo retenido, promedio, autoescala, lectura al pasar el cursor e historial de espectro. Los datos siguen siendo simulados; permite sugerir y aplicar canales con separación configurable.
 - Entrenamiento libre y carreras por tiempo, con cuenta atrás.
 - Inicio individual al primer paso o simultáneo con la señal de salida.
