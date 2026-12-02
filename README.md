@@ -11,12 +11,16 @@ validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.2.0.zip)
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.2.0.zip)
    (descomprime en `firmware/`; consulta su `README.md`).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
+
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.2.0, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+
+La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
 El registro contiene hasta 32.768 eventos de 64 bytes y no sobrescribe resultados.
 La señal completa se guarda en el navegador mientras está conectado; la placa guarda
@@ -185,3 +189,17 @@ pass timestamps, rules and threshold changes. Interrupted races are recovered
 without automatically resuming them. See the firmware source archive for build,
 flash and protocol instructions. Run `npm test`, `npm run check` and
 `npm run test:firmware` for the available automated checks.
+
+
+### Reproducir los archivos del instalador
+
+Con el firmware ya compilado en `firmware/.pio/build/esp32c5/`:
+
+```sh
+npm install --prefix work/flasher-tooling --ignore-scripts --save-exact esptool-js@0.7.1
+node scripts/prepare-flasher.mjs work/flasher-tooling/node_modules/esptool-js
+```
+
+La orden copia el bundle oficial y sus licencias, las imágenes compiladas y genera
+`dist/firmware-manifest.json` con los tamaños, posiciones y SHA-256. Los archivos
+se sirven directamente: el navegador no necesita npm ni una CDN de terceros.

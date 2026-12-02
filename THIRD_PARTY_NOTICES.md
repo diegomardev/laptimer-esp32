@@ -34,3 +34,18 @@ Their wire format, CRC parser and frame decoding retain upstream behavior.
 The firmware archive includes a copy of LICENSE. Build tools and SDK dependencies
 are downloaded from their pinned official sources by PlatformIO; their own notices
 remain in those distributions.
+
+## Integrated web installer · 2026-12-02
+
+`dist/esptool-v0.7.1.mjs` is an unmodified copy of the official `esptool-js@0.7.1`
+NPM `bundle.js`, from [Espressif esptool-js v0.7.1](https://github.com/espressif/esptool-js/tree/v0.7.1),
+licensed under Apache-2.0. It includes the official target loaders/stubs and its
+pako and atob-lite dependencies. License and copyright texts for esptool-js,
+pako (MIT/Zlib) and atob-lite (MIT) are retained in `dist/FLASHER-LICENSES.txt`.
+The readable source of the official library is available at the pinned upstream tag.
+
+`flasher-core.mjs` and `flasher-view.mjs` are original Laptimer integration code,
+GPL-3.0-or-later. They limit installation to this project's ESP32-C5 4 MB images,
+check SHA-256 before writing and after flash readback, and do not request a full
+chip erase. Firmware images originate from the corresponding source archive in
+this repository. `scripts/prepare-flasher.mjs` reproduces the copies and manifest.
