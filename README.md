@@ -52,6 +52,14 @@ En **Pilotos** se registran todos los participantes, no solo los que están en p
 - Avanzan dos pilotos por defecto, configurable. En una manga incompleta avanzan como máximo todos menos uno. En la final se elige un ganador. El organizador confirma los clasificados antes de generar la siguiente fase.
 - Carga una manga en el cronómetro para guardar sus resultados; las sesiones libres no cambian la clasificación.
 
+### Editar parrillas y probar con 20 pilotos
+
+En Entrenamientos, Clasificación o una fase de Finales, pulsa **Editar mangas y orden** antes de la primera salida de esa fase. Los desplegables cambian los pilotos de cada manga y su puesto/canal. **Mover antes / Mover después** cambia el orden de las salidas. Los puestos vacíos se eliminan al guardar, con los ocupados en el mismo orden. No se permite repetir un piloto dentro de la misma manga; en finales deben permanecer todos los clasificados exactamente una vez en esa fase. Una fase con tiempos o intentos archivados conserva su programa.
+
+En **Pilotos → Crear carrera demo · 20 pilotos** se añaden 20 inscritos ficticios y se crea un evento exclusivo para ellos con 5 mangas de entrenamiento y 20 de clasificación, cuatro pilotos por manga. Los pilotos y eventos existentes se conservan. Volver a pulsarlo crea otro evento reutilizando los mismos pilotos demo, sin duplicarlos en la lista. Carga una manga en el cronómetro para ver sus pasos automáticos o simularlos manualmente.
+
+Cada página muestra **10 mangas**. El icono de papelera de la esquina superior derecha permite quitar una manga y conservarla en **Mangas en la papelera**, desde donde se restaura con sus tiempos e intentos. No se puede eliminar una manga en pista ni la última manga de clasificación/finales; las finales solo se modifican antes de la primera salida de la fase actual. La clasificación ya cerrada para finales se conserva.
+
 ### Guardado y recuperación
 
 Cada paso actualiza un punto de recuperación síncrono en `localStorage` y una copia transaccional en IndexedDB con durabilidad estricta. Se conservan las vueltas de **todas las mangas del evento**, sin el límite de 30 del historial de sesiones libres. Repetir una manga archiva el intento anterior. Exportar evento JSON incluye resultados, pasos y esos intentos; CSV incluye las vueltas del resultado actual de clasificación.
