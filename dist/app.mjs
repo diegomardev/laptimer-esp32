@@ -1,10 +1,10 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-race-flow';
-import { localize, translate } from './i18n.mjs?v=20261202-race-flow';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-race-flow';
-import { RfView } from './rf-view.mjs?v=20261202-race-flow';
-import { EventView } from './event-view.mjs?v=20261202-race-flow';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep } from './event.mjs?v=20261202-race-flow';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-race-flow';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-repeat-heat';
+import { localize, translate } from './i18n.mjs?v=20261202-repeat-heat';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-repeat-heat';
+import { RfView } from './rf-view.mjs?v=20261202-repeat-heat';
+import { EventView } from './event-view.mjs?v=20261202-repeat-heat';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-repeat-heat';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-repeat-heat';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -172,6 +172,15 @@ function newRace() {
   countdownAt = null; archived = false; flashUntil.clear();
   renderRace(); toast('Nueva sesión preparada.');
 }
+function repeatCurrentHeat(){
+  if(isBusy()){toast('Termina la manga antes de repetirla.');return;}
+  const linked=currentHeat();if(!linked?.heat?.result)return;
+  try{
+    reopenHeat(linked.event,linked.heat.id);
+    prepareHeat(linked.event,linked.heat);save();eventView.render();
+    toast('Intento anterior archivado. La misma manga está preparada para repetir.');
+  }catch(error){toast(error.message);}
+}
 function finish() {
   if (archived || race.status !== 'finished') return;
   archived = true;
@@ -216,6 +225,10 @@ function renderRace() {
   $('#new-race').textContent=eventMode?'Ver programa':'Nueva sesión';renderRaceContext();
   $('#start-race').classList.toggle('danger', isBusy());
   $('#new-race').disabled = isBusy();
+  const repeatLocked=heat&&(heat.phase==='qualifying'&&linked.event.finals.length||heat.phase==='finals'&&!linked.event.finals.at(-1)?.heats.some(h=>h.id===heat.id));
+  $('#repeat-heat').hidden=!eventMode||!heat?.result||!['complete','interrupted'].includes(heat.status)||Boolean(repeatLocked);
+  $('#repeat-heat').disabled=isBusy();
+  $('#repeat-heat').textContent=heat?`Repetir manga ${heat.number}`:'Repetir manga';
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
@@ -331,6 +344,7 @@ function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-sim
 
 $('#start-race').addEventListener('click',begin);
 $('#new-race').addEventListener('click',newRace);
+$('#repeat-heat').addEventListener('click',repeatCurrentHeat);
 $('#race-context-mode').addEventListener('change',e=>{
   if(isBusy()){renderRaceContext();return;}
   if(e.target.value==='event'){timerMode='event';syncTimerContext(true);}

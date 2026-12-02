@@ -6,7 +6,7 @@
   <meta name="description" content="Laptimer FPV para ESP32-C5. Configura tus pilotos, calibra la señal y prueba carreras con el simulador.">
   <title>Laptimer ESP32 · Cronometraje FPV</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=20261202-race-flow">
+  <link rel="stylesheet" href="./style.css?v=20261202-repeat-heat">
 </head>
 <body>
   <aside class="sidebar">
@@ -33,7 +33,7 @@
         <div class="session-panel">
           <div class="session-info"><span class="section-label" id="race-mode-label">ENTRENAMIENTO LIBRE</span><h2 id="race-name">Una nueva oportunidad.</h2><div class="session-meta"><span id="active-count">4 pilotos</span><span>·</span><span id="start-label">Inicio al primer paso</span></div><span class="state-pill" id="race-state">Preparado</span></div>
           <div class="timer-block"><span id="timer-label">TIEMPO DE SESIÓN</span><div class="race-clock" id="race-clock" aria-label="Tiempo de sesión">00:00<span>.0</span></div><div class="timer-note" id="timer-note">Pulsa iniciar y despega.</div></div>
-          <div class="session-controls"><button class="button primary" id="start-race"><span>▶</span> Iniciar sesión</button><button class="button secondary" id="new-race">Nueva sesión</button><button class="text-button" id="export-race">⇩ Exportar CSV</button></div>
+          <div class="session-controls"><button class="button primary" id="start-race"><span>▶</span> Iniciar sesión</button><button class="button secondary" id="repeat-heat" hidden>Repetir manga</button><button class="button secondary" id="new-race">Nueva sesión</button><button class="text-button" id="export-race">⇩ Exportar CSV</button></div>
         </div>
         <div class="section-heading"><h2>En pista <span id="pilot-caption">4 pilotos activos</span></h2><button class="text-button" id="edit-pilots">Configurar pilotos</button></div>
         <div class="pilot-grid" id="pilot-cards"></div>
@@ -55,6 +55,6 @@
   </div>
   <dialog id="info-dialog"><button id="dialog-close" class="dialog-close" aria-label="Cerrar">×</button><div class="dialog-symbol">⌁</div><div class="eyebrow">ESP32-C5 / USB</div><h2>Primero la web.<br>Después, la pista.</h2><p>Ya puedes probar pilotos, carreras y resultados con señales simuladas.</p><p>La conexión USB y la instalación del firmware aún no están implementadas. Esta web no se comunica todavía con widscan58 ni con una placa física.</p><div class="dialog-note">El objetivo es que el ESP32-C5 detecte y cronometre los pasos; la web configurará la carrera y mostrará sus resultados.</div><button class="button primary" id="dialog-ok">Seguir probando</button></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.mjs?v=20261202-race-flow"></script>
+  <script type="module" src="./app.mjs?v=20261202-repeat-heat"></script>
 </body>
 </html>

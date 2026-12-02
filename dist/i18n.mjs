@@ -1,4 +1,5 @@
 const pairs = [
+ ['Termina la manga antes de repetirla.','Finish the heat before repeating it.'],['Intento anterior archivado. La misma manga está preparada para repetir.','Previous attempt archived. The same heat is ready to repeat.'],
  ["Modo de carrera", "Race mode"],
  ["Sesión libre", "Standalone session"],
  ["Evento en curso", "Current event"],
@@ -101,6 +102,7 @@ export function translate(text, language) {
     .replace(/^Descartada · vuelta corta(.*)$/, 'Rejected · short lap$1')
     .replace(/^Vuelta (\d+)(.*)$/, 'Lap $1$2')
     .replace(/^Puesto (\d+)$/, 'Seat $1')
+    .replace(/^Repetir manga (\d+)$/, 'Repeat heat $1')
     .replace(/^Iniciar manga (\d+)$/, 'Start heat $1')
     .replace(/^Terminar manga (\d+)$/, 'End heat $1')
     .replace(/^Revisar manga (\d+)$/, 'Review heat $1')
