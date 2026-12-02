@@ -186,3 +186,17 @@ test('signal markers follow counted lap timestamps and exclude holeshots, reject
  r.pass('p1',100);r.pass('p1',500);r.pass('p1',2100,'simulation');r.pass('p2',2200);r.pass('p2',4200);r.pass('p1',4100,'manual');r.stop(5000);
  assert.deepEqual(lapMarkers(r.events,'p1',0,5000).map(e=>[e.at,e.source]),[[2100,'simulation'],[4100,'manual']]);assert.deepEqual(lapMarkers(r.events,'p1',3000,5000).map(e=>e.at),[4100]);assert.deepEqual(lapMarkers(r.snapshot().events,'p1',4100,4100).map(e=>e.at),[4100]);assert.deepEqual(lapMarkers(new Race(defaultPilots()).events,'p1',0,5000),[]);
 });
+
+test('signal windows retain 20 real seconds at USB and simulator capture rates',async()=>{
+ const {signalWindow}=await import('../dist/race.mjs');
+ for(const interval of [10,20,100]){
+  const samples=Array.from({length:40000/interval+1},(_,i)=>[i*interval,15]);
+  const before=JSON.stringify(samples),window=signalWindow(samples,30000);
+  assert.equal(window[0][0],10000);assert.equal(window.at(-1)[0],30000);
+  assert.equal(window.length,20000/interval+1);assert.equal(JSON.stringify(samples),before);
+  const initial=signalWindow(samples,9126);assert.equal(initial[0][0],0);assert.equal(initial.at(-1)[0],Math.floor(9126/interval)*interval);
+ }
+ assert.deepEqual(signalWindow(undefined,1000),[]);
+ assert.deepEqual(signalWindow([[100,10],[1234,11],[32000,12]],25000),[]);
+ assert.deepEqual(signalWindow([[1,10],[5001,11],[25000,12],[25001,13]],25000),[[5001,11],[25000,12]]);
+});
