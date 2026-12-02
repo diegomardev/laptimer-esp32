@@ -7,7 +7,7 @@ import { simulatedSpectrum, analyzeChannels, recommendChannels } from '../dist/a
 
 test('RF demo produces finite samples and ranks a strong carrier above empty spectrum',()=>{
   const frame=simulatedSpectrum(0);
-  assert.equal(frame.source,'simulation');assert.equal(frame.values.length,701);assert.ok(frame.values.every(Number.isFinite));
+  assert.equal(frame.source,'simulation');assert.equal(frame.values.length,5601);assert.equal(frame.stepMhz,.125);assert.ok(frame.values.every(Number.isFinite));
   const rows=analyzeChannels(frame,'R');assert.equal(rows.length,8);
   assert.ok(rows.find(p=>p.name==='R3').excessDb>rows.find(p=>p.name==='R1').excessDb+20);
   const picks=recommendChannels(rows,4,37);
@@ -168,4 +168,14 @@ test('lap finals rank by finish order and stop counting each pilot at the target
 test('short passes do not finish a lap final and an unfinished heat can be closed manually',()=>{
  const r=new Race(defaultPilots().slice(0,2),{mode:'laps',targetLaps:2,startMode:'tone',minLapMs:5000});r.start(0);assert.equal(r.pass('p1',1000).accepted,false);r.pass('p1',6000);assert.equal(r.pilots[0].finishedAt,null);r.pass('p1',12000);r.stop(15000);assert.equal(r.pilots[0].laps.length,2);assert.equal(r.pilots[1].laps.length,0);assert.equal(r.elapsed(999999),15000);
  for(const targetLaps of [0,101,2.5,NaN])assert.throws(()=>new Race(defaultPilots(),{mode:'laps',targetLaps}));
+});
+
+
+test('the panorama adapter keeps linear-power averages, holds, and frequency alignment',async()=>{
+ const {PanoramaFeed}=await import('../dist/panorama-feed.mjs'),{composite,bandRange}=await import('../dist/widscan-panorama.mjs'),feed=new PanoramaFeed();feed.configure([5600,5601],[{name:'R1',frequency:5600.5}]);
+ feed.ingest({minMhz:5600,stepMhz:.125,noiseDbfs:-90,values:Array(9).fill(-80)});feed.ingest({minMhz:5600,stepMhz:.125,noiseDbfs:-90,values:Array(9).fill(-60)});feed.ingest({minMhz:5600,stepMhz:.125,noiseDbfs:-90,values:Array(9).fill(-90)});
+ const app={store:feed},range=bandRange(app),c=composite(app,...range,8);assert.ok(Math.abs(range[0]-5600000)<1e-6);assert.ok(c.live.every(v=>v===-90));assert.ok(c.max.every(v=>v===-60));assert.ok(c.floor.every(v=>v===-90));const expected=10*Math.log10((1e-8+.05*(1e-6-1e-8))*.95+1e-9*.05);assert.ok(Math.abs(c.avg[0]-expected)<.001);assert.equal(feed.waterfallVersion,3);
+ feed.resetHolds();const reset=composite(app,...range,8);assert.ok(reset.max.every(v=>v===-90));assert.ok(reset.avg.every(v=>Math.abs(v+90)<.001));
+ feed.configure([5600.5,5601],[{name:'R2',frequency:5601}]);assert.ok(Math.abs(bandRange(app)[0]-5600500)<1e-6);assert.equal(feed.profile.channels[0].name,'R2');
+ const before=JSON.stringify(feed.frame);assert.throws(()=>feed.ingest({minMhz:5600,stepMhz:0,noiseDbfs:-90,values:[0]}));assert.equal(JSON.stringify(feed.frame),before);
 });
