@@ -51,3 +51,14 @@ export async function installFirmware(loader,firmware,progress=()=>{}){
  }
  progress('done',1);
 }
+
+// Leave the RAM flasher with a real reset pulse. A released RTS alone does not
+// restart a C5 whose RTS was already released after entering the bootloader.
+export async function releaseFlasherTransport(transport,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ try{
+  await transport.setDTR(false);
+  try{await transport.setRTS(true);await pause(120);}
+  finally{await transport.setRTS(false);}
+  await pause(250);
+ }finally{await transport.disconnect();}
+}

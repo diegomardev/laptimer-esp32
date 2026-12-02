@@ -10,15 +10,19 @@ export class UsbDevice{
   if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
   this.port=port??await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
   try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
-   await this.command('PROTOCOL MONITOR',line=>line==='OK');
-   const line=await this.command('LT INFO',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
-   if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');this.onState(true);return this.status;
+   const line=await this.waitForFirmware();this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
+   if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');
+   await this.command('PROTOCOL MONITOR',line=>line==='OK');this.onState(true);return this.status;
   }catch(error){await this.disconnect();throw error;}
  }
- command(text,match=line=>line==='LT OK'){
+ async waitForFirmware(){
+  const deadline=performance.now()+8000;
+  for(;;){try{return await this.command('LT INFO',line=>line.startsWith('LT STATUS '),500);}catch(error){if(error.code!=='USB_TIMEOUT'||!this.connected||performance.now()>=deadline)throw error;}}
+ }
+ command(text,match=line=>line==='LT OK',timeoutMs=5000){
   const run=()=>new Promise((resolve,reject)=>{
    if(!this.connected){reject(Error('ESP32 desconectado.'));return;}
-   const timer=setTimeout(()=>{if(this.pending?.timer===timer)this.pending=null;reject(Error('Sin respuesta del ESP32: '+text));},5000);
+   const timer=setTimeout(()=>{if(this.pending?.timer===timer)this.pending=null;const error=Error('Sin respuesta del ESP32: '+text);error.code='USB_TIMEOUT';reject(error);},timeoutMs);
    this.pending={match,resolve,reject,timer};this.writer.write(new TextEncoder().encode(text+'\n')).catch(error=>this.rejectPending(error));
   });
   const next=this.queue.then(run,run);this.queue=next.catch(()=>{});return next;

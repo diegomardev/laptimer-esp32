@@ -1,5 +1,5 @@
-import {FlasherView} from './flasher-view.mjs?v=20261202-flasher';
-import {UsbDevice} from './usb-device.mjs?v=20261202-flasher';
+import {FlasherView} from './flasher-view.mjs?v=20261202-flash-reconnect';
+import {UsbDevice} from './usb-device.mjs?v=20261202-flash-reconnect';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261202-signal-window';
 import { localize, translate } from './i18n.mjs?v=20261202-flasher';
