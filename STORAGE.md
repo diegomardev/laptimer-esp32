@@ -10,3 +10,4 @@ Desde la web 0.3.1 se puede dedicar hasta 384 KiB comprimidos a señales al fina
 las sesiones, dentro de esa misma copia de 491.456 bytes. Los eventos y los tiempos
 tienen prioridad. Se conservan 10 sesiones por defecto, configurable hasta 100,
 sin superar la cuota en bytes. No cambia la partición ni el firmware 0.3.0.
+

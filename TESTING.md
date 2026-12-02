@@ -119,6 +119,9 @@ sesiones; prioridad de metadatos; ausencia de duplicados; identificación de
 intentos; señales parciales; CRC; expansión acotada; compatibilidad con copias
 antiguas y copia de mangas antiguas fuera de los últimos 30 históricos libres.
 
-Interfaz local en Chrome: 21 señales disponibles, archivadas las 21 con máximo
-100 y cuota 256 KiB; ocupación comprimida de señales 45,6 KiB. Esta es una prueba
-del navegador local, no todavía la medición del evento de la pestaña publicada.
+Interfaz de límites y archivo masivo comprobada localmente, seguida de una prueba
+de escritura y lectura física por USB. Las capturas y mediciones del evento
+del usuario se mantienen fuera del repositorio público.
+
+La reconexión reconstruye los tiempos nativos y repone la señal archivada antes
+de guardar ese resultado, evitando que un buffer nuevo vacío oculte su gráfica.

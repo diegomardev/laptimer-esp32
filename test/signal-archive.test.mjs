@@ -69,3 +69,9 @@ test('bulk archival collects older event heats, repeated attempts and recent his
  const list=collectSignalSnapshots({eventStore:{events:[{createdAt:'2026-01-01T00:00:00Z',practice:[{result:a,attempts:[{result:b,savedAt:'2026-01-02T00:00:00Z'}]}],qualifying:[],finals:[]}]},history:[{...c,savedAt:'2026-01-04T00:00:00Z'},{...a,savedAt:'2026-01-03T00:00:00Z'}]});
  assert.deepEqual(list.map(s=>s.sessionId),['latest','old','attempt']);assert.equal(list.length,3);
 });
+
+test('native timing replay with an empty signal buffer can recover its full archived waveform',async()=>{
+ const snapshot=fixture(),result=await archiveSignal(emptySignalArchive(),snapshot),replayed=workspaceSnapshot(state(snapshot,result.archive));
+ replayed.history[0].signalHistory={schema:1,source:'device',timing:'peak',intervalMs:20,series:snapshot.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,samples:[]}))};
+ const restored=await hydrateSignalArchive(replayed);assert.equal(restored.restored,1);assert.equal(signalHistoryAvailable(replayed.history[0]),true);assert.deepEqual(replayed.history[0].signalHistory,snapshot.signalHistory);
+});
