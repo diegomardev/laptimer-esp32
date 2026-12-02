@@ -54,7 +54,7 @@ En **Pilotos** se registran todos los participantes, no solo los que están en p
 
 ### Dirigir el evento desde Carrera
 
-El selector **Sesión libre / Evento en curso** permite alternar sin perder la posición del evento. En modo evento se muestran su nombre, fase y manga. **Iniciar manga N** arranca la cuenta atrás; **Terminar manga N** guarda su resultado; **Siguiente manga · N** prepara la siguiente parrilla sin arrancar el reloj. Los tiempos de la manga terminada siguen visibles hasta avanzar.
+El selector **Sesión libre / Evento en curso** permite alternar sin perder la posición del evento. En modo evento se muestran su nombre, fase y manga. **Iniciar manga N** arranca la cuenta atrás; **Terminar manga N** guarda su resultado; **Siguiente manga · N** prepara la siguiente parrilla sin arrancar el reloj. Los tiempos de la manga terminada siguen visibles hasta avanzar. **Repetir manga N** archiva ese intento y prepara la misma parrilla a cero, sin iniciar automáticamente. Está disponible tras terminar o recuperar una manga; las clasificaciones con finales ya creadas y las fases de finales anteriores permanecen cerradas.
 
 Al terminar entrenamientos, **Pasar a clasificación** carga la primera manga de clasificación pendiente. Al terminar clasificación o una fase de finales, **Preparar finales** abre el cuadro para generar los cruces o confirmar los clasificados. Las mangas interrumpidas se revisan antes de continuar. La selección de evento y manga se conserva al recargar; una sesión libre no escribe tiempos en el evento. El selector queda bloqueado durante la cuenta atrás y el vuelo.
 
