@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-heat-editor';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-heat-editor';
-import { localize } from './i18n.mjs?v=20261202-heat-editor';
+import { BANDS } from './bands.mjs?v=20261202-race-flow';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-race-flow';
+import { localize } from './i18n.mjs?v=20261202-race-flow';
 
 export class RfView {
   constructor(options){

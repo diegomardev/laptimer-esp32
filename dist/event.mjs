@@ -29,6 +29,24 @@ export function createEvent(rules,roster,slots,id) {
 export function allHeats(event) {return [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)];}
 export function findHeat(event,id){return allHeats(event).find(h=>h.id===id);}
 
+// Choose the next action without starting clocks or silently skipping interrupted heats.
+export function eventRaceStep(event,afterId=null) {
+  const describe=heat=>({kind:heat.status==='pending'&&!heat.result?'heat':'review',heat});
+  const remaining=heats=>heats.find(h=>h.status!=='complete');
+  const previous=afterId?findHeat(event,afterId):null;
+  if(previous&&previous.status!=='complete')return describe(previous);
+  if(event.champion)return {kind:'complete'};
+  const phase=previous?.phase??(event.finals.length?'finals':event.qualifying.some(h=>h.status!=='pending'||h.attempts?.length)?'qualifying':'practice');
+  if(phase==='practice'){
+    const heat=remaining(event.practice);if(heat)return describe(heat);
+  }
+  if(phase!=='finals'){
+    const heat=remaining(event.qualifying);if(heat)return describe(heat);
+  }
+  const stage=event.finals.at(-1),heat=stage&&remaining(stage.heats);
+  return heat?describe(heat):{kind:'finals'};
+}
+
 export function programHeats(event,phase,stageIndex=event.finals.length-1) {
   if(phase==='practice')return event.practice;
   if(phase==='qualifying')return event.qualifying;

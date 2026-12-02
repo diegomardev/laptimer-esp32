@@ -1,10 +1,10 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-heat-editor';
-import { localize, translate } from './i18n.mjs?v=20261202-heat-editor';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-heat-editor';
-import { RfView } from './rf-view.mjs?v=20261202-heat-editor';
-import { EventView } from './event-view.mjs?v=20261202-heat-editor';
-import { findHeat,saveHeatResult,createEvent } from './event.mjs?v=20261202-heat-editor';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-heat-editor';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-race-flow';
+import { localize, translate } from './i18n.mjs?v=20261202-race-flow';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-race-flow';
+import { RfView } from './rf-view.mjs?v=20261202-race-flow';
+import { EventView } from './event-view.mjs?v=20261202-race-flow';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep } from './event.mjs?v=20261202-race-flow';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-race-flow';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -17,7 +17,10 @@ const durableSaved = await readDurable(storageKey);
 const saved = (durableSaved?.savedSeq??0)>(localSaved.savedSeq??0)?durableSaved:localSaved;
 let savedSeq=saved.savedSeq??0;
 let eventStore=saved.eventStore?.schema===1&&Array.isArray(saved.eventStore.events)?saved.eventStore:{schema:1,activeId:null,events:[]};
-let linkedHeat=saved.activeSession?.linkedHeat??null;
+let eventCursor=saved.activeSession?.linkedHeat??saved.timerContext?.cursor??null;
+let timerMode=saved.activeSession?.snapshot?(saved.activeSession.linkedHeat?'event':'free'):saved.timerContext?.mode==='free'?'free':saved.timerContext?.mode==='event'||eventStore.events.some(e=>e.id===eventStore.activeId)?'event':'free';
+let linkedHeat=timerMode==='event'?eventCursor:null;
+let lastSelectedEventId=eventStore.activeId;
 let raceSessionId=crypto.randomUUID();
 let mirrorErrorShown=false;
 let language = saved.language === 'en' ? 'en' : 'es';
@@ -54,7 +57,7 @@ let audio;
 
 function save() {
   const activeSession=race.status==='running'?{id:raceSessionId,snapshot:race.snapshot(now()),startedAt:raceStartedWall,linkedHeat}:null;
-  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,savedSeq:++savedSeq});
+  const data=structuredClone({pilots,settings,history,language,theme,eventStore,activeSession,timerContext:{mode:timerMode,cursor:eventCursor},savedSeq:++savedSeq});
   let localOk=true;
   try { localStorage.setItem(storageKey,JSON.stringify(data)); }catch{localOk=false;}
   const status=$('#event-save-state');if(status)status.textContent=translate('Guardando…',language);
@@ -72,7 +75,42 @@ function sessionRules(){const linked=currentHeat();return {...settings,...(linke
 function checkpointHeat(status='running'){
   const linked=currentHeat();if(linked?.heat)saveHeatResult(linked.event,linked.heat.id,race.snapshot(now()),status);
 }
-function renderHeatBanner(){const linked=currentHeat(),banner=$('#loaded-heat-banner');banner.hidden=!linked?.heat;if(linked?.heat){$('#loaded-heat-name').textContent=`${linked.event.rules.name} · ${linked.heat.phase==='practice'?'Entrenamientos':linked.heat.phase==='qualifying'?'Clasificación':'Finales'} · Manga ${linked.heat.number}`;}}
+function selectedTimerEvent(){return eventStore.events.find(e=>e.id===eventStore.activeId);}
+function phaseName(phase){return phase==='practice'?'Entrenamiento':phase==='qualifying'?'Clasificación':'Finales';}
+function showEventProgram(){
+  const linked=currentHeat();eventView.tab=linked?.heat?.phase==='practice'?'practice':linked?.heat?.phase==='qualifying'?'qualifying':'finals';
+  if(linked?.heat){const list=linked.heat.phase==='practice'?linked.event.practice:linked.heat.phase==='qualifying'?linked.event.qualifying:[];eventView.page=Math.max(0,Math.floor(list.findIndex(h=>h.id===linked.heat.id)/10));if(linked.heat.status==='interrupted')eventView.details=linked.heat.id;}
+  eventView.render();location.hash='evento';
+}
+function syncTimerContext(force=false){
+  if(timerMode!=='event'||isBusy())return;
+  const event=selectedTimerEvent();if(!event){timerMode='free';linkedHeat=null;return;}
+  let heat=eventCursor?.eventId===event.id?findHeat(event,eventCursor.heatId):null;
+  if(!heat)heat=eventRaceStep(event).heat;
+  if(!heat){linkedHeat=null;eventCursor={eventId:event.id,heatId:null};return;}
+  const same=linkedHeat?.eventId===event.id&&linkedHeat?.heatId===heat.id;
+  if(heat.status==='pending'&&!heat.result){if(force||!same||race.status!=='ready')prepareHeat(event,heat);}
+  else{
+    linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};
+    if(heat.result&&(force||!same||race.status==='ready')){race=Race.fromCheckpoint(heat.result);if(heat.status==='complete')race.reason=heat.result.reason??'manual';archived=true;countdownAt=null;}
+  }
+}
+function renderRaceContext(){
+  const busy=isBusy(),picker=$('#race-context-mode'),event=selectedTimerEvent();
+  picker.value=timerMode;picker.disabled=busy;picker.querySelector('[value=event]').disabled=!eventStore.events.length;
+  $('#race-event-picker').hidden=timerMode!=='event';
+  const eventPicker=$('#race-context-event');
+  eventPicker.innerHTML=eventStore.events.map(e=>`<option data-user-text value="${esc(e.id)}" ${e.id===event?.id?'selected':''}>${esc(e.rules.name)}</option>`).join('');eventPicker.disabled=busy;
+  $('#race-manage-event').hidden=timerMode==='event';
+}
+function nextEventAction(){
+  const event=selectedTimerEvent();if(!event)return;
+  const linked=currentHeat();
+  if(linked?.heat&&linked.heat.status!=='complete'){showEventProgram();return;}
+  const step=eventRaceStep(event,linked?.heat?.id);
+  if(step.kind==='heat'){prepareHeat(event,step.heat);save();renderRace();}
+  else{eventView.tab=step.kind==='review'?(step.heat.phase==='practice'?'practice':step.heat.phase==='qualifying'?'qualifying':'finals'):'finals';eventView.details=step.heat?.id??null;eventView.render();location.hash='evento';}
+}
 function toast(message) {
   $('#toast').textContent = message;
   localize(document.body,language);
@@ -115,6 +153,7 @@ function begin() {
     else { race.stop(now()); finish(); }
     renderRace(); return;
   }
+  if(timerMode==='event'&&(!currentHeat()?.heat||currentHeat().heat.status!=='pending')){nextEventAction();return;}
   try { race = new Race(timerPilots(), sessionRules()); } catch (e) { toast(e.message); return; }
   raceSessionId=crypto.randomUUID();
   archived = false;
@@ -126,8 +165,9 @@ function begin() {
   renderRace();
 }
 function newRace() {
+  if(timerMode==='event'){if(!isBusy())showEventProgram();return;}
   if (isBusy()) { toast('Detén o cancela la sesión antes de crear otra.'); return; }
-  linkedHeat=null;renderHeatBanner();
+  linkedHeat=null;
   try { race = new Race(pilots, settings); } catch (e) { toast(e.message); return; }
   countdownAt = null; archived = false; flashUntil.clear();
   renderRace(); toast('Nueva sesión preparada.');
@@ -140,7 +180,7 @@ function finish() {
   history.unshift({ ...snapshot, id: crypto.randomUUID(), savedAt: new Date().toISOString(), startedAt: raceStartedWall });
   history = history.slice(0, 30);
   save();
-  linkedHeat=null;renderHeatBanner();eventView.render();
+  eventView.render();
   renderHistory();
   tone(true);
   toast(race.reason === 'time' ? 'Tiempo agotado. Sesión guardada.' : 'Sesión finalizada y guardada.');
@@ -160,13 +200,20 @@ function renderRace() {
   const standings = race.standings();
   $('#active-count').textContent = `${race.pilots.length} pilotos`;
   $('#pilot-caption').textContent = `${race.pilots.length} pilotos activos`;
-  $('#race-mode-label').textContent = race.rules.mode === 'race' ? 'CARRERA POR TIEMPO' : 'ENTRENAMIENTO LIBRE';
+  const linked=currentHeat(),eventMode=timerMode==='event',heat=linked?.heat;
+  $('#race-mode-label').textContent=eventMode?`Evento · ${heat?phaseName(heat.phase):'Finales'}`:race.rules.mode==='race'?'CARRERA POR TIEMPO':'ENTRENAMIENTO LIBRE';
   $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
-  $('#race-name').textContent = race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
-  const state = countdownAt !== null ? 'Cuenta atrás' : race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
+  $('#race-name').textContent = eventMode?(heat?`Manga ${heat.number}`:selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
+  const state = countdownAt !== null ? 'Cuenta atrás' : heat?.status==='complete'?'Manga completada':race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
   $('#race-state').textContent = state;
   $('#race-state').classList.toggle('running', race.status === 'running');
-  $('#start-race').innerHTML = isBusy() ? (countdownAt !== null ? '<span>■</span> Cancelar salida' : '<span>■</span> Terminar sesión') : '<span>▶</span> Iniciar sesión';
+  let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.number}`:'Iniciar sesión';
+  if(eventMode&&!isBusy()&&heat?.status!=='pending'){
+    const step=eventRaceStep(selectedTimerEvent(),heat?.id);
+    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':'Preparar finales';
+  }
+  $('#start-race').innerHTML=`<span>${isBusy()?'■':'▶'}</span> <span>${esc(action)}</span>`;
+  $('#new-race').textContent=eventMode?'Ver programa':'Nueva sesión';renderRaceContext();
   $('#start-race').classList.toggle('danger', isBusy());
   $('#new-race').disabled = isBusy();
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
@@ -250,8 +297,9 @@ function navigate() {
   currentPage = location.hash.slice(1) in pages ? location.hash.slice(1) : 'carrera';
   document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== `page-${currentPage}`; });
   document.querySelectorAll('nav a').forEach(a => { a.classList.toggle('active',a.dataset.page === currentPage); if(a.dataset.page===currentPage)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
-  const [label,title,description] = pages[currentPage];
-  $('#breadcrumb').textContent=label;$('#page-title').textContent=title;$('#page-description').textContent=description;
+  const [label] = pages[currentPage];
+  $('#breadcrumb').textContent=label;$('#page-title').textContent=label;
+  if(currentPage==='carrera'){syncTimerContext();renderRace();}
   if(currentPage==='pilotos')renderPilots();if(currentPage==='calibracion')renderCalibration();if(currentPage==='historial')renderHistory();if(currentPage==='ajustes')renderSettings();
   if(currentPage==='analizador')rfView.render();
   if(currentPage==='evento')eventView.render();
@@ -283,6 +331,16 @@ function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-sim
 
 $('#start-race').addEventListener('click',begin);
 $('#new-race').addEventListener('click',newRace);
+$('#race-context-mode').addEventListener('change',e=>{
+  if(isBusy()){renderRaceContext();return;}
+  if(e.target.value==='event'){timerMode='event';syncTimerContext(true);}
+  else{eventCursor=linkedHeat??eventCursor;timerMode='free';linkedHeat=null;race=new Race(pilots,settings);archived=false;countdownAt=null;flashUntil.clear();}
+  save();renderRace();
+});
+$('#race-context-event').addEventListener('change',e=>{
+  if(isBusy()){renderRaceContext();return;}
+  eventStore.activeId=e.target.value;lastSelectedEventId=e.target.value;eventCursor=null;linkedHeat=null;syncTimerContext(true);save();renderRace();
+});
 $('#edit-pilots').addEventListener('click',()=>{location.hash='pilotos';});
 ['#usb-open','#demo-info','#hardware-info'].forEach(s=>$(s).addEventListener('click',showInfo));
 ['#dialog-close','#dialog-ok'].forEach(s=>$(s).addEventListener('click',()=>$('#info-dialog').close()));
@@ -298,7 +356,7 @@ $('#add-pilot').addEventListener('click',()=>{
   if(pilots.length>=128)return;
   const frequency=CHANNELS.find(f=>!pilots.some(p=>p.frequency===f)) ?? 5658;
   pilots.push({id:crypto.randomUUID(),name:`Piloto ${pilots.length+1}`,frequency,enabled:false,enter:72,exit:56});save();renderPilots();
-  if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+  if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
 });
 $('#bulk-pilot-add').addEventListener('click',()=>{
   const names=$('#bulk-pilot-names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -318,15 +376,15 @@ $('#pilot-editor').addEventListener('change',e=>{
     return {...p,[field]:field==='enabled'?e.target.checked:e.target.value.trim()};
   });
   try {validatePilots(next);} catch(error){toast(error.message);renderPilots();return;}
-  if(linkedHeat&&!isBusy()&&field!=='name'){linkedHeat=null;renderHeatBanner();}
+  if(linkedHeat&&!isBusy()&&field!=='name'){eventCursor={...linkedHeat};timerMode='free';linkedHeat=null;}
   pilots=next;save();renderPilots();
-  if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+  if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
 });
 $('#pilot-editor').addEventListener('click',e=>{
   const button=e.target.closest('[data-remove]');if(!button)return;
   const next=pilots.filter(p=>p.id!==button.dataset.remove);
   try {validatePilots(next);}catch(error){toast(error.message);return;}
-  pilots=next;save();renderPilots();if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}
+  pilots=next;save();renderPilots();if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
 });
 $('#calibration-cards').addEventListener('input',e=>{
   const field=e.target.dataset.threshold,id=e.target.dataset.id;if(!field)return;
@@ -337,7 +395,7 @@ $('#calibration-cards').addEventListener('input',e=>{
 $('#settings-form').addEventListener('submit',e=>{
   e.preventDefault();const f=e.currentTarget;
   settings={mode:f.elements.mode.value,durationMs:Number(f.elements.duration.value)*1000,minLapMs:Number(f.elements.minLap.value)*1000,startMode:f.elements.startMode.value,voice:f.elements.voice.checked};
-  save();if(race.status==='ready'&&countdownAt===null){race=new Race(pilots,settings);renderRace();}toast(isBusy()?'Ajustes guardados para la siguiente sesión.':'Ajustes guardados.');
+  save();if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}toast(isBusy()?'Ajustes guardados para la siguiente sesión.':'Ajustes guardados.');
 });
 $('#history-list').addEventListener('click',e=>{
   const csv=e.target.closest('[data-history-csv]');if(csv){exportCsv(history.find(h=>h.id===csv.dataset.historyCsv));return;}
@@ -349,7 +407,7 @@ $('#history-list').addEventListener('click',e=>{
 });
 window.addEventListener('hashchange',navigate);
 window.addEventListener('resize',()=>{drawCharts();rfView.draw();eventView.drawConnections();});
-$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderHistory();rfView.render();eventView.render();applyPreferences();});
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderRace();renderHistory();rfView.render();eventView.render();applyPreferences();});
 $('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();});
 
 function tick() {
@@ -393,7 +451,7 @@ const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getP
   const next=pilots.map(p=>{const i=active.findIndex(a=>a.id===p.id);return i<0?p:selectBandChannel(p,picks[i].band,picks[i].channel);});
   try{validatePilots(next);}catch(error){toast(error.message);return;}
   pilots=next;save();renderPilots();
-  if(race.status==='ready'){race=new Race(pilots,settings);renderRace();}
+  if(race.status==='ready'){race=new Race(timerPilots(),sessionRules());renderRace();}
   toast('Canales sugeridos aplicados a los pilotos activos.');
 }});
 function getSeatChannels(capacity){
@@ -409,12 +467,15 @@ function prepareHeat(event,heat){
   const entries=heat.pilotIds.map((id,index)=>({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true}));
   const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
   for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
-  validatePilots(next);pilots=next;linkedHeat={eventId:event.id,heatId:heat.id};
+  validatePilots(next);pilots=next;timerMode='event';eventStore.activeId=event.id;lastSelectedEventId=event.id;linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};
   race=new Race(entries,sessionRules());raceSessionId=crypto.randomUUID();archived=false;countdownAt=null;flashUntil.clear();
-  renderPilots();renderRace();renderHeatBanner();
+  renderPilots();renderRace();
 }
-const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:save,getSlots:getSeatChannels,onProgramChange:event=>{
-  if(linkedHeat?.eventId===event.id){const heat=findHeat(event,linkedHeat.heatId);if(heat)prepareHeat(event,heat);else{linkedHeat=null;race=new Race(pilots,settings);renderHeatBanner();renderRace();}}
+const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:()=>{
+  if(lastSelectedEventId!==eventStore.activeId){lastSelectedEventId=eventStore.activeId;timerMode='event';eventCursor=null;linkedHeat=null;}
+  syncTimerContext();save();renderRace();
+},getSlots:getSeatChannels,onProgramChange:event=>{
+  if(timerMode==='event'&&event.id===eventStore.activeId)syncTimerContext(true);
 },loadHeat:(event,heat)=>{prepareHeat(event,heat);save();location.hash='carrera';}});
 $('#create-demo-race').addEventListener('click',()=>{
   if(isBusy()){toast('Termina la sesión antes de crear la carrera de demostración.');return;}
@@ -423,8 +484,8 @@ $('#create-demo-race').addEventListener('click',()=>{
     validatePilots(next);
     const entrants=demo.map(p=>next.find(old=>old.id===p.id));
     const event=createEvent({name:'Carrera demo · 20 pilotos',capacity:4,practiceHeats:5,qualifyingHeats:20},entrants,getSeatChannels(4),crypto.randomUUID());
-    event.demo=true;pilots=next;eventStore.events.push(event);eventStore.activeId=event.id;linkedHeat=null;
-    eventView.tab='practice';eventView.page=0;save();renderPilots();renderHeatBanner();eventView.render();location.hash='evento';
+    event.demo=true;pilots=next;eventStore.events.push(event);eventStore.activeId=event.id;lastSelectedEventId=event.id;timerMode='event';eventCursor=null;linkedHeat=null;syncTimerContext();
+    eventView.tab='practice';eventView.page=0;save();renderPilots();eventView.render();location.hash='evento';
     toast('Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.');
   }catch(error){toast(error.message);}
 });
@@ -436,10 +497,11 @@ if(saved.activeSession?.snapshot){
     if(!history.some(h=>h.id===raceSessionId))history.unshift({...race.snapshot(),id:raceSessionId,savedAt:new Date().toISOString(),startedAt:raceStartedWall});
     history=history.slice(0,30);recovered=true;
   }catch{ /* Keep the persisted per-heat checkpoint available for review. */ }
-  linkedHeat=null;
+  if(!saved.activeSession.linkedHeat)linkedHeat=null;
 }
 for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running'){heat.status='interrupted';recovered=true;}
-renderPilots();renderRace();renderHistory();renderSettings();renderHeatBanner();eventView.render();navigate();
+syncTimerContext();
+renderPilots();renderRace();renderHistory();renderSettings();eventView.render();navigate();
 applyPreferences();
 if(recovered){save();toast('Sesión recuperada como interrumpida. Revisa los tiempos en Evento.');}
 window.addEventListener('pagehide',()=>{if(race.status==='running')save();});

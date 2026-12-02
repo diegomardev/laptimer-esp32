@@ -1,4 +1,20 @@
 const pairs = [
+ ["Modo de carrera", "Race mode"],
+ ["Sesión libre", "Standalone session"],
+ ["Evento en curso", "Current event"],
+ ["Organizar evento", "Organize event"],
+ ["Ver programa", "View schedule"],
+ ["Programa del evento", "Event schedule"],
+ ["Entrenamiento", "Practice"],
+ ["Evento · Entrenamiento", "Event · Practice"],
+ ["Evento · Clasificación", "Event · Qualifying"],
+ ["Evento · Finales", "Event · Finals"],
+ ["Manga completada", "Heat completed"],
+ ["Programa completado", "Schedule completed"],
+ ["Pasar a clasificación", "Go to qualifying"],
+ ["Pasar a finales", "Go to finals"],
+ ["Ver resultado final", "View final result"],
+ ["Preparar finales", "Manage finals"],
  ["Termina la manga antes de eliminarla.", "Finish the heat before deleting it."],
  ["Debe quedar al menos una manga en esta fase.", "At least one heat must remain in this phase."],
  ["Manga enviada a la papelera. Puedes restaurarla.", "Heat moved to trash. You can restore it."],
@@ -85,6 +101,10 @@ export function translate(text, language) {
     .replace(/^Descartada · vuelta corta(.*)$/, 'Rejected · short lap$1')
     .replace(/^Vuelta (\d+)(.*)$/, 'Lap $1$2')
     .replace(/^Puesto (\d+)$/, 'Seat $1')
+    .replace(/^Iniciar manga (\d+)$/, 'Start heat $1')
+    .replace(/^Terminar manga (\d+)$/, 'End heat $1')
+    .replace(/^Revisar manga (\d+)$/, 'Review heat $1')
+    .replace(/^Siguiente manga · (\d+)$/, 'Next heat · $1')
     .replace(/^Manga (\d+)$/, 'Heat $1')
     .replace(/^Clasificado (\d+)$/, 'Qualifier $1')
     .replace(/^Eliminatoria (\d+)$/, 'Knockout round $1')
