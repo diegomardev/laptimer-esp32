@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balancedGroups,seededGroups,createEvent,saveHeatResult,reopenHeat,lapScore,qualifyingRanking,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from '../dist/event.mjs';
+import { balancedGroups,seededGroups,createEvent,saveHeatResult,reopenHeat,lapScore,qualifyingRanking,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,eventRaceStep } from '../dist/event.mjs';
 import { Race,defaultPilots,demoPilots,validatePilots } from '../dist/race.mjs';
 const roster=n=>Array.from({length:n},(_,i)=>({id:`p${i+1}`,name:`Pilot ${i+1}`}));
 const event=(n=16,rules={})=>createEvent({practiceHeats:1,qualifyingHeats:Math.ceil(n/4),...rules},roster(n),defaultPilots(),'e');
@@ -97,4 +97,26 @@ test('trash protects running heats and keeps one qualifying heat',()=>{
 test('finals trash is reversible before first start and locks once a heat starts',()=>{
  const e=event();qualify(e);createFinals(e);const heat=e.finals[0].heats[0];deleteHeat(e,heat.id);assert.equal(e.finals[0].heats.length,3);restoreHeat(e,heat.id);assert.equal(e.finals[0].heats[0].id,heat.id);
  saveHeatResult(e,heat.id,snapshot(heat));assert.throws(()=>deleteHeat(e,e.finals[0].heats[1].id));assert.throws(()=>deleteHeat(e,e.qualifying[0].id));
+});
+
+test('race screen progresses from practice to qualifying without skipping an unfinished heat',()=>{
+ const e=event(8,{practiceHeats:2});assert.equal(eventRaceStep(e).heat.id,e.practice[0].id);
+ saveHeatResult(e,e.practice[0].id,snapshot(e.practice[0]));assert.equal(eventRaceStep(e,e.practice[0].id).heat.id,e.practice[1].id);
+ saveHeatResult(e,e.practice[1].id,snapshot(e.practice[1]));assert.equal(eventRaceStep(e,e.practice[1].id).heat.id,e.qualifying[0].id);
+ saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]),'interrupted');const step=eventRaceStep(e,e.qualifying[0].id);assert.equal(step.kind,'review');assert.equal(step.heat.id,e.qualifying[0].id);
+});
+test('next heat follows edited order and excludes trashed heats',()=>{
+ const e=event(12,{practiceHeats:0});updateHeatProgram(e,'qualifying',structuredClone(e.qualifying).reverse());deleteHeat(e,e.qualifying[1].id);
+ assert.equal(eventRaceStep(e).heat.id,e.qualifying[0].id);saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]));assert.equal(eventRaceStep(e,e.qualifying[0].id).heat.id,e.qualifying[1].id);
+});
+test('race screen requires bracket review between final rounds and stops at the winner',()=>{
+ const e=event(8,{practiceHeats:0});qualify(e);assert.equal(eventRaceStep(e,e.qualifying.at(-1).id).kind,'finals');createFinals(e);
+ assert.equal(eventRaceStep(e,e.qualifying.at(-1).id).heat.id,e.finals[0].heats[0].id);
+ for(const h of e.finals[0].heats){saveHeatResult(e,h.id,snapshot(h));confirmAdvancers(e,h.id,h.pilotIds.slice(0,2));}
+ assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).kind,'finals');nextFinalStage(e);const final=e.finals[1].heats[0];assert.equal(eventRaceStep(e,e.finals[0].heats.at(-1).id).heat.id,final.id);
+ saveHeatResult(e,final.id,snapshot(final));assert.equal(eventRaceStep(e,final.id).kind,'finals');confirmAdvancers(e,final.id,[final.pilotIds[0]]);assert.equal(eventRaceStep(e,final.id).kind,'complete');
+});
+test('resuming event mode honors the phase already in progress',()=>{
+ const e=event(8);saveHeatResult(e,e.qualifying[0].id,snapshot(e.qualifying[0]));assert.equal(eventRaceStep(e).heat.id,e.qualifying[1].id);
+ const practice=e.practice[0];saveHeatResult(e,practice.id,snapshot(practice),'interrupted');assert.equal(eventRaceStep(e,practice.id).kind,'review');
 });

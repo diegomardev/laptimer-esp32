@@ -156,4 +156,5 @@ test('English translates controls, dynamic counts and rejected passes',()=>{
   assert.equal(translate('Vuelta 3 · manual · 25.0 s','en'),'Lap 3 · manual · 25.0 s');
   assert.equal(translate('Descartada · vuelta corta · 3.0 s','en'),'Rejected · short lap · 3.0 s');
   assert.equal(translate('Carrera','es'),'Carrera');
+  assert.equal(translate('Iniciar manga 12','en'),'Start heat 12');assert.equal(translate('Siguiente manga · 3','en'),'Next heat · 3');assert.equal(translate('Evento · Entrenamiento','en'),'Event · Practice');
 });
