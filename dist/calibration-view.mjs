@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-wide-sliders';
-import { channelLabel } from './bands.mjs?v=20261202-wide-sliders';
-import { localize,translate } from './i18n.mjs?v=20261202-wide-sliders';
+import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-pilot-review';
+import { channelLabel } from './bands.mjs?v=20261202-pilot-review';
+import { localize,translate } from './i18n.mjs?v=20261202-pilot-review';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

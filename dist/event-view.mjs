@@ -1,7 +1,7 @@
-import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from './event.mjs?v=20261202-wide-sliders';
-import { formatTime,csvCell } from './race.mjs?v=20261202-wide-sliders';
-import { channelLabel } from './bands.mjs?v=20261202-wide-sliders';
-import { localize } from './i18n.mjs?v=20261202-wide-sliders';
+import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat } from './event.mjs?v=20261202-pilot-review';
+import { formatTime,csvCell } from './race.mjs?v=20261202-pilot-review';
+import { channelLabel } from './bands.mjs?v=20261202-pilot-review';
+import { localize } from './i18n.mjs?v=20261202-pilot-review';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 

@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-wide-sliders';
-import { localize, translate } from './i18n.mjs?v=20261202-wide-sliders';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-wide-sliders';
-import { RfView } from './rf-view.mjs?v=20261202-wide-sliders';
-import { EventView } from './event-view.mjs?v=20261202-wide-sliders';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-wide-sliders';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-wide-sliders';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-wide-sliders';
-import { CalibrationView } from './calibration-view.mjs?v=20261202-wide-sliders';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedSnapshot,originalSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-wide-sliders';
-import { ReviewView } from './review-view.mjs?v=20261202-wide-sliders';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-pilot-review';
+import { localize, translate } from './i18n.mjs?v=20261202-pilot-review';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-pilot-review';
+import { RfView } from './rf-view.mjs?v=20261202-pilot-review';
+import { EventView } from './event-view.mjs?v=20261202-pilot-review';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat } from './event.mjs?v=20261202-pilot-review';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-pilot-review';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-pilot-review';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-pilot-review';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-pilot-review';
+import { ReviewView } from './review-view.mjs?v=20261202-pilot-review';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -494,8 +494,8 @@ function tick() {
 
 function reviewSource(selection){
   if(!selection)return null;
-  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate(`Manga ${heat.number}`,language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),future:heat.result.pilots.every(p=>pilots.some(r=>r.id===p.id)),event,heat};}
-  const snapshot=history.find(h=>h.id===selection.historyId);return snapshot?{snapshot,title:new Date(snapshot.savedAt).toLocaleString(language==='en'?'en-GB':'es-ES'),back:selection.back??'#historial',writable:true,future:snapshot.pilots.every(p=>pilots.some(r=>r.id===p.id))}:null;
+  if(selection.eventId){const event=eventStore.events.find(e=>e.id===selection.eventId),heat=event&&findHeat(event,selection.heatId);if(!heat?.result||!['complete','interrupted'].includes(heat.status))return null;return {snapshot:heat.result,title:`${event.rules.name} · ${translate(phaseName(heat.phase),language)} · ${translate(`Manga ${heat.number}`,language)}`,back:selection.back??'#evento',writable:heatReviewWritable(event,heat),futurePilotIds:heat.result.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id),event,heat};}
+  const snapshot=history.find(h=>h.id===selection.historyId);return snapshot?{snapshot,title:new Date(snapshot.savedAt).toLocaleString(language==='en'?'en-GB':'es-ES'),back:selection.back??'#historial',writable:true,futurePilotIds:snapshot.pilots.filter(p=>pilots.some(r=>r.id===p.id)).map(p=>p.id)}:null;
 }
 function openReview(selection){if(!reviewSource(selection))return;reviewSelection=selection;reviewView.open(selection);save();location.hash='revision';}
 function storeReviewed(source,result){
@@ -505,11 +505,11 @@ function storeReviewed(source,result){
   else if(!source.heat&&race.status==='finished'&&raceSessionId===result.id){race=Race.fromCheckpoint(result);race.reason=result.reason??'manual';archived=true;}
   save();renderRace();renderHistory();eventView.render();
 }
-const reviewView=new ReviewView({root:$('#page-revision'),getSource:reviewSource,language:()=>language,color:pilotColor,busy:isBusy,notify:toast,onApply:(selection,drafts,version,future)=>{
+const reviewView=new ReviewView({root:$('#page-revision'),getSource:reviewSource,language:()=>language,color:pilotColor,busy:isBusy,notify:toast,onApply:(selection,draft,version,future)=>{
   const source=reviewSource(selection);if(isBusy())throw new Error('Termina la manga en pista antes de aplicar correcciones.');if(!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');
-  const cal=future?saveCalibration(calibrationProfiles,pilots,source.snapshot.pilots,drafts):null,result=source.heat?applyHeatReview(source.event,source.heat,drafts,version):correctedSnapshot(source.snapshot,drafts,version);
+  const cal=future?saveCalibration(calibrationProfiles,pilots,source.snapshot.pilots,[draft]):null,result=source.heat?applyHeatReview(source.event,source.heat,draft,version,draft.id):correctedPilotSnapshot(source.snapshot,draft,draft.id,version);
   if(cal){calibrationProfiles=cal.profiles;pilots=cal.pilots;}storeReviewed(source,result);
-},onRestore:selection=>{const source=reviewSource(selection);if(isBusy()||!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');storeReviewed(source,originalSnapshot(source.snapshot));}});
+},onRestore:(selection,pilotId,version)=>{const source=reviewSource(selection);if(isBusy()||!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');storeReviewed(source,originalPilotSnapshot(source.snapshot,pilotId,version));}});
 const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
   if(isBusy())throw new Error('Termina la manga antes de guardar umbrales.');
   const result=saveCalibration(calibrationProfiles,pilots,calibrationPilots(),drafts);calibrationProfiles=result.profiles;pilots=result.pilots;

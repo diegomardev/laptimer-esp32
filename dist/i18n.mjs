@@ -1,4 +1,11 @@
 const pairs = [
+ ["Correcciones de piloto", "Pilot corrections"],
+ ["Descartar", "Discard"],
+ ["Restaurar original", "Restore original"],
+ ["Aplicar", "Apply"],
+ ["Usar en próximas mangas", "Use in future heats"],
+ ["Corrección del piloto guardada.", "Pilot correction saved."],
+ ["Resultado original del piloto restaurado.", "Pilot’s original result restored."],
  ["El paso se fecha en el máximo de cada cruce. Entrada abre la detección y salida confirma el pico.", "The pass is timed at each crossing’s maximum. Entry opens detection and exit confirms the peak."],
  ["Vueltas", "Laps"],
  ["Guardadas", "Saved"],

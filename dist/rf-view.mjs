@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-wide-sliders';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-wide-sliders';
-import { localize } from './i18n.mjs?v=20261202-wide-sliders';
+import { BANDS } from './bands.mjs?v=20261202-pilot-review';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-pilot-review';
+import { localize } from './i18n.mjs?v=20261202-pilot-review';
 
 export class RfView {
   constructor(options){
