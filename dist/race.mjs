@@ -32,11 +32,12 @@ export class Race {
     race.stop(snapshot.elapsedMs,'interrupted');race.reason='interrupted';race.signalHistory=snapshot.signalHistory?structuredClone(snapshot.signalHistory):null;return race;
   }
   constructor(pilots, rules = {}) {
-    this.rules = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', ...rules };
-    if (!['training', 'race'].includes(this.rules.mode) || !['first-pass', 'tone'].includes(this.rules.startMode) ||
+    this.rules = { mode: 'training', targetLaps:3, durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', ...rules };
+    if (!['training', 'race','laps'].includes(this.rules.mode) || !['first-pass', 'tone'].includes(this.rules.startMode) ||
         !Number.isFinite(this.rules.durationMs) || this.rules.durationMs < 1000 ||
+        (this.rules.mode==='laps'&&(!Number.isInteger(this.rules.targetLaps)||this.rules.targetLaps<1||this.rules.targetLaps>100))||
         !Number.isFinite(this.rules.minLapMs) || this.rules.minLapMs < 0) throw new Error('Reglas de carrera no válidas.');
-    this.pilots = validatePilots(pilots).map(p => ({ ...p, laps: [], anchor: null, passes: 0 }));
+    this.pilots = validatePilots(pilots).map(p => ({ ...p, laps: [], anchor: null, passes: 0,...(this.rules.mode==='laps'?{finishedAt:null}:{}) }));
     this.status = 'ready';
     this.startedAt = null;
     this.stoppedAt = null;
@@ -58,13 +59,14 @@ export class Race {
   }
   currentLapMs(id, now) {
     const pilot = this.pilots.find(p => p.id === id);
-    if (this.status === 'ready' || pilot?.anchor == null || !Number.isFinite(now)) return null;
+    if (this.status === 'ready' || pilot?.anchor == null || (this.rules.mode==='laps'&&pilot.finishedAt!==null) || !Number.isFinite(now)) return null;
     const end = this.stoppedAt ?? (this.rules.mode === 'race' ? Math.min(now, this.startedAt + this.rules.durationMs) : now);
     return Math.max(0, end - pilot.anchor);
   }
   tick(now) {
     if (this.status === 'running' && this.rules.mode === 'race' && now >= this.startedAt + this.rules.durationMs)
       this.stop(this.startedAt + this.rules.durationMs, 'time');
+    if(this.status==='running'&&this.rules.mode==='laps'&&this.pilots.every(p=>p.finishedAt!==null))this.stop(now,'laps');
   }
   stop(now, reason = 'manual') {
     if (this.status !== 'running' || !Number.isFinite(now) || now < this.startedAt) return false;
@@ -75,10 +77,11 @@ export class Race {
   }
   pass(id, now, source = 'simulation', eventId = null) {
     if (!Number.isFinite(now)) return { accepted: false, reason: 'time' };
-    this.tick(now);
+    if(this.rules.mode!=='laps')this.tick(now);
     if (this.status !== 'running' || now < this.startedAt) return { accepted: false, reason: 'inactive' };
     const p = this.pilots.find(p => p.id === id);
     if (!p) return { accepted: false, reason: 'pilot' };
+    if(this.rules.mode==='laps'&&p.finishedAt!==null)return {accepted:false,reason:'finished'};
     if (eventId !== null && this.seen.has(eventId)) return { accepted: false, reason: 'duplicate' };
     if (eventId !== null) this.seen.add(eventId);
     const dt = p.anchor === null ? null : now - p.anchor;
@@ -91,6 +94,7 @@ export class Race {
       p.anchor = now;
       p.passes++;
       if (dt !== null) p.laps.push(dt);
+      if(this.rules.mode==='laps'&&p.laps.length>=this.rules.targetLaps)p.finishedAt=now-this.startedAt;
     }
     this.events.push(event);
     return event;
@@ -105,7 +109,7 @@ export class Race {
       }
       return { ...p, count: p.laps.length, total, last: p.laps.at(-1) ?? null,
         best: p.laps.length ? Math.min(...p.laps) : null, average: p.laps.length ? total / p.laps.length : null, best3 };
-    }).sort((a, b) => b.count - a.count || a.total - b.total || (a.best ?? Infinity) - (b.best ?? Infinity) || a.id.localeCompare(b.id));
+    }).sort((a, b) => (this.rules.mode==='laps'?((a.finishedAt??Infinity)-(b.finishedAt??Infinity)):0)||b.count - a.count || a.total - b.total || (a.best ?? Infinity) - (b.best ?? Infinity) || a.id.localeCompare(b.id));
   }
   snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
     return { schema: 1, source: 'simulation', rules: { ...this.rules }, status: this.status,

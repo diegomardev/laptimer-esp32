@@ -1,5 +1,5 @@
 // Event organization is independent of the receiver's simultaneous seat count.
-export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,seeding:'columns' };
+export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,finalLaps:3,seeding:'columns' };
 
 export function balancedGroups(ids,capacity) {
   if(![3,4].includes(capacity)||!ids.length)throw new Error('Configura pilotos y grupos de 3 o 4.');
@@ -20,7 +20,7 @@ export function seededGroups(ids,capacity,mode='columns') {
 export function createEvent(rules,roster,slots,id) {
   const config={...DEFAULT_EVENT_RULES,...rules};
   if(!config.name?.trim()||!roster.length||roster.length>128||new Set(roster.map(p=>p.id)).size!==roster.length)throw new Error('Revisa el nombre y la lista de inscritos.');
-  if(![3,4].includes(config.capacity)||!Number.isInteger(config.practiceHeats)||config.practiceHeats<0||config.practiceHeats>200||!Number.isInteger(config.qualifyingHeats)||config.qualifyingHeats<1||config.qualifyingHeats>400||!Number.isInteger(config.lapCount)||config.lapCount<1||config.lapCount>20||!Number.isInteger(config.advance)||config.advance<1||config.advance>=config.capacity||!['columns','snake'].includes(config.seeding))throw new Error('Revisa las reglas del evento.');
+  if(![3,4].includes(config.capacity)||!Number.isInteger(config.practiceHeats)||config.practiceHeats<0||config.practiceHeats>200||!Number.isInteger(config.qualifyingHeats)||config.qualifyingHeats<1||config.qualifyingHeats>400||!Number.isInteger(config.lapCount)||config.lapCount<1||config.lapCount>20||!Number.isInteger(config.advance)||config.advance<1||config.advance>=config.capacity||!Number.isInteger(config.finalLaps)||config.finalLaps<1||config.finalLaps>100||!['columns','snake'].includes(config.seeding))throw new Error('Revisa las reglas del evento.');
   if(slots.length<config.capacity||new Set(slots.slice(0,config.capacity).map(s=>s.frequency)).size!==config.capacity)throw new Error('Configura suficientes canales diferentes para los puestos.');
   const groups=balancedGroups(roster.map(p=>p.id),config.capacity);
   const make=(phase,count)=>Array.from({length:count},(_,i)=>({id:`${id}-${phase}-${i+1}`,phase,number:i+1,pilotIds:[...groups[i%groups.length]],status:'pending',result:null,attempts:[]}));
@@ -140,6 +140,7 @@ export function saveHeatResult(event,id,snapshot,status='complete') {
   const ids=snapshot.pilots.map(p=>p.id).sort();
   if(JSON.stringify(ids)!==JSON.stringify([...heat.pilotIds].sort())||snapshot.pilots.some(p=>!Array.isArray(p.laps)||p.laps.some(t=>!Number.isFinite(t)||t<0)))throw new Error('Los resultados no corresponden a esta manga.');
   heat.result=structuredClone(snapshot);heat.status=status;
+  if(heat.phase==='finals'&&status==='complete')syncAutomaticAdvancers(event);
   return heat;
 }
 export function reopenHeat(event,id) {
@@ -148,7 +149,7 @@ export function reopenHeat(event,id) {
   if(heat.phase==='finals'){
     const stage=event.finals.find(s=>s.heats.some(h=>h.id===heat.id));
     if(stage!==event.finals.at(-1))throw new Error('La siguiente fase ya se ha creado.');
-    delete heat.advancers;delete event.champion;
+    delete heat.advancers;delete heat.advancementMode;delete heat.advancementReason;delete event.champion;
   }
   if(heat.result)heat.attempts.push({savedAt:new Date().toISOString(),result:heat.result,status:heat.status});
   heat.result=null;heat.status='pending';
@@ -156,7 +157,7 @@ export function reopenHeat(event,id) {
 function finalStage(event,groups) {
   const index=event.finals.length;
   const heats=groups.map((pilotIds,i)=>({id:`${event.id}-final-${index}-${i}`,phase:'finals',number:i+1,pilotIds,status:pilotIds.length===1?'complete':'pending',result:null,attempts:[],...(pilotIds.length===1?{advancers:[pilotIds[0]]}:{})}));
-  return {index,heats};
+  return {index,heats,finalLaps:event.rules.finalLaps??3};
 }
 export function createFinals(event,orderedIds) {
   if(event.finals.length)throw new Error('Las finales ya están creadas.');
@@ -171,22 +172,57 @@ export function advanceCount(event,heat) {
   const stage=event.finals.find(s=>s.heats.some(h=>h.id===heat.id));
   return stage?.heats.length===1?1:Math.min(event.rules.advance,Math.max(1,heat.pilotIds.length-1));
 }
+// Race order is lap count, then total elapsed lap time. Never use pilot IDs
+// or qualifying seeds to decide an exact tie at the advancement boundary.
+export function automaticAdvancers(event,heat){
+  const count=advanceCount(event,heat),target=heat.result?.rules?.mode==='laps'?heat.result.rules.targetLaps:0,rows=heat.pilotIds.map(id=>{
+    const laps=heat.result?.pilots.find(p=>p.id===id)?.laps??[];
+    const pilot=heat.result?.pilots.find(p=>p.id===id);
+    return {id,laps:laps.length,total:target?(pilot?.finishedAt??laps.slice(0,target).reduce((sum,t)=>sum+t,0)):laps.reduce((sum,t)=>sum+t,0)};
+  }).filter(p=>p.laps>0&&(!target||p.laps>=target)).sort((a,b)=>b.laps-a.laps||a.total-b.total);
+  if(rows.length<count)return {ids:[],reason:'insufficient'};
+  if(rows[count]&&rows[count].laps===rows[count-1].laps&&rows[count].total===rows[count-1].total)return {ids:[],reason:'tie'};
+  return {ids:rows.slice(0,count).map(p=>p.id),reason:null};
+}
+export function syncAutomaticAdvancers(event){
+  const stage=event.finals.at(-1);if(!stage)return false;
+  const state=()=>JSON.stringify([event.champion,stage.heats.map(h=>[h.id,h.advancers,h.advancementMode,h.advancementReason])]),before=state();
+  for(const heat of stage.heats){
+    if(heat.status!=='complete')continue;
+    // Preserve previously confirmed manual choices when opening an older event.
+    if(!heat.advancementMode&&heat.advancers?.length===advanceCount(event,heat))heat.advancementMode='manual';
+    if(heat.advancementMode==='manual')continue;
+    const result=heat.pilotIds.length===1?{ids:[heat.pilotIds[0]],reason:null}:automaticAdvancers(event,heat);
+    heat.advancementMode=result.reason?'pending':'automatic';
+    if(result.reason){delete heat.advancers;heat.advancementReason=result.reason;}
+    else{heat.advancers=result.ids;delete heat.advancementReason;}
+  }
+  if(stage.heats.length===1&&stage.heats[0].status==='complete'&&stage.heats[0].advancers?.length===1)event.champion=stage.heats[0].advancers[0];
+  else delete event.champion;
+  return before!==state();
+}
+export function useAutomaticAdvancers(event,id){
+  const heat=event.finals.at(-1)?.heats.find(h=>h.id===id);if(!heat||heat.status!=='complete')throw new Error('Termina la manga antes de confirmar quién avanza.');
+  delete heat.advancers;delete heat.advancementMode;delete heat.advancementReason;syncAutomaticAdvancers(event);
+}
 export function confirmAdvancers(event,id,ids) {
   const heat=findHeat(event,id);
   if(!heat||heat.phase!=='finals'||heat.status!=='complete')throw new Error('Termina la manga antes de confirmar quién avanza.');
   if(event.finals.at(-1).heats.every(h=>h.id!==id))throw new Error('La siguiente fase ya se ha creado.');
   if(ids.length!==advanceCount(event,heat)||new Set(ids).size!==ids.length||ids.some(id=>!heat.pilotIds.includes(id)))throw new Error('Selecciona el número de clasificados indicado.');
-  heat.advancers=[...ids];
+  heat.advancers=[...ids];heat.advancementMode='manual';delete heat.advancementReason;
   if(event.finals.at(-1).heats.length===1)event.champion=ids[0];
 }
 export function nextFinalStage(event) {
+  syncAutomaticAdvancers(event);
   const current=event.finals.at(-1);
   if(!current||current.heats.length===1)throw new Error('No hay otra fase pendiente.');
-  if(current.heats.some(h=>h.status!=='complete'||h.advancers?.length!==advanceCount(event,h)))throw new Error('Confirma los clasificados de todas las mangas.');
+  if(current.heats.some(h=>h.status!=='complete'||h.advancers?.length!==advanceCount(event,h)))throw new Error('Revisa las mangas con empate o sin tiempos suficientes para avanzar.');
   const ids=current.heats.flatMap(h=>h.advancers);
   // Consecutive source heats feed the next heat; with 4 seats / 2 advancing,
   // two quarter-finals feed each semi-final, as in a conventional bracket.
   event.finals.push(finalStage(event,balancedGroups(ids,event.rules.capacity)));
+  syncAutomaticAdvancers(event);
 }
 export function bracketPreview(event) {
   const stages=event.finals.map(s=>({...s,actual:true}));
@@ -203,4 +239,10 @@ export function bracketPreview(event) {
     stages.push({index:stages.length,actual:false,heats:sizes.map((size,i)=>({id:`preview-${stages.length}-${i}`,pilotIds:Array(size).fill(null),status:'pending'}))});
   }
   return stages;
+}
+
+export function setFinalLapTarget(event,count){
+  if(!Number.isInteger(count)||count<1||count>100)throw new Error('Configura entre 1 y 100 vueltas para las finales.');
+  if(event.finals.length&&!canEditProgram(event,'finals'))throw new Error('Las vueltas solo se pueden cambiar antes de iniciar la fase de finales.');
+  event.rules.finalLaps=count;if(event.finals.length)event.finals.at(-1).finalLaps=count;
 }

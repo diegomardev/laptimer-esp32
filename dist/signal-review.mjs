@@ -1,5 +1,6 @@
-import { Race } from './race.mjs?v=20261202-pilot-review';
-import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-pilot-review';
+import { syncAutomaticAdvancers } from './event.mjs?v=20261202-lap-finals';
+import { Race } from './race.mjs?v=20261202-lap-finals';
+import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-lap-finals';
 export const SIGNAL_INTERVAL_MS=100;
 // Estimate each pilot independently. Median smoothing removes one-sample spikes;
 // the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.
@@ -53,7 +54,7 @@ export function heatReviewWritable(event,heat){
 export function applyHeatReview(event,heat,thresholds,expectedVersion,pilotId=null){
   if(!heatReviewWritable(event,heat))throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');
   heat.result=pilotId?correctedPilotSnapshot(heat.result,thresholds,pilotId,expectedVersion):correctedSnapshot(heat.result,thresholds,expectedVersion);
-  if(heat.phase==='finals'){delete heat.advancers;delete event.champion;}
+  if(heat.phase==='finals'){delete heat.advancers;delete heat.advancementMode;delete heat.advancementReason;delete event.champion;syncAutomaticAdvancers(event);}
   return heat.result;
 }
 

@@ -1,4 +1,22 @@
 const pairs = [
+ ['Configuración de finales','Finals settings'],
+ ['Vueltas por manga de finales','Laps per finals heat'],
+ ['Guardar configuración de finales','Save finals settings'],
+ ['Configuración de finales guardada.','Finals settings saved.'],
+ ['Crear otro evento','Create another event'],
+ ['Salida conjunta. Cada piloto termina al completar las vueltas y queda ordenado por su llegada. La manga se cierra cuando todos terminan; puedes terminarla antes si hay abandonos.','Mass start. Each pilot finishes on completing the lap target and is ranked by finish order. The heat closes when everyone finishes; you can end it earlier for retirements.'],
+ ['Las vueltas solo se pueden cambiar antes de iniciar la fase de finales.','The lap target can only be changed before the finals round starts.'],
+ ['Configura entre 1 y 100 vueltas para las finales.','Set between 1 and 100 laps for the finals.'],
+ ['Clasificados automáticamente','Automatically qualified'],
+ ['Selección manual guardada','Manual selection saved'],
+ ['Empate en el corte: elige quién avanza.','Tie at the cutoff: choose who advances.'],
+ ['No hay suficientes pilotos con las vueltas necesarias. Revisa los clasificados.','Not enough pilots have completed the required laps. Review the advancers.'],
+ ['Cambiar clasificados','Change advancers'],
+ ['Usar resultado automático','Use automatic result'],
+ ['Revisa las mangas con empate o sin tiempos suficientes para avanzar.','Review heats with tied or insufficient results before advancing.'],
+ ['Los primeros avanzan automáticamente al terminar la manga. Solo necesitas intervenir ante empates, tiempos insuficientes o incidencias. En la última final gana el primero en completar las vueltas.','The top finishers advance automatically when the heat ends. You only need to intervene for ties, insufficient results or incidents. The first pilot to complete the lap target wins the last final.'],
+ ['Completa las vueltas para cruzar la meta.','Complete the laps to reach the finish.'],
+ ['Meta','Finish'],['Finalizado','Finished'],['Final por vueltas','Lap-count final'],
  ["Correcciones de piloto", "Pilot corrections"],
  ["Descartar", "Discard"],
  ["Restaurar original", "Restore original"],
@@ -182,6 +200,7 @@ export function translate(text, language) {
     .replace(/^Eliminatoria (\d+)$/, 'Knockout round $1')
     .replace(/^(\d+) inscritos$/, '$1 entrants')
     .replace(/^(\d+) \/ (\d+) completadas$/, '$1 / $2 completed')
+    .replace(/^FINAL · (\d+) VUELTAS$/, 'FINAL · $1 LAPS')
     .replace(/^Confirmar clasificados · (\d+)$/, 'Confirm advancers · $1')
     .replace(/^Mejor suma por manga · (\d+) vueltas( consecutivas)?$/, (_,n,c)=>`Best heat sum · ${n} ${c?'consecutive ':''}laps`)
     .replace(/^Pasos registrados: (\d+) · Intentos anteriores: (\d+)$/, 'Recorded passes: $1 · Previous attempts: $2');
