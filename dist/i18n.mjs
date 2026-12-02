@@ -1,4 +1,29 @@
 const pairs = [
+ ["Termina la manga antes de eliminarla.", "Finish the heat before deleting it."],
+ ["Debe quedar al menos una manga en esta fase.", "At least one heat must remain in this phase."],
+ ["Manga enviada a la papelera. Puedes restaurarla.", "Heat moved to trash. You can restore it."],
+ ["Manga restaurada.", "Heat restored."],
+ ["Restaurar manga", "Restore heat"],
+ ["Se conservan los pilotos, vueltas e intentos. Restaurar devuelve la manga al programa. En finales solo se puede modificar la fase actual antes de su primera salida.", "Pilots, laps and attempts are retained. Restore returns the heat to the schedule. In finals, only the current round can be changed before its first start."],
+ ["Editar mangas y orden", "Edit heats and order"],
+ ["Cancelar", "Cancel"],
+ ["Guardar programa", "Save schedule"],
+ ["Mover antes", "Move earlier"],
+ ["Mover después", "Move later"],
+ ["Sin piloto", "No pilot"],
+ ["Disponible antes de la primera salida de esta fase.", "Available before the first start of this phase."],
+ ["Elige los pilotos de cada manga. El orden de los puestos asigna los canales; las mangas se vuelan de arriba abajo. Los puestos vacíos se eliminan al guardar, permitiendo grupos incompletos.", "Choose the pilots for each heat. Seat order assigns channels; heats run from top to bottom. Empty seats are removed on save, allowing incomplete groups."],
+ ["Termina la sesión antes de editar el programa.", "End the session before editing the schedule."],
+ ["Solo se puede editar el programa antes de la primera salida de esa fase.", "The schedule can only be edited before the first start of that phase."],
+ ["Conserva todas las mangas del programa.", "Keep all heats in the schedule."],
+ ["Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.", "Each heat needs distinct registered pilots and at least one occupied seat."],
+ ["Conserva todos los clasificados una sola vez en esta fase, con al menos dos por manga.", "Keep every qualified pilot exactly once in this round, with at least two per heat."],
+ ["Programa guardado. Los puestos determinan el canal de cada piloto.", "Schedule saved. Seats determine each pilot’s channel."],
+ ["Prueba una carrera completa", "Try a complete event"],
+ ["Añade 20 pilotos ficticios y crea un evento solo con ellos. Tus pilotos y eventos anteriores se conservan.", "Add 20 fictional pilots and create an event just for them. Your existing pilots and events are retained."],
+ ["Crear carrera demo · 20 pilotos", "Create demo event · 20 pilots"],
+ ["Termina la sesión antes de crear la carrera de demostración.", "End the session before creating the demo event."],
+ ["Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.", "Demo event created with 20 pilots. You can edit its heats before starting."],
  ['Evento','Event'],['Toda la carrera, de un vistazo.','The whole event at a glance.'],['Entrenamientos, clasificación y eliminatorias hasta la final.','Practice, qualifying and knockout rounds through to the final.'],['Ver evento','View event'],
  ['Todos los inscritos del evento. Activo indica quién está ahora en el cronómetro.','All event entrants. Active indicates who is currently in the timer.'],['Añadir varios pilotos','Add multiple pilots'],['Un nombre por línea','One name per line'],['Añadir inscritos','Add entrants'],['Inscritos añadidos. Las mangas seleccionan quién vuela.','Entrants added. Heats select who flies.'],['Configura entre 1 y 128 pilotos inscritos.','Configure between 1 and 128 entrants.'],['Solo pueden estar activos hasta 8 puestos del cronómetro.','Only up to 8 timer seats can be active.'],
  ['ORGANIZACIÓN DE CARRERA','RACE ORGANIZATION'],['Evento guardado','Saved event'],['Sin eventos','No events'],['Guardado automático por paso','Automatic save after every pass'],['Guardando…','Saving…'],['Guardado en navegador','Saved in browser'],['Guardado local de respaldo','Local backup saved'],['Error al guardar · exporta el evento','Save error · export the event'],['Exportar evento JSON','Export event JSON'],['Configuración','Setup'],['Entrenamientos','Practice'],['Clasificación','Qualifying'],['Finales','Finals'],
@@ -25,7 +50,7 @@ const pairs = [
  ['Inicio al primer paso','Start on first pass'],['Salida conjunta','Simultaneous start'],['Preparado','Ready'],['Cuenta atrás','Countdown'],['En pista','On track'],['Finalizado','Finished'],['TIEMPO DE SESIÓN','SESSION TIME'],['TIEMPO RESTANTE','TIME REMAINING'],['PREPARADOS','GET READY'],
  ['Pulsa iniciar y despega.','Press start and take off.'],['Salida en unos segundos…','Starting in a few seconds…'],['Resultados guardados en este navegador.','Results saved in this browser.'],['Tiempos de simulación · reloj del navegador','Simulated timing · browser clock'],
  ['Iniciar sesión','Start session'],['Terminar sesión','End session'],['Cancelar salida','Cancel start'],['Nueva sesión','New session'],['Exportar CSV','Export CSV'],['⇩ Exportar CSV','⇩ Export CSV'],['Configurar pilotos','Configure pilots'],
- ['ÚLTIMA VUELTA · SEGUNDOS','LAST LAP · SECONDS'],['VUELTAS','LAPS'],['MEJOR','BEST'],['PROMEDIO','AVERAGE'],['+ Simular paso manual','+ Simulate manual pass'],['Clasificación','Leaderboard'],['Vueltas / tiempo acumulado','Laps / total lap time'],
+ ['ÚLTIMA VUELTA · SEGUNDOS','LAST LAP · SECONDS'],['VUELTAS','LAPS'],['MEJOR','BEST'],['PROMEDIO','AVERAGE'],['+ Simular paso manual','+ Simulate manual pass'],['Clasificación de sesión','Session leaderboard'],['Vueltas / tiempo acumulado','Laps / total lap time'],
  ['POS.','POS.'],['PILOTO','PILOT'],['ÚLTIMA','LAST'],['MEJOR 3','BEST 3'],['TOTAL','TOTAL'],['La primera pasada inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.','The first pass starts individual timing. Short laps are marked as rejected.'],
  ['La señal de salida inicia el tiempo individual. Las vueltas cortas se muestran como descartadas.','The start tone starts individual timing. Short laps are marked as rejected.'],['Pasos por meta','Gate passes'],['EN DIRECTO','LIVE'],['La meta está esperando.','The gate is waiting.'],['Inicia una sesión para ver los pasos.','Start a session to see passes.'],
  ['Tu parrilla','Your starting grid'],['Un canal diferente para cada piloto. Hasta 8 puestos.','A different channel for every pilot. Up to 8 seats.'],['+ Añadir piloto','+ Add pilot'],['Los cambios se aplican a la siguiente sesión. Los nombres y canales se guardan en este navegador.','Changes apply to the next session. Names and channels are saved in this browser.'],
@@ -53,10 +78,13 @@ export function translate(text, language) {
     .replace(/^(.*) s de sesión$/, '$1 s session time')
     .replace(/^Señal y umbrales simulados de (.*)$/, 'Simulated signal and thresholds for $1')
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
+    .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')
+    .replace(/^Eliminar manga (\d+)$/, 'Delete heat $1')
     .replace(/^Eliminar (.+)$/, 'Remove $1')
     .replace(/^Inicio individual(.*)$/, 'Individual start$1')
     .replace(/^Descartada · vuelta corta(.*)$/, 'Rejected · short lap$1')
     .replace(/^Vuelta (\d+)(.*)$/, 'Lap $1$2')
+    .replace(/^Puesto (\d+)$/, 'Seat $1')
     .replace(/^Manga (\d+)$/, 'Heat $1')
     .replace(/^Clasificado (\d+)$/, 'Qualifier $1')
     .replace(/^Eliminatoria (\d+)$/, 'Knockout round $1')

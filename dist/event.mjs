@@ -29,6 +29,56 @@ export function createEvent(rules,roster,slots,id) {
 export function allHeats(event) {return [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)];}
 export function findHeat(event,id){return allHeats(event).find(h=>h.id===id);}
 
+export function programHeats(event,phase,stageIndex=event.finals.length-1) {
+  if(phase==='practice')return event.practice;
+  if(phase==='qualifying')return event.qualifying;
+  if(phase==='finals')return event.finals[stageIndex]?.heats??[];
+  return [];
+}
+export function canEditProgram(event,phase,stageIndex=event.finals.length-1) {
+  const heats=programHeats(event,phase,stageIndex);
+  const removedStarted=event.deletedHeats?.some(r=>r.phase===phase&&(phase!=='finals'||r.stageIndex===stageIndex)&&(r.heat.result||r.heat.attempts?.length));
+  return !removedStarted&&heats.length>0&&!(phase==='qualifying'&&event.finals.length)&&!(phase==='finals'&&stageIndex!==event.finals.length-1)&&heats.every(h=>h.status==='pending'&&!h.result&&!h.attempts?.length);
+}
+export function updateHeatProgram(event,phase,draft,stageIndex=event.finals.length-1) {
+  if(!canEditProgram(event,phase,stageIndex))throw new Error('Solo se puede editar el programa antes de la primera salida de esa fase.');
+  const current=programHeats(event,phase,stageIndex);
+  if(!Array.isArray(draft)||draft.length!==current.length||new Set(draft.map(h=>h.id)).size!==current.length||draft.some(h=>!current.some(c=>c.id===h.id)))throw new Error('Conserva todas las mangas del programa.');
+  const next=draft.map((h,i)=>{
+    const ids=h.pilotIds.filter(Boolean);
+    if(!ids.length||ids.length>event.rules.capacity||new Set(ids).size!==ids.length||ids.some(id=>!event.roster.some(p=>p.id===id)))throw new Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
+    return {...current.find(c=>c.id===h.id),number:i+1,pilotIds:[...ids]};
+  });
+  if(phase==='finals'){
+    const before=current.flatMap(h=>h.pilotIds).sort(),after=next.flatMap(h=>h.pilotIds).sort();
+    if(JSON.stringify(before)!==JSON.stringify(after)||next.some(h=>h.pilotIds.length<2))throw new Error('Conserva todos los clasificados una sola vez en esta fase, con al menos dos por manga.');
+    event.finals[stageIndex].heats=next;
+  }else event[phase==='practice'?'practice':'qualifying']=next;
+  return next;
+}
+
+export function deleteHeat(event,id) {
+  const heat=findHeat(event,id);if(!heat)throw new Error('Manga no encontrada.');
+  if(heat.status==='running')throw new Error('Termina la manga antes de eliminarla.');
+  if(heat.phase==='qualifying'&&event.finals.length)throw new Error('La clasificación está cerrada para las finales.');
+  const stageIndex=heat.phase==='finals'?event.finals.findIndex(s=>s.heats.some(h=>h.id===id)):null;
+  if(heat.phase==='finals'&&!canEditProgram(event,'finals',stageIndex))throw new Error('Solo se puede editar el programa antes de la primera salida de esa fase.');
+  const heats=programHeats(event,heat.phase,stageIndex),index=heats.findIndex(h=>h.id===id);
+  if(heat.phase!=='practice'&&heats.length<=1)throw new Error('Debe quedar al menos una manga en esta fase.');
+  event.deletedHeats??=[];event.deletedHeats.push({heat:structuredClone(heat),phase:heat.phase,stageIndex,index,deletedAt:new Date().toISOString()});
+  heats.splice(index,1);heats.forEach((h,i)=>h.number=i+1);
+  if(heat.phase!=='finals')event.rules[heat.phase==='practice'?'practiceHeats':'qualifyingHeats']=heats.length;
+}
+export function restoreHeat(event,id) {
+  const record=event.deletedHeats?.find(r=>r.heat.id===id);if(!record)throw new Error('Manga no encontrada.');
+  if(record.phase==='qualifying'&&event.finals.length)throw new Error('La clasificación está cerrada para las finales.');
+  if(record.phase==='finals'&&!canEditProgram(event,'finals',record.stageIndex))throw new Error('Solo se puede editar el programa antes de la primera salida de esa fase.');
+  const heats=programHeats(event,record.phase,record.stageIndex);
+  heats.splice(Math.min(record.index,heats.length),0,record.heat);heats.forEach((h,i)=>h.number=i+1);
+  if(record.phase!=='finals')event.rules[record.phase==='practice'?'practiceHeats':'qualifyingHeats']=heats.length;
+  event.deletedHeats=event.deletedHeats.filter(r=>r!==record);
+}
+
 export function lapScore(laps,count,consecutive=false) {
   if(laps.length<count)return null;
   if(!consecutive)return [...laps].sort((a,b)=>a-b).slice(0,count).reduce((a,b)=>a+b,0);

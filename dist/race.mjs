@@ -5,6 +5,10 @@ export const defaultPilots = () => ['Diego', 'Piloto 2', 'Piloto 3', 'Piloto 4']
   enter: 72, exit: 56,
 }));
 
+export function demoPilots() {
+  return ['Álex FPV','Bruno FPV','Carla FPV','Dani FPV','Elena FPV','Fran FPV','Gala FPV','Hugo FPV','Iris FPV','Javi FPV','Kira FPV','Leo FPV','Mara FPV','Nico FPV','Olga FPV','Pablo FPV','Raquel FPV','Sergio FPV','Teo FPV','Vera FPV'].map((name,i)=>({id:`demo-pilot-${String(i+1).padStart(2,'0')}`,name,frequency:CHANNELS[(i%4)*2],enabled:false,enter:72,exit:56,demo:true}));
+}
+
 export function validatePilots(pilots) {
   if (!Array.isArray(pilots) || pilots.length > 128) throw new Error('Configura entre 1 y 128 pilotos inscritos.');
   const active = pilots.filter(p => p.enabled);

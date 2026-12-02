@@ -1,10 +1,10 @@
-import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261201-1850';
-import { localize, translate } from './i18n.mjs?v=20261201-1850';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261201-1850';
-import { RfView } from './rf-view.mjs?v=20261201-1850';
-import { EventView } from './event-view.mjs?v=20261201-1850';
-import { findHeat,saveHeatResult } from './event.mjs?v=20261201-1850';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261201-1850';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-heat-editor';
+import { localize, translate } from './i18n.mjs?v=20261202-heat-editor';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-heat-editor';
+import { RfView } from './rf-view.mjs?v=20261202-heat-editor';
+import { EventView } from './event-view.mjs?v=20261202-heat-editor';
+import { findHeat,saveHeatResult,createEvent } from './event.mjs?v=20261202-heat-editor';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-heat-editor';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -67,6 +67,7 @@ function save() {
   });
 }
 function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
+function timerPilots(){const linked=currentHeat();return linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots;}
 function sessionRules(){const linked=currentHeat();return {...settings,...(linked?.heat?{mode:linked.heat.phase==='practice'?'training':'race'}:{})};}
 function checkpointHeat(status='running'){
   const linked=currentHeat();if(linked?.heat)saveHeatResult(linked.event,linked.heat.id,race.snapshot(now()),status);
@@ -114,7 +115,7 @@ function begin() {
     else { race.stop(now()); finish(); }
     renderRace(); return;
   }
-  try { race = new Race(pilots, sessionRules()); } catch (e) { toast(e.message); return; }
+  try { race = new Race(timerPilots(), sessionRules()); } catch (e) { toast(e.message); return; }
   raceSessionId=crypto.randomUUID();
   archived = false;
   raceStartedWall = null;
@@ -395,22 +396,38 @@ const rfView = new RfView({root:$('#page-analizador'),language:()=>language,getP
   if(race.status==='ready'){race=new Race(pilots,settings);renderRace();}
   toast('Canales sugeridos aplicados a los pilotos activos.');
 }});
-const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:save,getSlots:capacity=>{
+function getSeatChannels(capacity){
   const slots=pilots.filter(p=>p.enabled).slice(0,capacity).map(p=>({...p}));
   for(const frequency of [5658,5732,5806,5880,...CHANNELS]){
     if(slots.length>=capacity)break;
     if(!slots.some(p=>p.frequency===frequency))slots.push({frequency,enter:72,exit:56});
   }
   return slots;
-},loadHeat:(event,heat)=>{
-  if(heat.result||heat.status==='complete')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
+}
+function prepareHeat(event,heat){
+  if(heat.result||heat.status!=='pending')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
   const entries=heat.pilotIds.map((id,index)=>({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true}));
   const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
   for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
   validatePilots(next);pilots=next;linkedHeat={eventId:event.id,heatId:heat.id};
-  race=new Race(pilots,sessionRules());raceSessionId=crypto.randomUUID();archived=false;countdownAt=null;flashUntil.clear();
-  save();renderPilots();renderRace();renderHeatBanner();location.hash='carrera';
-}});
+  race=new Race(entries,sessionRules());raceSessionId=crypto.randomUUID();archived=false;countdownAt=null;flashUntil.clear();
+  renderPilots();renderRace();renderHeatBanner();
+}
+const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:save,getSlots:getSeatChannels,onProgramChange:event=>{
+  if(linkedHeat?.eventId===event.id){const heat=findHeat(event,linkedHeat.heatId);if(heat)prepareHeat(event,heat);else{linkedHeat=null;race=new Race(pilots,settings);renderHeatBanner();renderRace();}}
+},loadHeat:(event,heat)=>{prepareHeat(event,heat);save();location.hash='carrera';}});
+$('#create-demo-race').addEventListener('click',()=>{
+  if(isBusy()){toast('Termina la sesión antes de crear la carrera de demostración.');return;}
+  try{
+    const demo=demoPilots(),next=[...pilots,...demo.filter(p=>!pilots.some(old=>old.id===p.id))];
+    validatePilots(next);
+    const entrants=demo.map(p=>next.find(old=>old.id===p.id));
+    const event=createEvent({name:'Carrera demo · 20 pilotos',capacity:4,practiceHeats:5,qualifyingHeats:20},entrants,getSeatChannels(4),crypto.randomUUID());
+    event.demo=true;pilots=next;eventStore.events.push(event);eventStore.activeId=event.id;linkedHeat=null;
+    eventView.tab='practice';eventView.page=0;save();renderPilots();renderHeatBanner();eventView.render();location.hash='evento';
+    toast('Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.');
+  }catch(error){toast(error.message);}
+});
 let recovered=false;
 if(saved.activeSession?.snapshot){
   try{
