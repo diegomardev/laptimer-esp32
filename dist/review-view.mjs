@@ -1,7 +1,7 @@
-import { formatTime } from './race.mjs?v=20261202-widscan-panorama';
-import { validThresholds,clampThreshold } from './calibration.mjs?v=20261202-widscan-panorama';
-import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-widscan-panorama';
-import { localize,translate } from './i18n.mjs?v=20261202-widscan-panorama';
+import { formatTime } from './race.mjs?v=20261202-lap-markers';
+import { validThresholds,clampThreshold } from './calibration.mjs?v=20261202-lap-markers';
+import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-lap-markers';
+import { localize,translate } from './i18n.mjs?v=20261202-lap-markers';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ReviewView{
   constructor(options){Object.assign(this,options);this.selection=null;this.draft=[];this.preview=null;this.version=0;

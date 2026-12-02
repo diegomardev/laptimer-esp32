@@ -1,9 +1,9 @@
-import { Panorama } from './widscan-panorama.mjs?v=20261202-widscan-panorama';
-import { theme,invalidateTheme } from './widscan-canvas.mjs?v=20261202-widscan-panorama';
-import { PanoramaFeed } from './panorama-feed.mjs?v=20261202-widscan-panorama';
-import { BANDS,channelLabel } from './bands.mjs?v=20261202-widscan-panorama';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-widscan-panorama';
-import { localize } from './i18n.mjs?v=20261202-widscan-panorama';
+import { Panorama } from './widscan-panorama.mjs?v=20261202-lap-markers';
+import { theme,invalidateTheme } from './widscan-canvas.mjs?v=20261202-lap-markers';
+import { PanoramaFeed } from './panorama-feed.mjs?v=20261202-lap-markers';
+import { BANDS,channelLabel } from './bands.mjs?v=20261202-lap-markers';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-lap-markers';
+import { localize } from './i18n.mjs?v=20261202-lap-markers';
 
 export class RfView {
   constructor(options){

@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-widscan-panorama';
-import { localize, translate } from './i18n.mjs?v=20261202-widscan-panorama';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-widscan-panorama';
-import { RfView } from './rf-view.mjs?v=20261202-widscan-panorama';
-import { EventView } from './event-view.mjs?v=20261202-widscan-panorama';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-widscan-panorama';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-widscan-panorama';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-widscan-panorama';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-widscan-panorama';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-widscan-panorama';
-import { ReviewView } from './review-view.mjs?v=20261202-widscan-panorama';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers } from './race.mjs?v=20261202-lap-markers';
+import { localize, translate } from './i18n.mjs?v=20261202-lap-markers';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-lap-markers';
+import { RfView } from './rf-view.mjs?v=20261202-lap-markers';
+import { EventView } from './event-view.mjs?v=20261202-lap-markers';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-lap-markers';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-lap-markers';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-lap-markers';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-lap-markers';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-lap-markers';
+import { ReviewView } from './review-view.mjs?v=20261202-lap-markers';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -60,8 +60,6 @@ let lastCountdown = null;
 let archived = false;
 let currentPage = '';
 let schedule = new Map();
-let traces = new Map();
-let lastLevels = new Map();
 let flashUntil = new Map();
 let toastTimer;
 let audio;
@@ -367,25 +365,32 @@ function navigate() {
   if(currentPage==='revision')reviewView.open(reviewSelection);
   drawCharts();localize(document.body,language);
 }
+function pilotSignalSource(id){
+  const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;
+  const t=now(),ready=race.status==='ready',at=ready?t:race.elapsed(t),series=race.signalHistory?.series.find(s=>s.pilotId===id&&s.frequency===pilot.frequency),preview=ready?calibrationView.histories.get(`${pilot.id}@${pilot.frequency}`):null;
+  return {pilot,running:race.status==='running',editable:true,finished:race.status==='finished',samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],markers:ready?[]:lapMarkers(race.events,id,Math.max(0,at-20000),at),at,elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
+}
 function drawCharts() {
   document.querySelectorAll('canvas[data-signal]').forEach(canvas => {
     if (!canvas.getClientRects().length) return;
-    const id=canvas.dataset.signal, dpr=Math.min(window.devicePixelRatio || 1,2), rect=canvas.getBoundingClientRect();
-    const width=rect.width,height=rect.height;
+    const id=canvas.dataset.signal,source=pilotSignalSource(id);if(!source)return;
+    const dpr=Math.min(window.devicePixelRatio || 1,2),rect=canvas.getBoundingClientRect(),width=rect.width,height=rect.height;
     if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
-    const points=traces.get(id) ?? Array(100).fill(22);
-    const color=pilotColor(id),y=v=>height-5-v/100*(height-10);
+    const color=pilotColor(id),y=v=>height-5-v/100*(height-10),start=source.at-20000,x=at=>(at-start)/20000*width,points=source.samples.filter(s=>s[0]>=start);
+    canvas.setAttribute('aria-description',`${translate('Vueltas registradas en esta ventana',language)}: ${source.markers.length}`);
     ctx.strokeStyle=theme==='light'?'#d4dfcb':'#34412b';ctx.lineWidth=.5;
     [25,50,75].forEach(v=>{ctx.beginPath();ctx.moveTo(0,y(v));ctx.lineTo(width,y(v));ctx.stroke();});
-    if(canvas.dataset.thresholds){
-      const p=race.pilots.find(p=>p.id===id);
-      [p.enter,p.exit].forEach((value,i)=>{ctx.setLineDash([4,4]);ctx.strokeStyle=i?'#9aaa82':'#d6ed91';ctx.beginPath();ctx.moveTo(0,y(value));ctx.lineTo(width,y(value));ctx.stroke();});ctx.setLineDash([]);
+    const p=source.pilot;
+    [p.enter,p.exit].forEach((value,i)=>{ctx.setLineDash([4,4]);ctx.strokeStyle=i?'#9aaa82':'#d6ed91';ctx.beginPath();ctx.moveTo(0,y(value));ctx.lineTo(width,y(value));ctx.stroke();});ctx.setLineDash([]);
+    if(points.length){
+      ctx.beginPath();points.forEach(([at,v],i)=>{i?ctx.lineTo(x(at),y(v)):ctx.moveTo(x(at),y(v));});ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.lineTo(x(points.at(-1)[0]),height);ctx.lineTo(x(points[0][0]),height);ctx.closePath();
+      const gradient=ctx.createLinearGradient(0,0,0,height);gradient.addColorStop(0,color+'30');gradient.addColorStop(1,color+'00');ctx.fillStyle=gradient;ctx.fill();
     }
-    ctx.beginPath();points.forEach((v,i)=>{const x=i/(points.length-1)*width;i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.lineTo(width,height);ctx.lineTo(0,height);ctx.closePath();
-    const gradient=ctx.createLinearGradient(0,0,0,height);gradient.addColorStop(0,color+'30');gradient.addColorStop(1,color+'00');ctx.fillStyle=gradient;ctx.fill();
+    for(const e of source.markers){ctx.strokeStyle=e.source==='manual'?'#bc97dc':color+'99';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(e.at),2);ctx.lineTo(x(e.at),height-2);ctx.stroke();}
   });
 }
+
 function download(content, name, type) {
   const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
@@ -485,7 +490,7 @@ function tick() {
     const s=schedule.get(p.id),distance=s&&race.status==='running'?s.due-t:((t/1000+i*2)%17-9)*1000;
     const cycle=s&&race.status==='running'?s.cycle:Math.floor((t/1000+i*2)/17);
     const level=simulatedPilotLevel(p,distance,t,cycle);
-    const trace=traces.get(p.id)??Array(100).fill(22);trace.push(level);if(trace.length>100)trace.shift();traces.set(p.id,trace);lastLevels.set(p.id,level);if(race.pilots.some(r=>r.id===p.id))calibrationFrames.push({pilot:race.pilots.find(r=>r.id===p.id),level});
+    if(race.pilots.some(r=>r.id===p.id))calibrationFrames.push({pilot:race.pilots.find(r=>r.id===p.id),level});
   }
   calibrationView.capture(calibrationFrames);
   if(changed)renderRace();
@@ -514,11 +519,7 @@ const reviewView=new ReviewView({root:$('#page-revision'),getSource:reviewSource
   const cal=future?saveCalibration(calibrationProfiles,pilots,source.snapshot.pilots,[draft]):null,result=source.heat?applyHeatReview(source.event,source.heat,draft,version,draft.id):correctedPilotSnapshot(source.snapshot,draft,draft.id,version);
   if(cal){calibrationProfiles=cal.profiles;pilots=cal.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);}storeReviewed(source,result);
 },onRestore:(selection,pilotId,version)=>{const source=reviewSource(selection);if(isBusy()||!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');storeReviewed(source,originalPilotSnapshot(source.snapshot,pilotId,version));}});
-const liveThresholdView=new LiveThresholdView({getSource:id=>{
-  const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;const t=now(),series=race.signalHistory?.series.find(s=>s.pilotId===id);
-  const preview=race.status==='ready'?calibrationView.histories.get(`${pilot.id}@${pilot.frequency}`):null;
-  return {pilot,running:race.status==='running',editable:true,finished:race.status==='finished',samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],at:race.status==='ready'?t:race.elapsed(t),elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
-},language:()=>language,color:pilotColor,notify:toast,canSave:(p,draft)=>{const saved=calibrationProfiles.entries[`${p.id}@${p.frequency}`];return !saved||saved.enter!==draft.enter||saved.exit!==draft.exit;},onApply:(id,thresholds)=>{
+const liveThresholdView=new LiveThresholdView({getSource:pilotSignalSource,language:()=>language,color:pilotColor,notify:toast,canSave:(p,draft)=>{const saved=calibrationProfiles.entries[`${p.id}@${p.frequency}`];return !saved||saved.enter!==draft.enter||saved.exit!==draft.exit;},onApply:(id,thresholds)=>{
   if(race.status==='finished')return;
   if(race.status==='ready'){const p=race.pilots.find(p=>p.id===id);p.enter=thresholds.enter;p.exit=thresholds.exit;readyThresholds.set(`${p.id}@${p.frequency}`,{...thresholds});return;}
   const t=now();recordRaceSignals(t);race.tick(t);applyLiveThresholds(race,peakPasses,id,thresholds,signalSampleAt);

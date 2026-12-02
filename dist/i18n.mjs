@@ -1,4 +1,5 @@
 const pairs = [
+ ['Vueltas registradas','Recorded laps'],['Vueltas registradas en esta ventana','Recorded laps in this window'],
  ['Historial del espectro','Waterfall'],
  ['Panorama de banda','Band panorama'],['Máximo retenido','Max hold'],['Promedio','Average'],['Autoescala','Auto scale'],['Reiniciar retenciones','Reset holds'],
  ['Actual (máximo por punto)','Live (max of each display bin)'],['Ruido por punto del espectro','Noise floor per spectrum bin'],['Ventana RSSI','RSSI window'],

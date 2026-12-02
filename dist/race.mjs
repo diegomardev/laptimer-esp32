@@ -127,6 +127,8 @@ export function formatTime(ms, decimals = 3) {
   return minutes ? `${minutes}:${seconds.padStart(decimals ? decimals + 3 : 2, '0')}` : seconds;
 }
 
+export function lapMarkers(events,pilotId,startMs,endMs){return events.filter(e=>e.pilotId===pilotId&&e.accepted&&Number.isFinite(e.lapMs)&&Number.isFinite(e.at)&&e.at>=startMs&&e.at<=endMs);}
+
 export function csvCell(value) {
   return `"${String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
 }
