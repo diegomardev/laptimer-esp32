@@ -27,7 +27,7 @@ export function validatePilots(pilots) {
 export class Race {
   static fromCheckpoint(snapshot) {
     if(!Array.isArray(snapshot?.events)||!Number.isFinite(snapshot.elapsedMs)||snapshot.elapsedMs<0)throw new Error('Invalid checkpoint');
-    const race=new Race(snapshot.pilots,snapshot.rules);race.start(0);
+    const race=new Race(snapshot.pilots,snapshot.rules);race.source=snapshot.source;race.device=snapshot.device;race.start(0);
     for(const event of snapshot.events){if(!Number.isFinite(event.at)||event.at<0||event.at>snapshot.elapsedMs)throw new Error('Invalid checkpoint event');race.pass(event.pilotId,event.at,event.source);}
     race.stop(snapshot.elapsedMs,'interrupted');race.reason='interrupted';race.signalHistory=snapshot.signalHistory?structuredClone(snapshot.signalHistory):null;return race;
   }
@@ -112,7 +112,7 @@ export class Race {
     }).sort((a, b) => (this.rules.mode==='laps'?((a.finishedAt??Infinity)-(b.finishedAt??Infinity)):0)||b.count - a.count || a.total - b.total || (a.best ?? Infinity) - (b.best ?? Infinity) || a.id.localeCompare(b.id));
   }
   snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
-    return { schema: 1, source: 'simulation', rules: { ...this.rules }, status: this.status,
+    return { schema: 1, source: this.source??'simulation', ...(this.device?{device:{...this.device}}:{}), rules: { ...this.rules }, status: this.status,
       elapsedMs: this.elapsed(now),
       reason: this.reason, ...(this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), ...(this.pendingManual?.length?{pendingManual:this.pendingManual.map(p=>({...p}))}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
   }
@@ -135,6 +135,6 @@ export function csvCell(value) {
 
 export function raceCsv(snapshot, language = 'es') {
   const rows = [language==='en'?['Source','Pilot','Frequency MHz','Lap','Time s']:['Origen', 'Piloto', 'Frecuencia MHz', 'Vuelta', 'Tiempo s']];
-  for (const p of snapshot.pilots) p.laps.forEach((t, i) => rows.push([language==='en'?'SIMULATION':'SIMULACIÓN', p.name, p.frequency, i + 1, (t / 1000).toFixed(3)]));
+  for (const p of snapshot.pilots) p.laps.forEach((t, i) => rows.push([snapshot.source==='device'?'ESP32-C5':language==='en'?'SIMULATION':'SIMULACIÓN', p.name, p.frequency, i + 1, (t / 1000).toFixed(3)]));
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
 }

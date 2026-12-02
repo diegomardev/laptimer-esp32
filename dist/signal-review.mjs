@@ -1,6 +1,6 @@
-import { syncAutomaticAdvancers } from './event.mjs?v=20261202-lap-markers';
-import { Race } from './race.mjs?v=20261202-lap-markers';
-import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-lap-markers';
+import { syncAutomaticAdvancers } from './event.mjs?v=20261202-usb';
+import { Race } from './race.mjs?v=20261202-usb';
+import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-usb';
 export const SIGNAL_INTERVAL_MS=100;
 // Estimate each pilot independently. Median smoothing removes one-sample spikes;
 // the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.
@@ -23,18 +23,18 @@ export function signalHistoryAvailable(snapshot){
   if(history?.schema!==1||!Array.isArray(history.series)||!Number.isFinite(snapshot.elapsedMs)||snapshot.elapsedMs<=0)return false;
   return snapshot.pilots.every(p=>{
     const series=history.series.find(s=>s.pilotId===p.id&&s.frequency===p.frequency),samples=series?.samples;
-    if(!Array.isArray(samples)||!samples.length||samples[0][0]!==0||samples.at(-1)[0]<snapshot.elapsedMs-SIGNAL_INTERVAL_MS*1.5)return false;
+    if(!Array.isArray(samples)||!samples.length||samples[0][0]>(snapshot.source==='device'?150:0)||samples.at(-1)[0]<snapshot.elapsedMs-SIGNAL_INTERVAL_MS*1.5)return false;
     return samples.every((sample,i)=>Array.isArray(sample)&&sample.length===2&&Number.isFinite(sample[0])&&sample[0]>=0&&sample[0]<=snapshot.elapsedMs&&Number.isFinite(sample[1])&&sample[1]>=0&&sample[1]<=100&&(!i||(sample[0]>samples[i-1][0]&&sample[0]-samples[i-1][0]<=SIGNAL_INTERVAL_MS*1.5)));
   });
 }
 export function recalculateSignal(snapshot,thresholds,{useLiveThresholds=false}={}){
   if(!signalHistoryAvailable(snapshot))throw new Error('Esta manga no tiene un histórico completo de señal.');
   if(thresholds.length!==snapshot.pilots.length||new Set(thresholds.map(p=>p.id)).size!==thresholds.length||thresholds.some(p=>!snapshot.pilots.some(s=>s.id===p.id&&s.frequency===p.frequency)||!validThresholds(p)))throw new Error('Revisa los umbrales: entrada debe superar salida, entre 0 y 100.');
-  const pilots=snapshot.pilots.map(p=>({...p,...thresholds.find(t=>t.id===p.id),enabled:true})),race=new Race(pilots,snapshot.rules),passes=[];race.start(0);
+  const pilots=snapshot.pilots.map(p=>({...p,...thresholds.find(t=>t.id===p.id),enabled:true})),race=new Race(pilots,snapshot.rules),passes=[];race.source=snapshot.source;race.start(0);
   for(const pilot of pilots){
     const series=snapshot.signalHistory.series.find(s=>s.pilotId===pilot.id),gate=new SignalPeakGate(useLiveThresholds?(series.initialThresholds??pilot):pilot),changes=useLiveThresholds?(series.thresholdChanges??[]):[];let next=0;
-    for(const [at,value]of series.samples){while(next<changes.length&&changes[next].at<=at)gate.configure(changes[next++]);const peak=gate.sample(value,at);if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:'simulation'});}
-    const peak=gate.flush();if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:'simulation'});
+    for(const [at,value]of series.samples){while(next<changes.length&&changes[next].at<=at)gate.configure(changes[next++]);const peak=gate.sample(value,at);if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:snapshot.source==='device'?'device':'simulation'});}
+    const peak=gate.flush();if(peak!==null)passes.push({pilotId:pilot.id,at:peak,source:snapshot.source==='device'?'device':'simulation'});
   }
   for(const e of [...(snapshot.events??[]),...(snapshot.pendingManual??[])])if(e.source==='manual')passes.push({...e});
   passes.sort((a,b)=>a.at-b.at||(a.source==='manual'?1:0)-(b.source==='manual'?1:0)||(a.seq??0)-(b.seq??0));

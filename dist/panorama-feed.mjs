@@ -4,7 +4,7 @@ export class PanoramaFeed {
   constructor(onChange=()=>{}){this.onChange=onChange;this.segments=new Map();this.floorByLo=new Map();this.spursKhz=[];this.waterfallVersion=0;this.frame=null;this.hold=[];this.average=[];this.profile={scale:1,band_khz:[5300000,6000000],channels:[],rssi_hz:5e6,search_hz:12e6};this.status=null;this.start=performance.now();}
   now(){return (performance.now()-this.start)/1000;}
   configure([lo,hi],channels){
-    this.profile={...this.profile,band_khz:[lo*1000,hi*1000],channels:channels.map(c=>({name:c.name,khz:c.frequency*1000}))};this.refresh();
+    this.profile={...this.profile,band_khz:[lo*1000,hi*1000],channels:channels.map(c=>({name:c.name,khz:c.frequency*1000}))};if(!this.deviceMode)this.refresh();
   }
   ingest(frame){
     if(!Array.isArray(frame?.values)||!frame.values.length||frame.values.some(v=>!Number.isFinite(v))||!Number.isFinite(frame.minMhz)||!Number.isFinite(frame.stepMhz)||frame.stepMhz<=0||!Number.isFinite(frame.noiseDbfs))throw new Error('Invalid spectrum');
@@ -20,5 +20,14 @@ export class PanoramaFeed {
     this.segments.set(key,{latest:{loKhz:key,startOffHz:(start-center)*1e6,binHz:f.stepMhz*1e6,db:Float32Array.from(f.values.slice(first,last+1))},maxHold:this.hold.slice(first,last+1),avg:this.average.slice(first,last+1)});
     this.floorByLo.set(key,f.noiseDbfs);this.status={enabled:2**this.profile.channels.length-1,rssi_hz:this.profile.rssi_hz,search_hz:this.profile.search_hz,plan:[{lo_khz:key}]};
   }
-  resetHolds(){if(this.frame){this.hold=Float32Array.from(this.frame.values);this.average=Float32Array.from(this.frame.values,v=>10**(v/10));this.refresh();}this.onChange();}
+  ingestDevice(spectrum){
+    const key=spectrum.loKhz,prior=this.segments.get(key),db=spectrum.db;
+    if(!db?.length)return;
+    const maxHold=Float32Array.from(db,(v,i)=>Math.max(v,prior?.maxHold?.[i]??-Infinity));
+    const avg=Float32Array.from(db,(v,i)=>{const power=10**(v/10),before=prior?.avg?.[i]??power;return before+.05*(power-before);});
+    this.segments.set(key,{latest:spectrum,maxHold,avg});
+    const sorted=Array.from(db).sort((a,b)=>a-b);this.floorByLo.set(key,sorted[Math.floor(sorted.length*.2)]);
+    this.status={enabled:2**this.profile.channels.length-1,rssi_hz:this.profile.rssi_hz,search_hz:this.profile.search_hz,plan:[...this.segments.keys()].map(lo_khz=>({lo_khz}))};this.waterfallVersion++;
+  }
+  resetHolds(){if(this.deviceMode){for(const segment of this.segments.values()){segment.maxHold=Float32Array.from(segment.latest.db);segment.avg=Float32Array.from(segment.latest.db,v=>10**(v/10));}this.onChange();return;}if(this.frame){this.hold=Float32Array.from(this.frame.values);this.average=Float32Array.from(this.frame.values,v=>10**(v/10));this.refresh();}this.onChange();}
 }

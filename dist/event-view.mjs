@@ -1,7 +1,7 @@
-import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261202-lap-markers';
-import { formatTime,csvCell } from './race.mjs?v=20261202-lap-markers';
-import { channelLabel } from './bands.mjs?v=20261202-lap-markers';
-import { localize } from './i18n.mjs?v=20261202-lap-markers';
+import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261202-usb';
+import { formatTime,csvCell } from './race.mjs?v=20261202-usb';
+import { channelLabel } from './bands.mjs?v=20261202-usb';
+import { localize } from './i18n.mjs?v=20261202-usb';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
@@ -58,10 +58,10 @@ export class EventView {
     try{
       if(data.eventTab){this.tab=data.eventTab;this.page=0;this.render();return;}
       if(data.eventPage){this.page+=Number(data.eventPage);this.render();return;}
-      if(button.id==='event-export'&&selected){this.download(JSON.stringify({schema:1,source:'simulation',event:selected},null,2),'laptimer-evento.json','application/json');return;}
+      if(button.id==='event-export'&&selected){this.download(JSON.stringify({schema:1,event:selected},null,2),'laptimer-evento.json','application/json');return;}
       if(button.id==='event-csv'&&selected){
-        const rows=[['SIMULATION','Pilot','Heat','Lap','Seconds']];
-        for(const h of selected.qualifying)for(const p of h.result?.pilots??[])p.laps.forEach((time,i)=>rows.push(['SIMULATION',p.name,h.number,i+1,(time/1000).toFixed(3)]));
+        const rows=[['Source','Pilot','Heat','Lap','Seconds']];
+        for(const h of selected.qualifying)for(const p of h.result?.pilots??[])p.laps.forEach((time,i)=>rows.push([h.result.source==='device'?'ESP32-C5':'SIMULATION',p.name,h.number,i+1,(time/1000).toFixed(3)]));
         this.download('\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'laptimer-clasificacion.csv','text/csv;charset=utf-8');return;
       }
       if(!selected)return;
@@ -141,7 +141,7 @@ export class EventView {
 
   heatDetails(event,heat){
     if(!heat.result)return '';
-    return `<div class="event-lap-detail"><span class="mini-tag">SIMULACIÓN</span>${heat.result.pilots.map(p=>`<div><strong data-user-text>${esc(p.name)}</strong><p>${p.laps.length?p.laps.map((time,i)=>`${i+1}: ${formatTime(time)} s`).join(' · '):'Sin vueltas completas'}</p></div>`).join('')}<p class="subtle">Pasos registrados: ${heat.result.events?.length??0} · Intentos anteriores: ${heat.attempts?.length??0}</p></div>`;
+    return `<div class="event-lap-detail"><span class="mini-tag">${heat.result.source==='device'?'ESP32-C5':'SIMULACIÓN'}</span>${heat.result.pilots.map(p=>`<div><strong data-user-text>${esc(p.name)}</strong><p>${p.laps.length?p.laps.map((time,i)=>`${i+1}: ${formatTime(time)} s`).join(' · '):'Sin vueltas completas'}</p></div>`).join('')}<p class="subtle">Pasos registrados: ${heat.result.events?.length??0} · Intentos anteriores: ${heat.attempts?.length??0}</p></div>`;
   }
   heatCard(event,heat,finalStage=null,actual=true){
     const order=heatResultOrder(event,heat),people=order.map(row=>event.roster.find(p=>p.id===row.id));

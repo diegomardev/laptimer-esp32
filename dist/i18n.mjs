@@ -1,4 +1,15 @@
 const pairs = [
+ ['Conecta el ESP32 para iniciar o terminar la manga.','Connect the ESP32 to start or stop the heat.'],
+ ['Resultados de la placa recuperados.','Board results recovered.'],
+ ['Recuperar placa','Recover board'],['ESP32 desconectado','ESP32 disconnected'],['Desconectar ESP32','Disconnect ESP32'],
+ ['Iniciar barrido RF','Start RF scan'],['SEÑAL RF REAL','LIVE RF SIGNAL'],['RF · PAUSADO','RF · PAUSED'],['RF · ESPERANDO DATOS','RF · WAITING FOR DATA'],
+ ['Cronometraje ESP32-C5 · USB','ESP32-C5 timing · USB'],['+ Paso manual','+ Manual pass'],['OCUPACIÓN','OCCUPANCY'],
+ ['Medición RF real. Las sugerencias comparan energía y separación; no garantizan un canal libre.','Live RF measurement. Suggestions compare energy and spacing; they do not guarantee a clear channel.'],
+ ['Canales medidos con menor energía. Solo se comparan frecuencias cubiertas por el barrido.','Measured channels with lower energy. Only frequencies covered by the scan are compared.'],
+ ['Escala normalizada 0–100. Con USB conectado se muestra la señal de la placa.','Normalized 0–100 scale. When USB is connected, this shows the board signal.'],['SEÑAL · 0–100','SIGNAL · 0–100'],
+ ['Últimas 30 sesiones, guardadas en este navegador.','Last 30 sessions, saved in this browser.'],
+ ['Termina la manga antes de volver al simulador.','Finish the heat before returning to the simulator.'],
+
  ['Vueltas registradas','Recorded laps'],['Vueltas registradas en esta ventana','Recorded laps in this window'],
  ['Historial del espectro','Waterfall'],
  ['Panorama de banda','Band panorama'],['Máximo retenido','Max hold'],['Promedio','Average'],['Autoescala','Auto scale'],['Reiniciar retenciones','Reset holds'],

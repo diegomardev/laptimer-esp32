@@ -1,0 +1,53 @@
+// Laptimer USB serial transport. SPDX-License-Identifier: GPL-3.0-or-later
+import {StreamParser} from './usb-parser.mjs?v=20261202-usb';
+import {parseMetrics,parseLevels,parseSpectrum,parseTelemetry} from './usb-frames.mjs?v=20261202-usb';
+export const normalizedRssi=db=>Math.round(Math.max(0,Math.min(100,(db+63.75)*400/255)));
+export class UsbDevice{
+ constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;}
+ boardNow(){return performance.now()-this.offset;}
+ async connect(){
+  this.parser=new StreamParser();
+  if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
+  this.port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
+  try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
+   await this.command('PROTOCOL MONITOR',line=>line==='OK');
+   const line=await this.command('LT INFO',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
+   if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');this.onState(true);return this.status;
+  }catch(error){await this.disconnect();throw error;}
+ }
+ command(text,match=line=>line==='LT OK'){
+  const run=()=>new Promise((resolve,reject)=>{
+   if(!this.connected){reject(Error('ESP32 desconectado.'));return;}
+   const timer=setTimeout(()=>{if(this.pending?.timer===timer)this.pending=null;reject(Error('Sin respuesta del ESP32: '+text));},5000);
+   this.pending={match,resolve,reject,timer};this.writer.write(new TextEncoder().encode(text+'\n')).catch(error=>this.rejectPending(error));
+  });
+  const next=this.queue.then(run,run);this.queue=next.catch(()=>{});return next;
+ }
+ rejectPending(error){if(this.pending){clearTimeout(this.pending.timer);this.pending.reject(error);this.pending=null;}}
+ async readLoop(){
+  try{this.reader=this.port.readable.getReader();for(;;){const {value,done}=await this.reader.read();if(done)break;for(const item of this.parser.push(value)){
+   if(item.kind==='text')this.text(item.line);
+   else try{const p=item.payload,data=item.type===1?parseMetrics(p):item.type===6?parseLevels(p):item.type===2?parseSpectrum(p):item.type===3?parseTelemetry(p):item.type===7&&p.byteLength===8?{at:p.getUint32(0,true),seat:p.getUint8(4),level:p.getUint8(5)}:null;if(data)this.onFrame(item.type,data);}catch(error){this.onFault('Trama incompleta: '+error.message);}
+  }}}catch(error){if(this.connected)this.onFault(error.message);}finally{this.reader?.releaseLock();this.reader=null;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));this.onState(false);}
+ }
+ text(line){
+  if(line.startsWith('LT EVENT ')){try{this.onEvent(JSON.parse(line.slice(9)));}catch(error){this.onFault(error.message);}}
+  if(line.startsWith('LT FAULT '))this.onFault(line);
+  const p=this.pending;if(!p)return;
+  if(line.startsWith('ERR ')||line.startsWith('LT ERR ')){this.rejectPending(Error(line));return;}
+  if(p.match(line)){clearTimeout(p.timer);this.pending=null;p.resolve(line);}
+ }
+ async refresh(){const line=await this.command('LT STATUS',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;return this.status;}
+ async configure(pilots){
+  if(pilots.some(p=>!Number.isInteger(p.frequency)||p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
+  this.channels=pilots.map(p=>({frequency:p.frequency}));
+  await this.command('SCAN STOP',l=>l==='OK');
+  await this.command('CHANNELS '+pilots.map((p,i)=>`P${i+1}=${p.frequency}`).join(' '),l=>l==='OK');
+  for(const cmd of ['MODE GROUP','METRICS FULL','FFT 1024','SPEC 4 256 40000000 MAX','THROTTLE 50'])await this.command(cmd,l=>l==='OK');
+  for(const [i,p]of pilots.entries())await this.command(`LT CFG ${i} ${p.frequency} ${Math.round(p.enter)} ${Math.round(p.exit)}`);
+  await this.command('SCAN START',l=>l==='OK');
+ }
+ async start(session,pilots,rules){await this.configure(pilots);await this.command(`LT START ${session} ${pilots.length} ${['training','race','laps'].indexOf(rules.mode)} ${Math.round(rules.durationMs)} ${Math.round(rules.minLapMs)} ${rules.startMode==='tone'?1:0} ${rules.targetLaps??3} 3000`);return this.refresh();}
+ async journal(from=1){let cursor=from;for(;;){const line=await this.command(`LT READ ${cursor} 32`,l=>l.startsWith('LT END ')),end=JSON.parse(line.slice(7));if(!end.more)break;if(end.next<=cursor)throw Error('Cursor del registro inválido.');cursor=end.next;}}
+ async disconnect(){this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));await this.reader?.cancel().catch(()=>{});await this.loop?.catch(()=>{});this.writer?.releaseLock();this.writer=null;await this.port?.close().catch(()=>{});this.port=null;this.onState(false);}
+}
