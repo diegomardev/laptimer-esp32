@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-lap-finals';
-import { localize, translate } from './i18n.mjs?v=20261202-lap-finals';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-lap-finals';
-import { RfView } from './rf-view.mjs?v=20261202-lap-finals';
-import { EventView } from './event-view.mjs?v=20261202-lap-finals';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers } from './event.mjs?v=20261202-lap-finals';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-lap-finals';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-lap-finals';
-import { CalibrationView } from './calibration-view.mjs?v=20261202-lap-finals';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-lap-finals';
-import { ReviewView } from './review-view.mjs?v=20261202-lap-finals';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-bracket-pilots';
+import { localize, translate } from './i18n.mjs?v=20261202-bracket-pilots';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-bracket-pilots';
+import { RfView } from './rf-view.mjs?v=20261202-bracket-pilots';
+import { EventView } from './event-view.mjs?v=20261202-bracket-pilots';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers } from './event.mjs?v=20261202-bracket-pilots';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-bracket-pilots';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS } from './calibration.mjs?v=20261202-bracket-pilots';
+import { CalibrationView } from './calibration-view.mjs?v=20261202-bracket-pilots';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-bracket-pilots';
+import { ReviewView } from './review-view.mjs?v=20261202-bracket-pilots';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];

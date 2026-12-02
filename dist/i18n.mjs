@@ -1,4 +1,12 @@
 const pairs = [
+ ['Preparada','Ready'],
+ ['Solo se modifican mangas pendientes.','Only pending heats are changed.'],
+ ['Cambiar pilotos y repetir manga','Change pilots and repeat heat'],
+ ['Para cambiar pilotos se conserva el intento anterior y se repite la manga.','To change pilots, the previous attempt is retained and the heat is repeated.'],
+ ['Si eliges un piloto de otra manga pendiente, se intercambia con el piloto sustituido. El orden asigna los canales.','Choosing a pilot from another pending heat swaps them with the replaced pilot. Seat order assigns channels.'],
+ ['Solo se pueden editar mangas pendientes. Repite la manga para conservar sus tiempos y cambiar los pilotos.','Only pending heats can be edited. Repeat the heat to retain its times and change pilots.'],
+ ['Conserva el número de pilotos de esta manga de finales.','Keep the number of pilots in this finals heat.'],
+ ['Solo se pueden intercambiar pilotos con otras mangas pendientes de esta fase.','Pilots can only be swapped with other pending heats in this round.'],
  ['Configuración de finales','Finals settings'],
  ['Vueltas por manga de finales','Laps per finals heat'],
  ['Guardar configuración de finales','Save finals settings'],
@@ -184,6 +192,7 @@ export function translate(text, language) {
     .replace(/^Señal y umbrales simulados de (.*)$/, 'Simulated signal and thresholds for $1')
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
     .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')
+    .replace(/^Editar manga (\d+)$/, 'Edit heat $1')
     .replace(/^Eliminar manga (\d+)$/, 'Delete heat $1')
     .replace(/^Eliminar (.+)$/, 'Remove $1')
     .replace(/^Inicio individual(.*)$/, 'Individual start$1')

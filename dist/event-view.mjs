@@ -1,7 +1,7 @@
-import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget } from './event.mjs?v=20261202-lap-finals';
-import { formatTime,csvCell } from './race.mjs?v=20261202-lap-finals';
-import { channelLabel } from './bands.mjs?v=20261202-lap-finals';
-import { localize } from './i18n.mjs?v=20261202-lap-finals';
+import { DEFAULT_EVENT_RULES,createEvent,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat } from './event.mjs?v=20261202-bracket-pilots';
+import { formatTime,csvCell } from './race.mjs?v=20261202-bracket-pilots';
+import { channelLabel } from './bands.mjs?v=20261202-bracket-pilots';
+import { localize } from './i18n.mjs?v=20261202-bracket-pilots';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
@@ -29,7 +29,7 @@ export class EventView {
       try{
         if(this.busy())throw new Error('Termina la sesión antes de editar el programa.');
         const draft=this.programDraft,selected=this.event();
-        updateHeatProgram(selected,draft.phase,draft.heats,draft.stageIndex);
+        if(draft.single)updateSingleHeat(selected,draft.heats[0].id,draft.heats[0].pilotIds);else updateHeatProgram(selected,draft.phase,draft.heats,draft.stageIndex);
         this.programDraft=null;this.onProgramChange?.(selected);this.changed();this.render();this.notify('Programa guardado. Los puestos determinan el canal de cada piloto.');
       }catch(error){const box=this.root.querySelector('#program-error');if(box){box.hidden=false;box.textContent=error.message;localize(box,this.language());}else this.notify(error.message);}
       return;
@@ -59,6 +59,16 @@ export class EventView {
         this.download('\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'laptimer-clasificacion.csv','text/csv;charset=utf-8');return;
       }
       if(!selected)return;
+      if(data.previewLoad!==undefined||data.previewEdit!==undefined){
+        if(this.busy())throw new Error('Termina la sesión antes de cargar otra manga.');
+        if(Number(data.previewStage)!==selected.finals.length)throw new Error('El resultado ha cambiado. Abre de nuevo la revisión.');
+        nextFinalStage(selected);const heat=selected.finals.at(-1).heats[Number(data.previewLoad??data.previewEdit)];this.changed();
+        if(data.previewEdit!==undefined)this.editHeat(selected,heat);else this.loadHeat(selected,heat);return;
+      }
+      if(data.heatEdit){if(this.busy())throw new Error('Termina la sesión antes de editar el programa.');this.editHeat(selected,findHeat(selected,data.heatEdit));return;}
+      if(data.heatRepeatEdit){
+        if(this.busy())throw new Error('Termina la sesión antes de editar el programa.');reopenHeat(selected,data.heatRepeatEdit);this.onProgramChange?.(selected);this.changed();this.editHeat(selected,findHeat(selected,data.heatRepeatEdit));return;
+      }
       if(data.editProgram){
         if(this.busy())throw new Error('Termina la sesión antes de editar el programa.');
         const phase=data.editProgram,stageIndex=selected.finals.length-1;
@@ -89,18 +99,27 @@ export class EventView {
       if(data.tieMove){moveTiedPilot(selected,data.pilot,Number(data.tieMove));this.changed();this.render();return;}
       if(button.id==='event-create-finals'){createFinals(selected);this.tab='finals';this.changed();this.render();return;}
       if(button.id==='event-next-stage'){nextFinalStage(selected);this.changed();this.render();return;}
-      if(data.autoHeat){useAutomaticAdvancers(selected,data.autoHeat);this.changed();this.render();return;}
+      if(data.autoHeat){useAutomaticAdvancers(selected,data.autoHeat);this.programDraft=null;this.changed();this.render();return;}
       if(data.confirmHeat){
         const ids=[...this.root.querySelectorAll('input[data-advance-heat]')].filter(input=>input.dataset.advanceHeat===data.confirmHeat&&input.checked).map(input=>input.value);
-        confirmAdvancers(selected,data.confirmHeat,ids);this.changed();this.render();
+        confirmAdvancers(selected,data.confirmHeat,ids);this.programDraft=null;this.changed();this.render();
       }
     }catch(error){this.notify(error.message);}
   }
+  editHeat(event,heat){
+    if(!heat)throw new Error('Manga no encontrada.');
+    const stageIndex=event.finals.findIndex(s=>s.heats.some(h=>h.id===heat.id));
+    if(heat.phase==='qualifying'&&event.finals.length||heat.phase==='finals'&&stageIndex!==event.finals.length-1||heat.status==='running')throw new Error('La siguiente fase ya se ha creado.');
+    if(heat.result)this.programDraft={resultHeatId:heat.id};
+    else{if(!canEditHeat(event,heat.id))throw new Error('Solo se pueden editar mangas pendientes. Repite la manga para conservar sus tiempos y cambiar los pilotos.');this.programDraft={single:true,phase:heat.phase,stageIndex,heats:[{id:heat.id,number:heat.number,pilotIds:heat.phase==='finals'?[...heat.pilotIds]:Array.from({length:event.rules.capacity},(_,i)=>heat.pilotIds[i]??'')}]};}
+    this.render();
+  }
   programEditor(event){
     const draft=this.programDraft;if(!draft)return '';
+    if(draft.resultHeatId){const heat=findHeat(event,draft.resultHeatId),people=heat.pilotIds.map(id=>event.roster.find(p=>p.id===id));return `<dialog id="heat-program-dialog" class="program-dialog" aria-labelledby="program-title"><div class="program-dialog-heading"><h2 id="program-title">Editar manga ${heat.number}</h2><button id="program-cancel" class="button secondary small" type="button">Cancelar</button></div><div class="heat-result-editor"><p data-user-text>${people.map(p=>esc(p.name)).join(' · ')}</p>${heat.phase==='finals'&&heat.status==='complete'?this.advancementControls(event,heat,people,advanceCount(event,heat),true):''}<p class="event-note">Para cambiar pilotos se conserva el intento anterior y se repite la manga.</p><button class="button secondary" data-heat-repeat-edit="${heat.id}">Cambiar pilotos y repetir manga</button></div></dialog>`;}
     const allowed=draft.phase==='finals'?new Set(programHeats(event,'finals',draft.stageIndex).flatMap(h=>h.pilotIds)):null;
-    const roster=event.roster.filter(p=>!allowed||allowed.has(p.id));
-    return `<dialog id="heat-program-dialog" class="program-dialog" aria-labelledby="program-title"><form id="heat-program-form"><div class="program-dialog-heading"><div><h2 id="program-title">Editar mangas y orden</h2><p class="subtle">${draft.phase==='practice'?'Entrenamientos':draft.phase==='qualifying'?'Mangas de clasificación':'Finales'}</p></div><button id="program-cancel" class="button secondary small" type="button">Cancelar</button></div><p class="event-note">Elige los pilotos de cada manga. El orden de los puestos asigna los canales; las mangas se vuelan de arriba abajo. Los puestos vacíos se eliminan al guardar, permitiendo grupos incompletos.</p><div class="program-heat-list">${draft.heats.map((h,i)=>`<section class="program-heat"><div class="program-heat-heading"><h3>Manga ${i+1}</h3><div><button type="button" class="button secondary small" data-program-index="${i}" data-program-move="-1" ${i===0?'disabled':''}>Mover antes</button><button type="button" class="button secondary small" data-program-index="${i}" data-program-move="1" ${i===draft.heats.length-1?'disabled':''}>Mover después</button></div></div><div class="program-slots">${h.pilotIds.map((id,slot)=>`<label><span>Puesto ${slot+1}</span><small>${channelLabel(event.slots[slot])} · ${event.slots[slot].frequency} MHz</small><select data-program-heat="${i}" data-program-slot="${slot}"><option value="">Sin piloto</option>${roster.map(p=>`<option data-user-text value="${esc(p.id)}" ${p.id===id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`).join('')}</div></section>`).join('')}</div><div class="program-dialog-footer"><p id="program-error" class="program-error" role="alert" hidden></p><p class="subtle">Disponible antes de la primera salida de esta fase.</p><button class="button primary" type="submit">Guardar programa</button></div></form></dialog>`;
+    const roster=event.roster.filter(p=>!allowed||allowed.has(p.id)&&(!draft.single||event.finals[draft.stageIndex].heats.some(h=>h.pilotIds.includes(p.id)&&canEditHeat(event,h.id))));
+    return `<dialog id="heat-program-dialog" class="program-dialog" aria-labelledby="program-title"><form id="heat-program-form"><div class="program-dialog-heading"><div><h2 id="program-title">${draft.single?`Editar manga ${draft.heats[0].number}`:'Editar mangas y orden'}</h2><p class="subtle">${draft.phase==='practice'?'Entrenamientos':draft.phase==='qualifying'?'Mangas de clasificación':'Finales'}</p></div><button id="program-cancel" class="button secondary small" type="button">Cancelar</button></div><p class="event-note">${draft.single&&draft.phase==='finals'?'Si eliges un piloto de otra manga pendiente, se intercambia con el piloto sustituido. El orden asigna los canales.':'Elige los pilotos de cada manga. El orden de los puestos asigna los canales; las mangas se vuelan de arriba abajo. Los puestos vacíos se eliminan al guardar, permitiendo grupos incompletos.'}</p><div class="program-heat-list">${draft.heats.map((h,i)=>`<section class="program-heat"><div class="program-heat-heading"><h3>Manga ${h.number??i+1}</h3><div ${draft.single?'hidden':''}><button type="button" class="button secondary small" data-program-index="${i}" data-program-move="-1" ${i===0?'disabled':''}>Mover antes</button><button type="button" class="button secondary small" data-program-index="${i}" data-program-move="1" ${i===draft.heats.length-1?'disabled':''}>Mover después</button></div></div><div class="program-slots">${h.pilotIds.map((id,slot)=>`<label><span>Puesto ${slot+1}</span><small>${channelLabel(event.slots[slot])} · ${event.slots[slot].frequency} MHz</small><select data-program-heat="${i}" data-program-slot="${slot}">${draft.single&&draft.phase==='finals'?'':'<option value="">Sin piloto</option>'}${roster.map(p=>`<option data-user-text value="${esc(p.id)}" ${p.id===id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`).join('')}</div></section>`).join('')}</div><div class="program-dialog-footer"><p id="program-error" class="program-error" role="alert" hidden></p><p class="subtle">${draft.single?'Solo se modifican mangas pendientes.':'Disponible antes de la primera salida de esta fase.'}</p><button class="button primary" type="submit">Guardar programa</button></div></form></dialog>`;
   }
   editProgramButton(event,phase){return canEditProgram(event,phase)?`<button class="button secondary small" data-edit-program="${phase}">Editar mangas y orden</button>`:'';}
   setup(){
@@ -120,14 +139,17 @@ export class EventView {
     const locked=heat.phase==='qualifying'&&event.finals.length;
     const stageLocked=finalStage&&finalStage.index!==event.finals.at(-1)?.index;
     const count=actual&&heat.phase==='finals'?advanceCount(event,heat):0;
+    const editDisabled=locked||stageLocked||heat.status==='running';
     const deleteDisabled=locked||stageLocked||(heat.phase==='qualifying'&&event.qualifying.length<=1)||(heat.phase==='finals'&&(!canEditProgram(event,'finals')||event.finals.at(-1).heats.length<=1))||heat.status==='running';
-    return `<article class="event-heat ${actual?'':'ghost-heat'}" data-bracket-node="${esc(heat.id)}"><div class="heat-card-heading"><strong>Manga ${heat.number??1}</strong><div class="heat-card-controls"><span class="heat-status ${heat.status}">${actual?statuses[heat.status]:'Por determinar'}</span>${actual?`<button class="heat-delete" type="button" data-heat-delete="${heat.id}" aria-label="Eliminar manga ${heat.number??1}" ${deleteDisabled?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></svg></button>`:''}</div></div><div class="heat-people">${people.map((p,i)=>`<div class="heat-person ${heat.advancers?.includes(p?.id)?'advanced':''}"><span class="heat-slot">${heat.phase==='finals'&&p?'#'+(event.seedOrder.indexOf(p.id)+1):i+1}</span><span ${p?'data-user-text':''}>${esc(p?.name??heat.placeholders?.[i]??'Por determinar')}</span>${p?`<small>${channelLabel(event.slots[i])} · ${event.slots[i].frequency}</small>`:''}</div>`).join('')}</div>${actual?`<div class="heat-actions">${!locked&&!stageLocked&&heat.status==='pending'?`<button class="text-button" data-heat-load="${heat.id}">Cargar en cronómetro</button>`:''}${heat.result&&heat.status!=='running'?`<button class="text-button" data-heat-review="${heat.id}">Revisar señal y vueltas</button>`:''}${heat.result?`<button class="text-button" data-heat-details="${heat.id}">Ver tiempos</button>`:''}${heat.result&&!locked&&!stageLocked&&heat.status!=='running'?`<button class="text-button" data-heat-reopen="${heat.id}">Repetir manga</button>`:''}${heat.status==='interrupted'?`<button class="text-button" data-heat-validate="${heat.id}">Validar resultado guardado</button>`:''}</div>`:''}${this.details===heat.id?this.heatDetails(event,heat):''}${actual&&heat.phase==='finals'&&heat.status==='complete'&&heat.pilotIds.length>1&&!stageLocked?this.advancementControls(event,heat,people,count):''}</article>`;
+    return `<article class="event-heat ${actual?'':'ghost-heat'}" data-bracket-node="${esc(heat.id)}"><div class="heat-card-heading"><strong>Manga ${heat.number??1}</strong><div class="heat-card-controls"><span class="heat-status ${heat.status}">${actual?statuses[heat.status]:finalStage?.ready?'Preparada':'Por determinar'}</span>${actual?`<button class="heat-edit" type="button" data-heat-edit="${heat.id}" aria-label="Editar manga ${heat.number??1}" ${editDisabled?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-5-5L4 14z"/></svg></button><button class="heat-delete" type="button" data-heat-delete="${heat.id}" aria-label="Eliminar manga ${heat.number??1}" ${deleteDisabled?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></svg></button>`:finalStage?.ready?`<button class="heat-edit" type="button" data-preview-stage="${finalStage.index}" data-preview-edit="${heat.number-1}" aria-label="Editar manga ${heat.number}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-5-5L4 14z"/></svg></button>`:''}</div></div><div class="heat-people">${people.map((p,i)=>`<div class="heat-person ${p?'known-pilot ':''}${heat.advancers?.includes(p?.id)?'advanced':''}"><span class="heat-slot">${heat.phase==='finals'&&p?'#'+(event.seedOrder.indexOf(p.id)+1):i+1}</span><span ${p?'data-user-text':''}>${esc(p?.name??heat.placeholders?.[i]??'Por determinar')}</span>${p?`<small>${channelLabel(event.slots[i])} · ${event.slots[i].frequency}</small>`:''}</div>`).join('')}</div>${actual?`<div class="heat-actions">${!locked&&!stageLocked&&heat.status==='pending'?`<button class="text-button" data-heat-load="${heat.id}">Cargar en cronómetro</button>`:''}${heat.result&&heat.status!=='running'?`<button class="text-button" data-heat-review="${heat.id}">Revisar señal y vueltas</button>`:''}${heat.result?`<button class="text-button" data-heat-details="${heat.id}">Ver tiempos</button>`:''}${heat.result&&!locked&&!stageLocked&&heat.status!=='running'?`<button class="text-button" data-heat-reopen="${heat.id}">Repetir manga</button>`:''}${heat.status==='interrupted'?`<button class="text-button" data-heat-validate="${heat.id}">Validar resultado guardado</button>`:''}</div>`:finalStage?.ready?`<div class="heat-actions"><button class="text-button" data-preview-stage="${finalStage.index}" data-preview-load="${heat.number-1}">Cargar en cronómetro</button></div>`:''}${this.details===heat.id?this.heatDetails(event,heat):''}${actual&&heat.phase==='finals'&&heat.status==='complete'&&heat.pilotIds.length>1&&!stageLocked?this.advancementControls(event,heat,people,count):''}</article>`;
   }
-  advancementControls(event,heat,people,count){
+  advancementControls(event,heat,people,count,editing=false){
     const ready=heat.advancers?.length===count;
     const editor=`<fieldset class="heat-advance"><legend>Confirmar clasificados · ${count}</legend>${people.map(p=>`<label class="checkbox-label"><input type="checkbox" data-advance-heat="${heat.id}" value="${p.id}" ${heat.advancers?.includes(p.id)?'checked':''}><span data-user-text>${esc(p.name)}</span></label>`).join('')}<button class="button secondary small" data-confirm-heat="${heat.id}">Confirmar avance</button>${heat.advancementMode==='manual'?`<button class="text-button" data-auto-heat="${heat.id}">Usar resultado automático</button>`:''}</fieldset>`;
-    const note=heat.advancementMode==='automatic'?'Clasificados automáticamente':heat.advancementMode==='manual'?'Selección manual guardada':heat.advancementReason==='tie'?'Empate en el corte: elige quién avanza.':'No hay suficientes pilotos con las vueltas necesarias. Revisa los clasificados.';
-    return `<div class="heat-advancement-status"><p>${note}</p>${ready?`<details><summary>Cambiar clasificados</summary>${editor}</details>`:editor}</div>`;
+    if(editing)return editor;
+    if(ready)return '';
+    const note=heat.advancementReason==='tie'?'Empate en el corte: elige quién avanza.':'No hay suficientes pilotos con las vueltas necesarias. Revisa los clasificados.';
+    return `<div class="heat-advancement-status"><p>${note}</p></div>`;
   }
   heats(event,phase){
     const heats=phase==='practice'?event.practice:event.qualifying;
@@ -141,7 +163,7 @@ export class EventView {
   bracket(event){
     const stages=bracketPreview(event);
     const champion=event.roster.find(p=>p.id===event.champion);
-    return `<div class="event-section-heading"><div><h2>Cuadro de eliminatorias</h2><p class="subtle">Los entrenamientos no afectan a este cuadro.</p></div><div class="event-heat-tools">${event.finals.length?this.editProgramButton(event,'finals'):''}${!event.finals.length?`<button class="button primary" id="event-create-finals">Crear cruces desde clasificación</button>`:event.finals.at(-1).heats.length>1?'<button class="button primary" id="event-next-stage">Crear siguiente fase</button>':''}</div></div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note">Los primeros avanzan automáticamente al terminar la manga. Solo necesitas intervenir ante empates, tiempos insuficientes o incidencias. En la última final gana el primero en completar las vueltas.</p><div class="bracket-scroll"><div class="bracket-arena"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${stage.heats.length===1?'Final':stage.heats.length===2?'Semifinales':stage.heats.length===4?'Cuartos de final':`Eliminatoria ${stage.index+1}`}</h3><div class="bracket-stage-heats">${stage.heats.map((h,i)=>this.heatCard(event,{...h,number:h.number??i+1},stage,stage.actual)).join('')}</div></section>`).join('')}</div></div>`;
+    return `<div class="event-section-heading"><div><h2>Cuadro de eliminatorias</h2><p class="subtle">Los entrenamientos no afectan a este cuadro.</p></div><div class="event-heat-tools">${event.finals.length?this.editProgramButton(event,'finals'):''}${!event.finals.length?`<button class="button primary" id="event-create-finals">Crear cruces desde clasificación</button>`:''}</div></div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note">Los primeros avanzan automáticamente al terminar la manga. Solo necesitas intervenir ante empates, tiempos insuficientes o incidencias. En la última final gana el primero en completar las vueltas.</p><div class="bracket-scroll"><div class="bracket-arena"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${stage.heats.length===1?'Final':stage.heats.length===2?'Semifinales':stage.heats.length===4?'Cuartos de final':`Eliminatoria ${stage.index+1}`}</h3><div class="bracket-stage-heats">${stage.heats.map((h,i)=>this.heatCard(event,{...h,number:h.number??i+1},stage,stage.actual)).join('')}</div></section>`).join('')}</div></div>`;
   }
   trashView(event){
     const records=event.deletedHeats??[];if(!records.length)return '';
@@ -166,7 +188,7 @@ export class EventView {
         const from=source.getBoundingClientRect(),heat=stages[index].heats[i];
         let targetIndices=[];
         if(stages[index+1].actual)stages[index+1].heats.forEach((target,j)=>{if(heat.advancers?.some(id=>target.pilotIds.includes(id)))targetIndices.push(j);});
-        else targetIndices=[Math.min(targets.length-1,Math.floor(i*targets.length/sources.length))];
+        else stages[index+1].heats.forEach((target,j)=>{if(target.sourceHeatIds?.includes(heat.id))targetIndices.push(j);});
         for(const j of targetIndices){const to=targets[j].getBoundingClientRect(),x1=from.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=to.left-bounds.left,y2=to.top+to.height/2-bounds.top,mid=(x1+x2)/2;paths.push(`<path d="M${x1} ${y1} H${mid} V${y2} H${x2}"/>`);}
       });
     });

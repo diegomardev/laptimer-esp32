@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-lap-finals';
-import { channelLabel } from './bands.mjs?v=20261202-lap-finals';
-import { localize,translate } from './i18n.mjs?v=20261202-lap-finals';
+import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-bracket-pilots';
+import { channelLabel } from './bands.mjs?v=20261202-bracket-pilots';
+import { localize,translate } from './i18n.mjs?v=20261202-bracket-pilots';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

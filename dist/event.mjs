@@ -234,9 +234,12 @@ export function bracketPreview(event) {
     stages.push({index:0,actual:false,heats:sizes.map((size,i)=>({id:`preview-0-${i}`,pilotIds:Array(size).fill(null),placeholders:seeds[i].map(n=>`Clasificado ${n}`),status:'pending'}))});
   }
   while(sizes.length>1&&stages.length<12){
-    const count=sizes.reduce((sum,size)=>sum+Math.min(event.rules.advance,Math.max(1,size-1)),0);
-    sizes=balancedGroups(Array.from({length:count},(_,i)=>i),event.rules.capacity).map(g=>g.length);
-    stages.push({index:stages.length,actual:false,heats:sizes.map((size,i)=>({id:`preview-${stages.length}-${i}`,pilotIds:Array(size).fill(null),status:'pending'}))});
+    const previous=stages.at(-1),slots=previous.heats.flatMap(h=>{
+      const count=Math.min(event.rules.advance,Math.max(1,h.pilotIds.length-1)),known=previous.actual&&h.status==='complete'&&h.advancers?.length===count;
+      return Array.from({length:count},(_,i)=>({pilotId:known?h.advancers[i]:null,sourceHeatId:h.id}));
+    }),groups=balancedGroups(slots,event.rules.capacity),ready=previous.actual&&previous.heats.every(h=>h.status==='complete'&&h.advancers?.length===Math.min(event.rules.advance,Math.max(1,h.pilotIds.length-1)));
+    sizes=groups.map(g=>g.length);
+    stages.push({index:stages.length,actual:false,ready,heats:groups.map((group,i)=>({id:`preview-${stages.length}-${i}`,phase:'finals',pilotIds:group.map(s=>s.pilotId),sourceHeatIds:[...new Set(group.map(s=>s.sourceHeatId))],status:'pending'}))});
   }
   return stages;
 }
@@ -245,4 +248,26 @@ export function setFinalLapTarget(event,count){
   if(!Number.isInteger(count)||count<1||count>100)throw new Error('Configura entre 1 y 100 vueltas para las finales.');
   if(event.finals.length&&!canEditProgram(event,'finals'))throw new Error('Las vueltas solo se pueden cambiar antes de iniciar la fase de finales.');
   event.rules.finalLaps=count;if(event.finals.length)event.finals.at(-1).finalLaps=count;
+}
+
+export function canEditHeat(event,id){
+  const heat=findHeat(event,id);if(!heat||heat.status!=='pending'||heat.result)return false;
+  if(heat.phase==='qualifying'&&event.finals.length)return false;
+  return heat.phase!=='finals'||event.finals.at(-1)?.heats.some(h=>h.id===id);
+}
+export function updateSingleHeat(event,id,pilotIds){
+  if(!canEditHeat(event,id))throw new Error('Solo se pueden editar mangas pendientes. Repite la manga para conservar sus tiempos y cambiar los pilotos.');
+  const heat=findHeat(event,id),ids=pilotIds.filter(Boolean);
+  if(!ids.length||ids.length>event.rules.capacity||new Set(ids).size!==ids.length||ids.some(id=>!event.roster.some(p=>p.id===id)))throw new Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
+  if(heat.phase!=='finals'){heat.pilotIds=[...ids];return heat;}
+  const stage=event.finals.at(-1);
+  if(ids.length!==heat.pilotIds.length)throw new Error('Conserva el número de pilotos de esta manga de finales.');
+  const replacements=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id)),changes=[];
+  for(const [i,pilotId]of incoming.entries()){
+    const source=stage.heats.find(h=>h.pilotIds.includes(pilotId));
+    if(!source||!canEditHeat(event,source.id))throw new Error('Solo se pueden intercambiar pilotos con otras mangas pendientes de esta fase.');
+    changes.push({source,slot:source.pilotIds.indexOf(pilotId),replacement:replacements[i]});
+  }
+  for(const c of changes)c.source.pilotIds[c.slot]=c.replacement;
+  heat.pilotIds=[...ids];return heat;
 }
