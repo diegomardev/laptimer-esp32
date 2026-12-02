@@ -1,4 +1,5 @@
 const pairs = [
+ ['Pasar a Final','Go to final'],['Pasar a Semifinales','Go to semifinals'],['Pasar a Cuartos de final','Go to quarter-finals'],
  ['Umbrales en directo','Live thresholds'],['UMBRALES EN DIRECTO','LIVE THRESHOLDS'],
  ['Ampliar señal y editar umbrales','Enlarge signal and edit thresholds'],
  ['Los cambios se aplican desde ahora. Las vueltas anteriores se conservan.','Changes apply from now on. Earlier laps are retained.'],
@@ -228,6 +229,7 @@ export function translate(text, language) {
     .replace(/^Manga (\d+)$/, 'Heat $1')
     .replace(/^Clasificado (\d+)$/, 'Qualifier $1')
     .replace(/^Eliminatoria (\d+)$/, 'Knockout round $1')
+    .replace(/^Pasar a Eliminatoria (\d+)$/, 'Go to knockout round $1')
     .replace(/^(\d+) inscritos$/, '$1 entrants')
     .replace(/^(\d+) \/ (\d+) completadas$/, '$1 / $2 completed')
     .replace(/^FINAL · (\d+) VUELTAS$/, 'FINAL · $1 LAPS')

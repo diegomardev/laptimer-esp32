@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-live-thresholds';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-live-thresholds';
-import { localize } from './i18n.mjs?v=20261202-live-thresholds';
+import { BANDS } from './bands.mjs?v=20261202-round-flow';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-round-flow';
+import { localize } from './i18n.mjs?v=20261202-round-flow';
 
 export class RfView {
   constructor(options){

@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-live-thresholds';
-import { localize, translate } from './i18n.mjs?v=20261202-live-thresholds';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-live-thresholds';
-import { RfView } from './rf-view.mjs?v=20261202-live-thresholds';
-import { EventView } from './event-view.mjs?v=20261202-live-thresholds';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers } from './event.mjs?v=20261202-live-thresholds';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-live-thresholds';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-live-thresholds';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-live-thresholds';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-live-thresholds';
-import { ReviewView } from './review-view.mjs?v=20261202-live-thresholds';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-round-flow';
+import { localize, translate } from './i18n.mjs?v=20261202-round-flow';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-round-flow';
+import { RfView } from './rf-view.mjs?v=20261202-round-flow';
+import { EventView } from './event-view.mjs?v=20261202-round-flow';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-round-flow';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-round-flow';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-round-flow';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-round-flow';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-round-flow';
+import { ReviewView } from './review-view.mjs?v=20261202-round-flow';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -119,7 +119,8 @@ function nextEventAction(){
   const linked=currentHeat();
   if(linked?.heat&&linked.heat.status!=='complete'){showEventProgram();return;}
   const step=eventRaceStep(event,linked?.heat?.id);
-  if(step.kind==='heat'){prepareHeat(event,step.heat);save();renderRace();}
+  if(step.kind==='next-round'){nextFinalStage(event);prepareHeat(event,event.finals.at(-1).heats[0]);save();eventView.render();renderRace();}
+  else if(step.kind==='heat'){prepareHeat(event,step.heat);save();renderRace();}
   else{eventView.tab=step.kind==='review'?(step.heat.phase==='practice'?'practice':step.heat.phase==='qualifying'?'qualifying':'finals'):'finals';eventView.details=step.heat?.id??null;eventView.render();location.hash='evento';}
 }
 function toast(message) {
@@ -255,7 +256,7 @@ function renderRace() {
   $('#active-count').textContent = `${race.pilots.length} pilotos`;
   $('#pilot-caption').textContent = `${race.pilots.length} pilotos activos`;
   const linked=currentHeat(),eventMode=timerMode==='event',heat=linked?.heat;
-  $('#race-mode-label').textContent=eventMode?`Evento · ${heat?phaseName(heat.phase):'Finales'}`:race.rules.mode==='race'?'CARRERA POR TIEMPO':'ENTRENAMIENTO LIBRE';
+  $('#race-mode-label').textContent=eventMode?`Evento · ${heat?(heat.phase==='finals'?finalRoundName(linked.event.finals.find(s=>s.heats.some(h=>h.id===heat.id))):phaseName(heat.phase)):'Finales'}`:race.rules.mode==='race'?'CARRERA POR TIEMPO':'ENTRENAMIENTO LIBRE';
   $('#start-label').textContent = race.rules.startMode === 'tone' ? 'Salida conjunta' : 'Inicio al primer paso';
   $('#race-name').textContent = eventMode?(heat?`Manga ${heat.number}`:selectedTimerEvent()?.champion?'Programa completado':'Preparar finales') : race.status === 'finished' ? 'Una sesión más cerca.' : race.status === 'running' ? 'Tu mejor vuelta te espera.' : 'Una nueva oportunidad.';
   const state = countdownAt !== null ? 'Cuenta atrás' : heat?.status==='complete'?'Manga completada':race.reason==='interrupted'?'Interrumpida':{ ready: 'Preparado', running: 'En pista', finished: 'Finalizado' }[race.status];
@@ -264,7 +265,7 @@ function renderRace() {
   let action=isBusy()?(countdownAt!==null?'Cancelar salida':eventMode?`Terminar manga ${heat.number}`:'Terminar sesión'):eventMode&&heat?.status==='pending'?`Iniciar manga ${heat.number}`:'Iniciar sesión';
   if(eventMode&&!isBusy()&&heat?.status!=='pending'){
     const step=eventRaceStep(selectedTimerEvent(),heat?.id);
-    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':'Preparar finales';
+    action=step.kind==='heat'?(heat&&step.heat.phase!==heat.phase?step.heat.phase==='qualifying'?'Pasar a clasificación':'Pasar a finales':`Siguiente manga · ${step.heat.number}`):step.kind==='review'?`Revisar manga ${step.heat.number}`:step.kind==='complete'?'Ver resultado final':step.kind==='next-round'?`Pasar a ${step.roundName}`:'Preparar finales';
   }
   $('#start-race').innerHTML=`<span>${isBusy()?'■':'▶'}</span> <span>${esc(action)}</span>`;
   $('#new-race').textContent='Ver mangas';renderRaceContext();

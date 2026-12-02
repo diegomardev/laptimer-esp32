@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-live-thresholds';
-import { channelLabel } from './bands.mjs?v=20261202-live-thresholds';
-import { localize,translate } from './i18n.mjs?v=20261202-live-thresholds';
+import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-round-flow';
+import { channelLabel } from './bands.mjs?v=20261202-round-flow';
+import { localize,translate } from './i18n.mjs?v=20261202-round-flow';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

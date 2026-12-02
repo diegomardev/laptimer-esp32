@@ -28,6 +28,7 @@ export function createEvent(rules,roster,slots,id) {
 }
 export function allHeats(event) {return [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)];}
 export function findHeat(event,id){return allHeats(event).find(h=>h.id===id);}
+export function finalRoundName(stage){return stage.heats.length===1?'Final':stage.heats.length===2?'Semifinales':stage.heats.length===4?'Cuartos de final':`Eliminatoria ${stage.index+1}`;}
 
 // Choose the next action without starting clocks or silently skipping interrupted heats.
 export function eventRaceStep(event,afterId=null) {
@@ -44,7 +45,14 @@ export function eventRaceStep(event,afterId=null) {
     const heat=remaining(event.qualifying);if(heat)return describe(heat);
   }
   const stage=event.finals.at(-1),heat=stage&&remaining(stage.heats);
-  return heat?describe(heat):{kind:'finals'};
+  if(heat)return describe(heat);
+  if(stage){
+    const unresolved=stage.heats.find(h=>h.advancers?.length!==advanceCount(event,h));
+    if(unresolved)return {kind:'review',heat:unresolved};
+    const next=bracketPreview(event).find(s=>s.index===event.finals.length);
+    if(next?.ready)return {kind:'next-round',stageIndex:next.index,roundName:finalRoundName(next)};
+  }
+  return {kind:'finals'};
 }
 
 export function programHeats(event,phase,stageIndex=event.finals.length-1) {
