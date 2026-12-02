@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-chart-popup';
-import { localize, translate } from './i18n.mjs?v=20261202-chart-popup';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-chart-popup';
-import { RfView } from './rf-view.mjs?v=20261202-chart-popup';
-import { EventView } from './event-view.mjs?v=20261202-chart-popup';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-chart-popup';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-chart-popup';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-chart-popup';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-chart-popup';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-chart-popup';
-import { ReviewView } from './review-view.mjs?v=20261202-chart-popup';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-unlocked-thresholds';
+import { localize, translate } from './i18n.mjs?v=20261202-unlocked-thresholds';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-unlocked-thresholds';
+import { RfView } from './rf-view.mjs?v=20261202-unlocked-thresholds';
+import { EventView } from './event-view.mjs?v=20261202-unlocked-thresholds';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-unlocked-thresholds';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-unlocked-thresholds';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-unlocked-thresholds';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-unlocked-thresholds';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-unlocked-thresholds';
+import { ReviewView } from './review-view.mjs?v=20261202-unlocked-thresholds';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -517,12 +517,13 @@ const reviewView=new ReviewView({root:$('#page-revision'),getSource:reviewSource
 const liveThresholdView=new LiveThresholdView({getSource:id=>{
   const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;const t=now(),series=race.signalHistory?.series.find(s=>s.pilotId===id);
   const preview=race.status==='ready'?calibrationView.histories.get(`${pilot.id}@${pilot.frequency}`):null;
-  return {pilot,running:race.status==='running',editable:race.status==='running'||race.status==='ready'&&countdownAt===null,samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],at:race.status==='ready'?t:race.elapsed(t),elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
-},language:()=>language,color:pilotColor,notify:toast,canSave:p=>{const saved=calibrationProfiles.entries[`${p.id}@${p.frequency}`];return !saved||saved.enter!==p.enter||saved.exit!==p.exit;},onApply:(id,thresholds)=>{
-  if(race.status==='ready'&&countdownAt===null){const p=race.pilots.find(p=>p.id===id);p.enter=thresholds.enter;p.exit=thresholds.exit;readyThresholds.set(`${p.id}@${p.frequency}`,{...thresholds});return;}
+  return {pilot,running:race.status==='running',editable:true,finished:race.status==='finished',samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],at:race.status==='ready'?t:race.elapsed(t),elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
+},language:()=>language,color:pilotColor,notify:toast,canSave:(p,draft)=>{const saved=calibrationProfiles.entries[`${p.id}@${p.frequency}`];return !saved||saved.enter!==draft.enter||saved.exit!==draft.exit;},onApply:(id,thresholds)=>{
+  if(race.status==='finished')return;
+  if(race.status==='ready'){const p=race.pilots.find(p=>p.id===id);p.enter=thresholds.enter;p.exit=thresholds.exit;readyThresholds.set(`${p.id}@${p.frequency}`,{...thresholds});return;}
   const t=now();recordRaceSignals(t);race.tick(t);applyLiveThresholds(race,peakPasses,id,thresholds,signalSampleAt);
-},onCommit:()=>{if(race.status==='running')checkpointHeat();save();},onSave:id=>{
-  const draft=race.pilots.find(p=>p.id===id),result=saveCalibration(calibrationProfiles,pilots,race.pilots,[draft]);calibrationProfiles=result.profiles;pilots=result.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);save();
+},onCommit:()=>{if(race.status==='running')checkpointHeat();save();},onSave:(id,thresholds)=>{
+  const draft={...race.pilots.find(p=>p.id===id),...thresholds},result=saveCalibration(calibrationProfiles,pilots,race.pilots,[draft]);calibrationProfiles=result.profiles;pilots=result.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);save();
 }});
 const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
   if(isBusy())throw new Error('Termina la manga antes de guardar umbrales.');

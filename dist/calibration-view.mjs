@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-chart-popup';
-import { channelLabel } from './bands.mjs?v=20261202-chart-popup';
-import { localize,translate } from './i18n.mjs?v=20261202-chart-popup';
+import { calibrationKey,validThresholds,SignalGate } from './calibration.mjs?v=20261202-unlocked-thresholds';
+import { channelLabel } from './bands.mjs?v=20261202-unlocked-thresholds';
+import { localize,translate } from './i18n.mjs?v=20261202-unlocked-thresholds';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){
@@ -74,7 +74,7 @@ export class LiveThresholdView{
     this.root.addEventListener('input',e=>{const field=e.target.dataset.liveField;if(!field)return;this.draft[field]=e.target.value===''?NaN:Number(e.target.value);this.syncInputs();this.apply();});
     this.root.addEventListener('change',()=>this.onCommit());
     this.root.addEventListener('close',()=>{this.drag=null;this.pilotId=null;this.onCommit();});
-    this.root.addEventListener('click',e=>{if(e.target===this.root&&this.backdropStart&&this.outside(e)){this.root.close();return;}const button=e.target.closest('button');if(!button)return;if(button.hasAttribute('data-live-close'))this.root.close();if(button.hasAttribute('data-live-save')){try{this.onSave(this.pilotId);this.update();this.notify('Umbrales guardados para cada piloto y frecuencia.');}catch(error){this.error(error.message);}}});
+    this.root.addEventListener('click',e=>{if(e.target===this.root&&this.backdropStart&&this.outside(e)){this.root.close();return;}const button=e.target.closest('button');if(!button)return;if(button.hasAttribute('data-live-close'))this.root.close();if(button.hasAttribute('data-live-save')){try{this.onSave(this.pilotId,{...this.draft});this.update();this.notify('Umbrales guardados para cada piloto y frecuencia.');}catch(error){this.error(error.message);}}});
     this.root.addEventListener('pointerdown',e=>{this.backdropStart=e.target===this.root&&this.outside(e);const canvas=e.target.closest('[data-live-chart]');if(!canvas||e.button!==0||!this.source()?.editable)return;const field=this.hit(canvas,e);if(!field)return;e.preventDefault();this.drag={canvas,field,pointerId:e.pointerId};canvas.setPointerCapture(e.pointerId);});
     this.root.addEventListener('pointermove',e=>{if(this.drag){if(e.pointerId!==this.drag.pointerId||!this.source()?.editable)return;const {canvas,field}=this.drag,g=this.geometry(canvas),value=Math.round(Math.max(0,Math.min(100,(g.top+g.height-(e.clientY-g.rect.top))*100/g.height)));this.draft[field]=field==='enter'?Math.max(this.draft.exit+1,value):Math.min(this.draft.enter-1,value);this.syncInputs();this.apply();}else{const canvas=e.target.closest('[data-live-chart]');if(canvas)canvas.style.cursor=this.source()?.editable&&this.hit(canvas,e)?'ns-resize':'';}});
     const end=e=>{if(!this.drag||e.pointerId!==this.drag.pointerId)return;const {canvas,pointerId}=this.drag;this.drag=null;if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);this.onCommit();};
@@ -94,10 +94,10 @@ export class LiveThresholdView{
   update(){
     if(!this.root.open)return;const source=this.source();if(!source){this.root.close();return;}const p=source.pilot;
     for(const [key,value]of Object.entries({clock:source.elapsed,laps:String(p.laps.length),last:source.last,current:source.current}))this.root.querySelector(`[data-live-${key}]`).textContent=value;
-    this.root.querySelector('[data-live-state]').textContent=translate(source.running?'Aplicando en directo':source.editable?'Preparado':'Manga finalizada',this.language());
+    this.root.querySelector('[data-live-state]').textContent=translate(source.running?'Aplicando en directo':source.finished?'Ajuste para próximas mangas':'Preparado',this.language());
     for(const input of this.root.querySelectorAll('[data-live-field]')){input.disabled=!source.editable;input.setAttribute('aria-invalid',String(!validThresholds(this.draft)));}
-    this.root.querySelector('[data-live-note]').textContent=translate(source.running?'Los cambios se aplican desde ahora. Las vueltas anteriores se conservan.':source.editable?'Los cambios se aplican a la próxima salida. Guarda el perfil para usarlo también en otras mangas.':'Los resultados guardados se conservan. Revisa la manga para corregir sus vueltas.',this.language());
-    this.root.querySelector('[data-live-save]').disabled=!validThresholds(this.draft)||!this.canSave(p);
+    this.root.querySelector('[data-live-note]').textContent=translate(source.running?'Los cambios se aplican desde ahora. Las vueltas anteriores se conservan.':source.finished?'Ajusta los umbrales y guarda el perfil para próximas mangas. Los tiempos guardados se conservan.':'Los cambios se aplican a la próxima salida. Guarda el perfil para usarlo también en otras mangas.',this.language());
+    this.root.querySelector('[data-live-save]').disabled=!validThresholds(this.draft)||!this.canSave(p,this.draft);
     const canvas=this.root.querySelector('[data-live-chart]'),g=this.geometry(canvas),w=g.rect.width,h=g.rect.height;if(!w||!h)return;
     const dpr=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const light=document.documentElement.dataset.theme==='light',text=light?'#54664b':'#9cad95',y=v=>g.top+(100-v)*g.height/100,end=source.at,start=Math.max(0,end-20000),span=20000,x=at=>g.left+(at-(end-span))*g.width/span;

@@ -1,4 +1,6 @@
 const pairs = [
+ ['Ajuste para próximas mangas','Settings for future heats'],
+ ['Ajusta los umbrales y guarda el perfil para próximas mangas. Los tiempos guardados se conservan.','Adjust the thresholds and save the profile for future heats. Saved times are retained.'],
  ['SEÑAL Y UMBRALES','SIGNAL AND THRESHOLDS'],['Señal y umbrales','Signal and thresholds'],
  ['Los cambios se aplican a la próxima salida. Guarda el perfil para usarlo también en otras mangas.','Changes apply to the next start. Save the profile to use it in other heats too.'],
  ['Los resultados guardados se conservan. Revisa la manga para corregir sus vueltas.','Saved results are retained. Review the heat to correct its laps.'],
