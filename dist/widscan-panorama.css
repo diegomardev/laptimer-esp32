@@ -1,0 +1,34 @@
+/* Adapted from CapnBry/widscan58 web/src/styles.css, commit
+ * 4b101a29dd6fe2708d93a4231944e56bd3af0a25. GPL-3.0-or-later.
+ * Modified 2026-12-02: selectors scoped to the RF panorama, Laptimer layout. */
+#page-analizador .rf-layout{display:block}
+#page-analizador .rf-spectrum-panel{border:0;background:transparent}
+#page-analizador .rf-advice{margin-top:20px}
+#page-analizador .rf-advice h2{margin-bottom:8px}
+#page-analizador #rf-recommendations{margin:8px 0}
+.rf-panorama{--rf-ink:#fff;--rf-blue:#3987e5}
+html[data-theme=light] .rf-panorama{--rf-ink:#0b0b0b;--rf-blue:#2a78d6}
+.rf-panorama .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.rf-panorama .card h2{font-size:14px;font-weight:600;margin:0 0 8px;color:var(--text);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rf-panorama .card h2 .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-weight:400}
+.rf-panorama button{background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--text);font-size:13px;min-height:32px}
+.rf-panorama button.on{background:var(--rf-blue);color:#fff;border-color:transparent}
+.rf-panorama .chart{position:relative;width:100%}
+#page-analizador .rf-panorama .chart canvas{display:block;width:100%;height:100%;margin:0;border-radius:0;touch-action:pan-y}
+.rf-panorama .h-pano{height:300px}
+.rf-panorama .h-water{height:200px}
+.rf-panorama .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0 14px}
+.rf-panorama .legend span{display:inline-flex;align-items:center;gap:5px}
+.rf-panorama .legend i{display:inline-block;width:14px;height:2px;border-radius:1px}
+.rf-panorama .legend i.box{height:8px;width:10px;border-radius:2px}
+.rf-panorama .muted{color:var(--muted);font-size:12px}
+.rf-panorama .tooltip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px #0005;white-space:nowrap;z-index:3;display:none;font-variant-numeric:tabular-nums}
+.rf-panorama .tooltip .row{display:flex;align-items:center;gap:6px}
+.rf-panorama .tooltip .row i{width:10px;height:2px;display:inline-block}
+.rf-panorama .tooltip .row b{color:var(--rf-ink);min-width:65px;text-align:right}
+.rf-panorama .tooltip .row span{color:var(--text)}
+.rf-panorama .tooltip .head{color:var(--muted);margin-bottom:3px}
+.rf-source{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 20px 10px;font-size:12px;color:var(--muted)}
+.rf-source a{color:var(--muted)}
+#page-analizador .rf-chart-foot>span:last-child{margin-left:auto}
+@media(max-width:600px){.rf-panorama .h-pano{height:260px}.rf-panorama .h-water{height:150px}.rf-panorama .card h2 .tools{margin-left:0;width:100%}.rf-panorama button{font-size:12px;flex:1;padding:6px}.rf-panorama .tooltip{font-size:11px;padding:6px}.rf-source{padding:0 12px 10px}#page-analizador .rf-chart-foot>span:last-child{margin-left:0}}

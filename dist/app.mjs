@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-slider-limits';
-import { localize, translate } from './i18n.mjs?v=20261202-slider-limits';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-slider-limits';
-import { RfView } from './rf-view.mjs?v=20261202-slider-limits';
-import { EventView } from './event-view.mjs?v=20261202-slider-limits';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-slider-limits';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-slider-limits';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-slider-limits';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-slider-limits';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-slider-limits';
-import { ReviewView } from './review-view.mjs?v=20261202-slider-limits';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-widscan-panorama';
+import { localize, translate } from './i18n.mjs?v=20261202-widscan-panorama';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-widscan-panorama';
+import { RfView } from './rf-view.mjs?v=20261202-widscan-panorama';
+import { EventView } from './event-view.mjs?v=20261202-widscan-panorama';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-widscan-panorama';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-widscan-panorama';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-widscan-panorama';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-widscan-panorama';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-widscan-panorama';
+import { ReviewView } from './review-view.mjs?v=20261202-widscan-panorama';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];

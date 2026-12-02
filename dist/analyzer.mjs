@@ -1,13 +1,13 @@
-import { BANDS } from './bands.mjs?v=20261202-slider-limits';
+import { BANDS } from './bands.mjs?v=20261202-widscan-panorama';
 
 // Original, simplified demo model. UI inspiration: Pwn3dP4nd4/FPVDesktopWiFiReceiver.
 // No RF hardware is read and no third-party advisor algorithm is incorporated.
 export function simulatedSpectrum(timeMs) {
-  const noiseDbfs=-92;
+  const noiseDbfs=-92,stepMhz=.125;
   const carriers=[{center:5732,width:7,peak:-39},{center:5800,width:16,peak:-52},{center:5885,width:9,peak:-47}];
-  const values=Array.from({length:701},(_,i)=>{
-    const frequency=5300+i;
-    let level=noiseDbfs+1.8*Math.sin(i*.47+timeMs*.0007)+.9*Math.cos(i*.91);
+  const values=Array.from({length:5601},(_,i)=>{
+    const frequency=5300+i*stepMhz;
+    let level=noiseDbfs+1.8*Math.sin(i*stepMhz*.47+timeMs*.0007)+.9*Math.cos(i*stepMhz*.91)+.8*Math.sin(i*1.73+timeMs*.003);
     for(const c of carriers){
       const envelope=Math.exp(-(((frequency-c.center)/c.width)**4));
       const peak=c.peak+2*Math.sin(timeMs*.001+c.center);
@@ -17,7 +17,7 @@ export function simulatedSpectrum(timeMs) {
     if(Math.sin(timeMs*.001)>0.6)level=Math.max(level,noiseDbfs+24*Math.exp(-(((frequency-5680)/5)**2)));
     return level;
   });
-  return {source:'simulation',minMhz:5300,stepMhz:1,noiseDbfs,values};
+  return {source:'simulation',minMhz:5300,stepMhz,noiseDbfs,values};
 }
 
 export function analyzeChannels(frame,bandCode='R') {

@@ -1,6 +1,6 @@
-import { calibrationKey,validThresholds,SignalGate,clampThreshold } from './calibration.mjs?v=20261202-slider-limits';
-import { channelLabel } from './bands.mjs?v=20261202-slider-limits';
-import { localize,translate } from './i18n.mjs?v=20261202-slider-limits';
+import { calibrationKey,validThresholds,SignalGate,clampThreshold } from './calibration.mjs?v=20261202-widscan-panorama';
+import { channelLabel } from './bands.mjs?v=20261202-widscan-panorama';
+import { localize,translate } from './i18n.mjs?v=20261202-widscan-panorama';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

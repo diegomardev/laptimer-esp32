@@ -1,4 +1,11 @@
 const pairs = [
+ ['Historial del espectro','Waterfall'],
+ ['Panorama de banda','Band panorama'],['Máximo retenido','Max hold'],['Promedio','Average'],['Autoescala','Auto scale'],['Reiniciar retenciones','Reset holds'],
+ ['Actual (máximo por punto)','Live (max of each display bin)'],['Ruido por punto del espectro','Noise floor per spectrum bin'],['Ventana RSSI','RSSI window'],
+ ['Más reciente arriba · una fila por barrido','Newest at top · one row per sweep'],['Inicia el barrido para ver el espectro…','Start scanning to view the spectrum…'],
+ ['Canal seleccionado','Selected channel'],['Gráfica original de widscan58','Original widscan58 chart'],['Licencia y código fuente','License and source code'],
+ ['actual','live'],['máximo retenido','max hold'],['promedio','average'],['ruido / punto','floor / bin'],['Panorama de banda simulado','Simulated band panorama'],
+
  ['Ajuste para próximas mangas','Settings for future heats'],
  ['Ajusta los umbrales y guarda el perfil para próximas mangas. Los tiempos guardados se conservan.','Adjust the thresholds and save the profile for future heats. Saved times are retained.'],
  ['SEÑAL Y UMBRALES','SIGNAL AND THRESHOLDS'],['Señal y umbrales','Signal and thresholds'],
