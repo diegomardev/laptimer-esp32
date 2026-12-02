@@ -4,7 +4,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Estado v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.3.1 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -33,8 +33,8 @@ la escritura. Antes de iniciar una manga se guarda su vinculación con el evento
 Al conectar otro navegador se recupera la copia de la placa y se reconstruye la
 manga activa desde el registro nativo. Si las dos copias tienen cambios distintos,
 se pide elegir cuál utilizar; no se mezclan ni sobrescriben silenciosamente.
-Antes de recuperar una copia se conserva un respaldo local descargable. Las
-preferencias de idioma/tema y las gráficas completas permanecen en el navegador.
+Antes de recuperar una copia se conserva un respaldo local descargable. Las preferencias de idioma/tema permanecen en el navegador. La copia de la placa
+puede incluir también un archivo limitado de señales, descrito más abajo.
 
 La zona de eventos ocupa 960 KiB (`0x110000..0x1fffff`), en dos bancos alternos.
 Cada copia comprimida admite hasta 491.456 bytes; se añaden versiones hasta llenar
@@ -179,7 +179,7 @@ Todos los recursos utilizan rutas relativas, compatibles con el subdirectorio de
 - Validar el paso físico y la precisión frente a un reloj de referencia.
 - Calibrar en pista con dos, cuatro y ocho VTX, distintas potencias y antenas.
 - Añadir mantenimiento y borrado controlado del registro después de exportarlo.
-- Añadir un histórico RF limitado en la placa, según las mediciones de espacio.
+- Medir retención y rendimiento de los históricos con eventos largos en pista.
 
 Los umbrales del simulador no son ajustes recomendados para una instalación física.
 
@@ -223,3 +223,35 @@ node scripts/prepare-flasher.mjs work/flasher-tooling/node_modules/esptool-js
 La orden copia el bundle oficial y sus licencias, las imágenes compiladas y genera
 `dist/firmware-manifest.json` con los tamaños, posiciones y SHA-256. Los archivos
 se sirven directamente: el navegador no necesita npm ni una CDN de terceros.
+
+## Archivo limitado de señales · web 0.3.1
+
+No requiere cambiar el firmware 0.3.0 ni repartir de nuevo la flash. La web comprime
+las muestras, sus tiempos y los cambios de umbral al terminar una manga o sesión,
+y las incluye en la copia transaccional del evento. No añade escrituras de señal
+durante el vuelo. La transferencia necesita USB y termina al confirmar la placa.
+
+En **Ajustes → Evento guardado en ESP32** se configura:
+
+- Límite de señales: desactivado, 64, 128 o 256 KiB comprimidos (256 por defecto).
+- Máximo de sesiones: 10 por defecto, ampliable a 30 o 100.
+- **Guardar históricos existentes** recoge las gráficas disponibles en Historial,
+  mangas del evento, intentos y papelera, sin duplicar la misma sesión.
+
+Se conservan las señales más recientes dentro de ambos límites. Los resultados y
+el programa del evento tienen prioridad: si la copia completa no cabe en los
+491.456 bytes, se retiran primero señales antiguas de la copia de la placa. Una
+señal individual demasiado grande se conserva en el navegador. Cambiar los límites
+no borra las gráficas originales del navegador ni los tiempos del ESP32.
+
+Al recuperar el evento se reconstruyen las gráficas archivadas para la revisión
+normal de señal y vueltas. No se inventan muestras que falten: una señal con huecos
+sigue siendo incompleta y no permite corregir vueltas como si estuviese completa.
+El ESP32 sigue guardando pasos cuando pierde USB, pero esta modalidad no registra
+señal RF autónoma durante esa desconexión; archiva lo que recibió el navegador.
+Las sesiones anteriores sin muestras no pueden reconstruirse.
+
+Cada señal admite hasta 8 MiB descomprimidos y el archivo hasta 32 MiB en total,
+además de los límites comprimidos anteriores. La comprobación de CRC y los límites
+de expansión protegen la recuperación; un histórico dañado no impide recuperar
+los tiempos del evento. Exporta JSON para conservar una copia externa.

@@ -110,3 +110,15 @@ La última orden requiere un compilador C y descomprime el archivo de fuentes si
 El reinicio por RTS no equivale a un corte eléctrico durante una escritura. Las
 mediciones sintéticas no predicen el tamaño de cualquier evento real. El evento actual del usuario
 ya se ha sincronizado con la placa y se conserva también en el navegador.
+
+## Archivo limitado de señal · web 0.3.1
+
+Pruebas automatizadas de compresión sin pérdida de muestras, umbrales y tiempos;
+recuperación después de transferir el espacio de trabajo; límites por bytes y
+sesiones; prioridad de metadatos; ausencia de duplicados; identificación de
+intentos; señales parciales; CRC; expansión acotada; compatibilidad con copias
+antiguas y copia de mangas antiguas fuera de los últimos 30 históricos libres.
+
+Interfaz local en Chrome: 21 señales disponibles, archivadas las 21 con máximo
+100 y cuota 256 KiB; ocupación comprimida de señales 45,6 KiB. Esta es una prueba
+del navegador local, no todavía la medición del evento de la pestaña publicada.
