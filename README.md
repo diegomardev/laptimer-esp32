@@ -233,7 +233,7 @@ durante el vuelo. La transferencia necesita USB y termina al confirmar la placa.
 
 En **Ajustes → Evento guardado en ESP32** se configura:
 
-- Límite de señales: desactivado, 64, 128 o 256 KiB comprimidos (256 por defecto).
+- Límite de señales: desactivado, 64, 128, 256 o 384 KiB comprimidos (256 por defecto).
 - Máximo de sesiones: 10 por defecto, ampliable a 30 o 100.
 - **Guardar históricos existentes** recoge las gráficas disponibles en Historial,
   mangas del evento, intentos y papelera, sin duplicar la misma sesión.

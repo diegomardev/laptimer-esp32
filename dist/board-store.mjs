@@ -1,7 +1,7 @@
 // Portable event snapshots and revision-based synchronization. GPL-3.0-or-later.
 import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261202-signal-window';
-import {readSignalArchive} from './signal-archive.mjs?v=20261202-archive';
+import {readSignalArchive} from './signal-archive.mjs?v=20261202-archive-r2';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
