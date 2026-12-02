@@ -28,7 +28,7 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 
 - Lista de hasta 128 inscritos y hasta ocho puestos activos, con selectores de banda y canal (R/A/B/E/F/L), MHz automáticos y frecuencia manual.
 - Contador de vuelta en curso junto al tiempo de la última vuelta; los pasos descartados no lo reinician.
-- Analizador RF simulado con espectro, máximo retenido, historial y comparación por canal; permite sugerir y aplicar canales con separación configurable.
+- Analizador RF con el componente **Panorama original de widscan58**, a todo el ancho: ventanas por canal, señal actual, máximo retenido, promedio, autoescala, lectura al pasar el cursor e historial de espectro. Los datos siguen siendo simulados; permite sugerir y aplicar canales con separación configurable.
 - Entrenamiento libre y carreras por tiempo, con cuenta atrás.
 - Inicio individual al primer paso o simultáneo con la señal de salida.
 - Rechazo de vueltas inferiores al mínimo configurado.
@@ -40,7 +40,9 @@ El botón EN/ES cambia el idioma. El botón de sol/luna cambia el tema. Ambas pr
 
 La carrera por tiempo termina exactamente al agotarse la duración; no concede una vuelta adicional. El simulador mantiene el orden temporal de los pasos cuando una pestaña recupera actividad. Cerrar o recargar la página interrumpe una sesión activa. Los pasos guardados se recuperan como una sesión interrumpida, sin sumar el tiempo que estuvo cerrada.
 
-El analizador RF se inspira en la experiencia de [FPVDesktopWiFiReceiver, de Pwn3dP4nd4](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver). Su modelo y selección de canales son una implementación nueva y simplificada. Actualmente genera datos ficticios: no detecta las señales de tu entorno ni identifica redes Wi-Fi o sistemas de vídeo. Las sugerencias minimizan energía simulada con una separación mínima, excluyen canales con energía elevada y pueden devolver menos canales de los solicitados. No evalúan intermodulación ni garantizan que un canal esté libre. La conexión con medidas RF del C5 requiere el firmware pendiente.
+El analizador RF integra directamente **Panorama**, de [widscan58](https://github.com/CapnBry/widscan58), con sus utilidades de canvas, bajo GPL-3.0-or-later. Conserva las franjas de los canales, máximo retenido y promedio activables, autoescala, reinicio de retenciones, lectura de frecuencia/niveles al pasar el cursor y waterfall. Al pulsar el gráfico se selecciona el canal más cercano; no cambia automáticamente los canales de los pilotos. La gráfica ocupa todo el ancho y la selección recomendada queda debajo. Con una banda concreta muestra sus ocho canales; en «Todas las bandas» marca los puestos activos para evitar superponer todas las franjas.
+
+El simulador entrega muestras cada 125 kHz y actualiza diez veces por segundo. Es resolución de demostración: no una medición ni una especificación del ESP32-C5. La conexión USB y la captura física siguen pendientes. Las sugerencias conservan el algoritmo simplificado propio, con separación mínima; no evalúan intermodulación ni garantizan que un canal esté libre. Consulta las atribuciones y modificaciones en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Eventos, clasificación y finales
 
@@ -139,13 +141,13 @@ Los umbrales y tiempos del simulador no son ajustes recomendados para una instal
 
 ## Referencias y licencias
 
-Esta interfaz y su motor de simulación son una implementación nueva bajo MIT; esta versión no incorpora código de los repositorios siguientes. No es una versión oficial de ninguno de ellos.
+La aplicación combinada se distribuye bajo **GPL-3.0-or-later** al incorporar el componente Panorama de widscan58. El aviso MIT de los módulos originales de Laptimer se conserva en [LICENSE-MIT](LICENSE-MIT); el texto GPL está en [LICENSE](LICENSE). Las atribuciones, revisión de origen y modificaciones están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No es una versión oficial de ninguno de los proyectos de referencia.
 
 - Base prevista de firmware: [widscan58, de CapnBry](https://github.com/CapnBry/widscan58), GPL-3.0-or-later, que a su vez reconoce a esp-sdr y C5VRX.
 - Referencia RF: [C5VRX, de Twotoz y los colaboradores de C5VRX](https://github.com/Twotoz/C5VRX), GPL-3.0-only. El [sitio oficial de C5VRX](https://twotoz.github.io/C5VRX/) incluye su invitación a Discord.
 - Referencias adicionales: [kepyur](https://github.com/gilankpam/kepyur), [FPVDesktopWiFiReceiver](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver), [tinyviewplus](https://github.com/t-asano/tinyviewplus) y [RotorHazard](https://github.com/RotorHazard/RotorHazard).
 
-La futura incorporación de firmware u otro material de terceros deberá preservar sus términos y atribuciones. La licencia MIT de este prototipo no cambia la licencia de esos proyectos.
+La futura incorporación de firmware u otro material de terceros deberá preservar sus términos y atribuciones.
 
 ---
 

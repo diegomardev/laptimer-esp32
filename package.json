@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Cronometraje FPV para ESP32-C5. Primera versi\u00f3n web con simulador.",
+  "description": "Cronometraje FPV para ESP32-C5. Primera versión web con simulador.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "dev": "node scripts/serve.mjs",
-    "check": "node --check dist/app.mjs && node --check dist/race.mjs && node --check dist/event.mjs && node --check dist/event-view.mjs && node --check dist/durable-store.mjs && node --check dist/i18n.mjs && node --check scripts/serve.mjs && node --check dist/calibration.mjs && node --check dist/calibration-view.mjs && node --check dist/signal-review.mjs && node --check dist/review-view.mjs"
+    "check": "node --check dist/app.mjs && node --check dist/race.mjs && node --check dist/event.mjs && node --check dist/event-view.mjs && node --check dist/durable-store.mjs && node --check dist/i18n.mjs && node --check scripts/serve.mjs && node --check dist/calibration.mjs && node --check dist/calibration-view.mjs && node --check dist/signal-review.mjs && node --check dist/review-view.mjs && node --check dist/rf-view.mjs && node --check dist/analyzer.mjs && node --check dist/panorama-feed.mjs && node --check dist/widscan-panorama.mjs && node --check dist/widscan-canvas.mjs"
   },
-  "license": "MIT"
+  "license": "GPL-3.0-or-later"
 }
