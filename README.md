@@ -52,6 +52,12 @@ En **Pilotos** se registran todos los participantes, no solo los que están en p
 - Avanzan dos pilotos por defecto, configurable. En una manga incompleta avanzan como máximo todos menos uno. En la final se elige un ganador. El organizador confirma los clasificados antes de generar la siguiente fase.
 - Carga una manga en el cronómetro para guardar sus resultados; las sesiones libres no cambian la clasificación.
 
+### Dirigir el evento desde Carrera
+
+El selector **Sesión libre / Evento en curso** permite alternar sin perder la posición del evento. En modo evento se muestran su nombre, fase y manga. **Iniciar manga N** arranca la cuenta atrás; **Terminar manga N** guarda su resultado; **Siguiente manga · N** prepara la siguiente parrilla sin arrancar el reloj. Los tiempos de la manga terminada siguen visibles hasta avanzar.
+
+Al terminar entrenamientos, **Pasar a clasificación** carga la primera manga de clasificación pendiente. Al terminar clasificación o una fase de finales, **Preparar finales** abre el cuadro para generar los cruces o confirmar los clasificados. Las mangas interrumpidas se revisan antes de continuar. La selección de evento y manga se conserva al recargar; una sesión libre no escribe tiempos en el evento. El selector queda bloqueado durante la cuenta atrás y el vuelo.
+
 ### Editar parrillas y probar con 20 pilotos
 
 En Entrenamientos, Clasificación o una fase de Finales, pulsa **Editar mangas y orden** antes de la primera salida de esa fase. Los desplegables cambian los pilotos de cada manga y su puesto/canal. **Mover antes / Mover después** cambia el orden de las salidas. Los puestos vacíos se eliminan al guardar, con los ocupados en el mismo orden. No se permite repetir un piloto dentro de la misma manga; en finales deben permanecer todos los clasificados exactamente una vez en esa fase. Una fase con tiempos o intentos archivados conserva su programa.
