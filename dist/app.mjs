@@ -1,14 +1,14 @@
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-round-flow';
-import { localize, translate } from './i18n.mjs?v=20261202-round-flow';
-import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-round-flow';
-import { RfView } from './rf-view.mjs?v=20261202-round-flow';
-import { EventView } from './event-view.mjs?v=20261202-round-flow';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-round-flow';
-import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-round-flow';
-import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-round-flow';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-round-flow';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-round-flow';
-import { ReviewView } from './review-view.mjs?v=20261202-round-flow';
+import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv } from './race.mjs?v=20261202-chart-popup';
+import { localize, translate } from './i18n.mjs?v=20261202-chart-popup';
+import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-chart-popup';
+import { RfView } from './rf-view.mjs?v=20261202-chart-popup';
+import { EventView } from './event-view.mjs?v=20261202-chart-popup';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261202-chart-popup';
+import { readDurable,writeDurable } from './durable-store.mjs?v=20261202-chart-popup';
+import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-chart-popup';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-chart-popup';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-chart-popup';
+import { ReviewView } from './review-view.mjs?v=20261202-chart-popup';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -28,6 +28,7 @@ let lastSelectedEventId=eventStore.activeId;
 let raceSessionId=crypto.randomUUID();
 let calibrationProfiles=readProfiles(saved.calibrationProfiles);
 let peakPasses=null;
+const readyThresholds=new Map();
 let signalSampleAt=0;
 let capturingSignals=false;
 let lastSignalSaveAt=0;
@@ -80,7 +81,7 @@ function save() {
   });
 }
 function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
-function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots).map(p=>withCalibration(p,calibrationProfiles));}
+function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots).map(p=>({...withCalibration(p,calibrationProfiles),...readyThresholds.get(`${p.id}@${p.frequency}`)}));}
 function calibrationPilots(){return race.pilots.map(p=>withCalibration(p,calibrationProfiles));}
 function sessionRules(){const linked=currentHeat();if(linked?.heat?.phase==='finals'){const stage=linked.event.finals.find(s=>s.heats.some(h=>h.id===linked.heat.id));return {...settings,mode:'laps',targetLaps:stage?.finalLaps??linked.event.rules.finalLaps??3,startMode:'tone'};}return {...settings,...(linked?.heat?{mode:linked.heat.phase==='practice'?'training':'race'}:{})};}
 function checkpointHeat(status='running'){
@@ -157,7 +158,7 @@ function speak(pilot, time) {
   speechSynthesis.speak(speech);
 }
 function setupSchedule() {
-  signalSampleAt=0;lastSignalSaveAt=now();
+  signalSampleAt=0;lastSignalSaveAt=now();readyThresholds.clear();
   race.signalHistory={schema:1,source:'simulation',timing:'peak',intervalMs:SIGNAL_INTERVAL_MS,series:race.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,initialThresholds:{enter:p.enter,exit:p.exit},samples:[]}))};
   peakPasses=new PeakPassQueue(race.pilots);race.pendingManual=[];
   schedule = new Map(race.pilots.map((p, i) => [p.id, { due: race.startedAt + 3000 + i * 850, period: 13200 + i * 1850, cycle: 0 }]));
@@ -280,7 +281,7 @@ function renderRace() {
   $('#export-race').disabled = !race.pilots.some(p => p.laps.length);
   $('#pilot-cards').innerHTML = race.pilots.map(p => {
     const row = standings.find(r => r.id === p.id);
-    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="pilot-times"><div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA</div></div><div><div class="lap-number current-lap empty" data-current-lap="${esc(p.id)}">—</div><div class="lap-caption">VUELTA EN CURSO</div></div></div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}${race.rules.mode==='laps'?' / '+race.rules.targetLaps:''}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><button type="button" class="signal-zoom" data-live-pilot="${esc(p.id)}" aria-label="${esc(translate('Ampliar señal y editar umbrales',language))}: ${esc(p.name)}" title="${esc(translate('Ampliar señal y editar umbrales',language))}" ${race.status!=='running'?'disabled':''}><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas></button><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running'||(race.rules.mode==='laps'&&p.finishedAt!==null) ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
+    return `<article class="pilot-card" data-card="${esc(p.id)}" style="--pilot-color:${pilotColor(p.id)}"><div class="pilot-top"><span class="pilot-name" data-user-text>${esc(p.name)}</span><span class="channel-tag">${channelName(p)}</span></div><div class="pilot-frequency">${p.frequency} MHz</div><div class="pilot-times"><div><div class="lap-number ${row.last === null ? 'empty' : ''}">${formatTime(row.last)}</div><div class="lap-caption">ÚLTIMA VUELTA</div></div><div><div class="lap-number current-lap empty" data-current-lap="${esc(p.id)}">—</div><div class="lap-caption">VUELTA EN CURSO</div></div></div><div class="pilot-stats"><span>VUELTAS<b>${row.count.toString().padStart(2,'0')}${race.rules.mode==='laps'?' / '+race.rules.targetLaps:''}</b></span><span>MEJOR<b>${formatTime(row.best)}</b></span><span>PROMEDIO<b>${formatTime(row.average)}</b></span></div><button type="button" class="signal-zoom" data-live-pilot="${esc(p.id)}" aria-label="${esc(translate('Ampliar señal y editar umbrales',language))}: ${esc(p.name)}" title="${esc(translate('Ampliar señal y editar umbrales',language))}"><canvas class="signal-chart" data-signal="${esc(p.id)}" data-thresholds="true" role="img" aria-label="Señal simulada de ${esc(p.name)}"></canvas></button><button class="pilot-pass" data-pass="${esc(p.id)}" ${race.status !== 'running'||(race.rules.mode==='laps'&&p.finishedAt!==null) ? 'disabled' : ''}>+ Simular paso manual</button></article>`;
   }).join('');
   $('#standings').innerHTML = standings.map((p, i) => `<tr><td><span class="pos ${i === 0 && p.count ? 'first' : ''}">${String(i + 1).padStart(2,'0')}</span></td><td><span class="row-pilot" data-user-text><i style="background:${pilotColor(p.id)}"></i>${esc(p.name)}</span></td><td>${p.count}</td><td>${formatTime(p.last)}</td><td class="best">${formatTime(p.best)}</td><td>${formatTime(p.best3)}</td><td>${p.count ? formatTime(p.total) : '—'}</td></tr>`).join('');
   $('#activity').innerHTML = race.events.length ? race.events.slice(-20).reverse().map(e => {
@@ -511,19 +512,21 @@ function storeReviewed(source,result){
 const reviewView=new ReviewView({root:$('#page-revision'),getSource:reviewSource,language:()=>language,color:pilotColor,busy:isBusy,notify:toast,onApply:(selection,draft,version,future)=>{
   const source=reviewSource(selection);if(isBusy())throw new Error('Termina la manga en pista antes de aplicar correcciones.');if(!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');
   const cal=future?saveCalibration(calibrationProfiles,pilots,source.snapshot.pilots,[draft]):null,result=source.heat?applyHeatReview(source.event,source.heat,draft,version,draft.id):correctedPilotSnapshot(source.snapshot,draft,draft.id,version);
-  if(cal){calibrationProfiles=cal.profiles;pilots=cal.pilots;}storeReviewed(source,result);
+  if(cal){calibrationProfiles=cal.profiles;pilots=cal.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);}storeReviewed(source,result);
 },onRestore:(selection,pilotId,version)=>{const source=reviewSource(selection);if(isBusy()||!source?.writable)throw new Error('Esta fase está cerrada. La revisión es de solo lectura.');storeReviewed(source,originalPilotSnapshot(source.snapshot,pilotId,version));}});
 const liveThresholdView=new LiveThresholdView({getSource:id=>{
   const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;const t=now(),series=race.signalHistory?.series.find(s=>s.pilotId===id);
-  return {pilot,running:race.status==='running',samples:series?.samples.slice(-202)??[],at:race.elapsed(t),elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
+  const preview=race.status==='ready'?calibrationView.histories.get(`${pilot.id}@${pilot.frequency}`):null;
+  return {pilot,running:race.status==='running',editable:race.status==='running'||race.status==='ready'&&countdownAt===null,samples:preview?preview.map(s=>[s.at,s.level]):series?.samples.slice(-202)??[],at:race.status==='ready'?t:race.elapsed(t),elapsed:formatTime(race.elapsed(t)),last:formatTime(pilot.laps.at(-1)??null),current:formatTime(race.currentLapMs(id,t))};
 },language:()=>language,color:pilotColor,notify:toast,canSave:p=>{const saved=calibrationProfiles.entries[`${p.id}@${p.frequency}`];return !saved||saved.enter!==p.enter||saved.exit!==p.exit;},onApply:(id,thresholds)=>{
+  if(race.status==='ready'&&countdownAt===null){const p=race.pilots.find(p=>p.id===id);p.enter=thresholds.enter;p.exit=thresholds.exit;readyThresholds.set(`${p.id}@${p.frequency}`,{...thresholds});return;}
   const t=now();recordRaceSignals(t);race.tick(t);applyLiveThresholds(race,peakPasses,id,thresholds,signalSampleAt);
 },onCommit:()=>{if(race.status==='running')checkpointHeat();save();},onSave:id=>{
-  const draft=race.pilots.find(p=>p.id===id),result=saveCalibration(calibrationProfiles,pilots,race.pilots,[draft]);calibrationProfiles=result.profiles;pilots=result.pilots;save();
+  const draft=race.pilots.find(p=>p.id===id),result=saveCalibration(calibrationProfiles,pilots,race.pilots,[draft]);calibrationProfiles=result.profiles;pilots=result.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);save();
 }});
 const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
   if(isBusy())throw new Error('Termina la manga antes de guardar umbrales.');
-  const result=saveCalibration(calibrationProfiles,pilots,calibrationPilots(),drafts);calibrationProfiles=result.profiles;pilots=result.pilots;
+  const result=saveCalibration(calibrationProfiles,pilots,calibrationPilots(),drafts);calibrationProfiles=result.profiles;pilots=result.pilots;for(const p of drafts)readyThresholds.delete(`${p.id}@${p.frequency}`);
   if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}
   save();renderRace();
 }});
@@ -545,7 +548,7 @@ function getSeatChannels(capacity){
 }
 function prepareHeat(event,heat){
   if(heat.result||heat.status!=='pending')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
-  const entries=heat.pilotIds.map((id,index)=>withCalibration({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true},calibrationProfiles));
+  const entries=heat.pilotIds.map((id,index)=>({...withCalibration({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true},calibrationProfiles),...readyThresholds.get(`${id}@${event.slots[index].frequency}`)}));
   const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
   for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
   validatePilots(next);pilots=next;timerMode='event';eventStore.activeId=event.id;lastSelectedEventId=event.id;linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};

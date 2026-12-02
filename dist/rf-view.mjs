@@ -1,6 +1,6 @@
-import { BANDS } from './bands.mjs?v=20261202-round-flow';
-import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-round-flow';
-import { localize } from './i18n.mjs?v=20261202-round-flow';
+import { BANDS } from './bands.mjs?v=20261202-chart-popup';
+import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-chart-popup';
+import { localize } from './i18n.mjs?v=20261202-chart-popup';
 
 export class RfView {
   constructor(options){

@@ -1,6 +1,6 @@
-import { syncAutomaticAdvancers } from './event.mjs?v=20261202-round-flow';
-import { Race } from './race.mjs?v=20261202-round-flow';
-import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-round-flow';
+import { syncAutomaticAdvancers } from './event.mjs?v=20261202-chart-popup';
+import { Race } from './race.mjs?v=20261202-chart-popup';
+import { SignalPeakGate,validThresholds } from './calibration.mjs?v=20261202-chart-popup';
 export const SIGNAL_INTERVAL_MS=100;
 // Estimate each pilot independently. Median smoothing removes one-sample spikes;
 // the lower quartile of distinct peaks keeps a strong pass from hiding weaker ones.

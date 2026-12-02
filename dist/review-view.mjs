@@ -1,7 +1,7 @@
-import { formatTime } from './race.mjs?v=20261202-round-flow';
-import { validThresholds } from './calibration.mjs?v=20261202-round-flow';
-import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-round-flow';
-import { localize,translate } from './i18n.mjs?v=20261202-round-flow';
+import { formatTime } from './race.mjs?v=20261202-chart-popup';
+import { validThresholds } from './calibration.mjs?v=20261202-chart-popup';
+import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261202-chart-popup';
+import { localize,translate } from './i18n.mjs?v=20261202-chart-popup';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ReviewView{
   constructor(options){Object.assign(this,options);this.selection=null;this.draft=[];this.preview=null;this.version=0;
