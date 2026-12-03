@@ -111,10 +111,10 @@ export class Race {
         best: p.laps.length ? Math.min(...p.laps) : null, average: p.laps.length ? total / p.laps.length : null, best3 };
     }).sort((a, b) => (this.rules.mode==='laps'?((a.finishedAt??Infinity)-(b.finishedAt??Infinity)):0)||b.count - a.count || a.total - b.total || (a.best ?? Infinity) - (b.best ?? Infinity) || a.id.localeCompare(b.id));
   }
-  snapshot(now = this.stoppedAt ?? this.startedAt ?? 0) {
+  snapshot(now = this.stoppedAt ?? this.startedAt ?? 0,{includeSignal=true}={}) {
     return { schema: 1, source: this.source??'simulation', ...(this.device?{device:{...this.device}}:{}), rules: { ...this.rules }, status: this.status,
       elapsedMs: this.elapsed(now),
-      reason: this.reason, ...(this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), ...(this.pendingManual?.length?{pendingManual:this.pendingManual.map(p=>({...p}))}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
+      reason: this.reason, ...(includeSignal&&this.signalHistory?{signalHistory:structuredClone(this.signalHistory)}:{}), ...(this.pendingManual?.length?{pendingManual:this.pendingManual.map(p=>({...p}))}:{}), pilots: this.pilots.map(p => ({ ...p, anchor: null, laps: [...p.laps] })), events: this.events.map(e => ({ ...e })) };
   }
 }
 

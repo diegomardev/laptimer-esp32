@@ -1,5 +1,5 @@
-// Browser persistence: synchronous localStorage checkpoint plus a transactional
-// IndexedDB mirror. Neither replaces firmware-side persistence on the C5.
+// Transactional browser persistence, usable from the UI or persistence worker.
+// Native race timing remains durable in the ESP32 journal.
 const database = () => new Promise((resolve,reject)=>{
   const request=indexedDB.open('laptimer-esp32',1);
   request.onupgradeneeded=()=>request.result.createObjectStore('state');

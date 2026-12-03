@@ -3,7 +3,7 @@ import { theme,invalidateTheme } from './widscan-canvas.mjs?v=20261202-usb';
 import { PanoramaFeed } from './panorama-feed.mjs?v=20261202-usb';
 import { BANDS,channelLabel } from './bands.mjs?v=20261202-usb';
 import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261202-gwl2';
+import { localize } from './i18n.mjs?v=20261203-perf1';
 
 export class RfView {
   constructor(options){
@@ -15,7 +15,7 @@ export class RfView {
     this.root.querySelector('#rf-band').innerHTML='<option value="all">Todas las bandas</option>'+BANDS.map(b=>`<option value="${b.code}" ${b.code==='R'?'selected':''}>${b.code} · ${b.name}</option>`).join('');
     this.root.querySelector('#rf-band').addEventListener('change',e=>{this.band=e.target.value;this.panoramaApp.settings.selected=0;this.render();});
     this.root.querySelector('#rf-spacing').addEventListener('change',e=>{this.spacing=Math.max(20,Math.min(120,Number(e.target.value)||37));e.target.value=this.spacing;this.render();});
-    this.root.querySelector('#rf-scan').addEventListener('click',()=>{this.running=!this.running;if(this.running)this.lastSample=-Infinity;if(this.deviceMode&&this.running&&!this.busy())this.onDeviceScan?.(this.chartChannels()).catch(e=>this.notify(e.message));this.render();});
+    this.root.querySelector('#rf-scan').addEventListener('click',()=>{if(this.busy()){this.notify('Analizador RF pausado durante la manga.');return;}this.racePaused=false;this.running=!this.running;if(this.running)this.lastSample=-Infinity;if(this.deviceMode&&this.running&&!this.busy())this.onDeviceScan?.(this.chartChannels()).catch(e=>this.notify(e.message));this.render();});
     this.root.querySelector('#rf-clear').addEventListener('click',()=>{this.running=false;this.frame=null;this.sweeps=0;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=this.deviceMode;this.panoramaApp.store=this.store;this.viewKey=null;this.mountPanorama();this.render();});
     this.root.querySelector('#rf-apply').addEventListener('click',()=>{
       if(this.busy()){this.notify('Detén la sesión antes de asignar canales.');return;}
@@ -29,9 +29,10 @@ export class RfView {
     });
     this.render();
   }
+  pauseForRace(){this.racePaused=true;this.running=false;clearTimeout(this.renderTimer);this.renderTimer=null;this.render();this.root.querySelector('#rf-scan').disabled=true;}
   setDeviceMode(enabled){this.deviceMode=enabled;this.store.deviceMode=enabled;this.render();}
-  resetForDevice(){this.frame=null;this.sweeps=0;this.running=true;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=true;this.panoramaApp.store=this.store;this.viewKey=null;this.render();}
-  ingestDevice(spectrum){if(!this.deviceMode||!this.running)return;this.store.ingestDevice(spectrum);this.frame={source:'device',noiseDbfs:this.store.floorByLo.get(spectrum.loKhz),segments:[...this.store.segments.values()].map(s=>s.latest)};this.sweeps++;this.render();}
+  resetForDevice(){this.racePaused=false;this.frame=null;this.sweeps=0;this.running=true;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=true;this.panoramaApp.store=this.store;this.viewKey=null;this.render();}
+  ingestDevice(spectrum){if(!this.deviceMode||!this.running)return;this.store.ingestDevice(spectrum);this.frame={source:'device',noiseDbfs:this.store.floorByLo.get(spectrum.loKhz),segments:[...this.store.segments.values()].map(s=>s.latest)};this.sweeps++;if(!this.root.hidden&&!this.renderTimer)this.renderTimer=setTimeout(()=>{this.renderTimer=null;this.render();},100);}
   tick(time){
     if(this.deviceMode||!this.running||time-this.lastSample<100)return;
     this.lastSample=time;this.frame=simulatedSpectrum(time);this.sweeps++;
@@ -46,11 +47,13 @@ export class RfView {
   }
   chartChannels(){const b=BANDS.find(b=>b.code===this.band);return b?b.frequencies.map((frequency,i)=>({name:`${b.code}${i+1}`,frequency})):this.getPilots().filter(p=>p.enabled).map(p=>({name:channelLabel(p),frequency:p.frequency}));}
   render(){
+    if(this.root.hidden)return;
+    this.root.querySelector('#rf-scan').disabled=this.busy();
     const count=this.getPilots().filter(p=>p.enabled).length;
     const note=this.root.querySelector('.rf-limitation');if(note)note.textContent=this.deviceMode?'Medición RF real. Las sugerencias comparan energía y separación; no garantizan un canal libre.':'Simulación: no está midiendo tu entorno. Las sugerencias comparan energía y separación; no garantizan un canal libre.';
     this.rows=this.deviceMode?[...this.store.segments.values()].flatMap(segment=>{const f=segment.latest,values=Array.from(f.db);return analyzeChannels({values,minMhz:f.loKhz/1000+f.startOffHz/1e6,stepMhz:f.binHz/1e6,noiseDbfs:this.store.floorByLo.get(f.loKhz)},this.band);}).filter((row,i,rows)=>rows.findIndex(r=>r.name===row.name)===i):analyzeChannels(this.frame,this.band);this.picks=recommendChannels(this.rows,count,this.spacing);
     this.root.querySelector('#rf-scan').textContent=this.running?'Pausar barrido':this.deviceMode?'Iniciar barrido RF':'Iniciar barrido simulado';
-    this.root.querySelector('#rf-state').textContent=this.deviceMode?(this.frame?(this.running?'SEÑAL RF REAL':'RF · PAUSADO'):'RF · ESPERANDO DATOS'):this.frame?(this.running?'BARRIDO SIMULADO ACTIVO':'BARRIDO SIMULADO PAUSADO'):'SIN BARRIDO';
+    this.root.querySelector('#rf-state').textContent=this.racePaused?'RF · PAUSADO DURANTE LA MANGA':this.deviceMode?(this.frame?(this.running?'SEÑAL RF REAL':'RF · PAUSADO'):'RF · ESPERANDO DATOS'):this.frame?(this.running?'BARRIDO SIMULADO ACTIVO':'BARRIDO SIMULADO PAUSADO'):'SIN BARRIDO';
     this.root.querySelector('#rf-sweeps').textContent=String(this.sweeps);
     this.root.querySelector('#rf-noise').textContent=this.frame?`${Number(this.frame.noiseDbfs).toFixed(1)} dBFS`:'—';
     this.root.querySelector('#rf-export').disabled=!this.frame;
@@ -67,6 +70,7 @@ export class RfView {
   bounds(){const b=BANDS.find(b=>b.code===this.band);return b?[Math.min(...b.frequencies)-20,Math.max(...b.frequencies)+20]:[5300,6000];}
   draw(){
     if(this.root.hidden)return;
+    const at=performance.now();if(at-(this.lastDraw??-Infinity)<33)return;this.lastDraw=at;
     const channels=this.chartChannels(),[lo,hi]=this.bounds(),key=JSON.stringify([lo,hi,channels]);
     if(key!==this.viewKey){this.store.configure([lo,hi],channels);this.viewKey=key;}
     invalidateTheme();this.panorama.render();

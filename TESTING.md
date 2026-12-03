@@ -95,10 +95,61 @@ La última orden requiere un compilador C y descomprime el archivo de fuentes si
 - Medición sintética: 20 pilotos y perfiles, 5 mangas de entrenamiento y 20 de
   clasificación, 800 vueltas: 115.743 bytes JSON y 3.773 bytes gzip. Una copia
   admite 491.456 bytes comprimidos; quedan 487.683 bytes con esta prueba.
-- Interfaz local comprobada en español e inglés. La recuperación completa desde
-  otro navegador contra la web publicada queda pendiente del despliegue.
+- Interfaz local comprobada en español e inglés; web publicada en Chrome
+  conectada al ESP32-C5. Se resolvió el conflicto con el ensayo de banco enviando
+  la copia existente del navegador a la placa, con confirmación en flash.
+- Copia real recuperada por USB desde un cliente independiente: 14.058 bytes
+  comprimidos, CRC verificado y validación del esquema con el mismo módulo de la
+  web en un proceso Node nuevo. Contiene 24 pilotos, dos eventos y 42 mangas; el
+  evento activo se conserva. No incluye histórico RF. Este navegador aún no tenía
+  perfiles guardados; la prueba sintética anterior sí incluye 20 perfiles.
+- La prueba publicada detectó un diálogo modal dentro de Ajustes oculto; se
+  corrigió mostrando primero esa sección. Aviso y resolución comprobados después
+  de publicar la corrección. No se ha usado físicamente un segundo ordenador.
 
 El reinicio por RTS no equivale a un corte eléctrico durante una escritura. Las
-mediciones sintéticas no predicen el tamaño de cualquier evento real. El ESP32
-contiene temporalmente el evento sintético de prueba; el evento del usuario sigue
-conservado en el navegador y todavía debe sincronizarse con la nueva web.
+mediciones sintéticas no predicen el tamaño de cualquier evento real. El evento actual del usuario
+ya se ha sincronizado con la placa y se conserva también en el navegador.
+
+## Archivo limitado de señal · web 0.3.1
+
+Pruebas automatizadas de compresión sin pérdida de muestras, umbrales y tiempos;
+recuperación después de transferir el espacio de trabajo; límites por bytes y
+sesiones; prioridad de metadatos; ausencia de duplicados; identificación de
+intentos; señales parciales; CRC; expansión acotada; compatibilidad con copias
+antiguas y copia de mangas antiguas fuera de los últimos 30 históricos libres.
+
+Interfaz de límites y archivo masivo comprobada localmente, seguida de una prueba
+de escritura y lectura física por USB. Las capturas y mediciones del evento
+del usuario se mantienen fuera del repositorio público.
+
+La reconexión reconstruye los tiempos nativos y repone la señal archivada antes
+de guardar ese resultado, evitando que un buffer nuevo vacío oculte su gráfica.
+
+## Formato GWL
+
+`test/gwl.test.mjs` simula el Top 16 completo: bloques y todos los cruces, eliminación y puntuación de los 16 puestos, victoria inmediata desde Winners, dos victorias desde Losers (incluidas no consecutivas), desempates del podio y entre mangas paralelas, incidencias, repeticiones, correcciones de parrilla y recuperación del evento mediante el mismo gzip utilizado por el almacenamiento USB. También comprueba que un evento con menos de 16 tiempos válidos no cree un cuadro parcial.
+
+Verificación de interfaz con datos sintéticos aislados: selector de formato, campos fijos GWL, edición del orden oficial y propagación a los cruces, segunda manga final tras victoria Losers, puntos de liga, traducción y presentación del cuadro. Las pruebas locales no sustituyen carreras reales con todos los drones en pista.
+
+
+## Rendimiento en directo · 0.4.1
+
+`test/live-performance.test.mjs` comprueba que las notificaciones de vueltas no consulten ni serialicen el evento para sincronizarlo durante la manga, que la capa USB rechace escrituras de evento si la placa está corriendo y que se desbloquee el guardado después. Incluye la pausa del analizador sin descartar el barrido anterior, checkpoints compactos sin copiar 200.000 muestras, reconstrucción incremental del respaldo del simulador y confirmación/error del worker. La prueba de transporte verifica `SPEC 0` antes de `LT START`, conservando `SCAN START` para el RSSI.
+
+La regresión que impedía desplegar procedía de una actualización posterior que sustituyó la integración de históricos por versiones antiguas de `board-store.mjs` y otros módulos; los tests todavía importaban `fitWorkspace`. Se recupera la integración junto con las mejoras, conservando el historial Git. No se suprimen las pruebas de históricos.
+
+### Comparación sintética en Chrome
+
+Con el mismo historial artificial de 100.000 muestras y una sesión de 18 segundos en dos orígenes locales separados:
+
+| Medida de tareas JavaScript durante la manga | Versión anterior | Versión corregida |
+| --- | ---: | ---: |
+| Tareas superiores a 50 ms | 25 | 1 |
+| Mayor tarea | 1.013 ms | 57 ms |
+| Escrituras de evento durante la manga | 0 | 0 |
+| Salida de espectro desactivada | No | Sí |
+
+La prueba corregida recibió 3.564 muestras nuevas y 272 eventos de paso, conservó la edición de umbrales y confirmó una nueva copia al finalizar. La versión anterior reprodujo pausas aun sin transferencias grandes durante esa sesión concreta: el guardado local y la actualización de la interfaz bastaban para bloquear el hilo. Se probaron por separado los guardas que impiden transferencias grandes durante la carrera.
+
+La medición utiliza una fuente USB sintética ejecutada en el navegador; no mide pérdidas de radio ni precisión física. El navegador puede espaciar animaciones por ventanas ocluidas, por lo que estos resultados no se presentan como una garantía de FPS. La prueba prolongada previa de la versión corregida verificó 18.204 muestras, 1.496 eventos y ninguna escritura de evento durante la manga. Queda pendiente repetir con placa y drones reales.

@@ -1,5 +1,5 @@
 // Rebuild native results from the CRC-protected flash journal. GPL-3.0-or-later.
-import {Race} from './race.mjs?v=20261202-usb';
+import {Race} from './race.mjs?v=20261203-perf1';
 export function deviceRace(records,roster=null,{running=false,startAt=0}={}){
  const ordered=[...new Map(records.map(e=>[`${e.boot}:${e.seq}`,e])).values()].sort((a,b)=>a.seq-b.seq),first=ordered.find(e=>e.kind===1);
  if(!first)throw Error('Registro sin inicio de manga.');

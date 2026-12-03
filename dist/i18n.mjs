@@ -1,4 +1,44 @@
 const pairs = [
+ ['Analizador RF pausado durante la manga.','RF analyzer is paused during the heat.'],['RF · PAUSADO DURANTE LA MANGA','RF · PAUSED DURING HEAT'],['El evento se guarda al terminar la manga.','The event is saved after the heat.'],
+ ['Los ajustes de esta fase de finales quedan fijos después de su primera salida.','This finals stage is locked after its first start.'],
+ ["Formato de finales", "Finals format"],
+ ["Eliminación simple", "Single elimination"],
+ ["Galicia Whoop League · Top 16 con repesca", "Galicia Whoop League · Top 16 with repechage"],
+ ["GWL: 16 clasificados por vuelta rápida, 4 pilotos por manga y 2 avances. Bloques A–D, Winners y Losers. Gran final: 1 victoria desde Winners o 2 desde Losers, hasta 3 mangas.", "GWL: top 16 by fastest lap, 4 pilots per heat, 2 advance. Groups A–D, Winners and Losers. Grand final: 1 win from Winners or 2 from Losers, up to 3 heats."],
+ ["Según cuadro GWL · A: 1, 16, 8, 9", "GWL chart · A: 1, 16, 8, 9"],
+ ["Cuadro con repesca", "Repechage bracket"],
+ ["Bloques A–D", "Groups A–D"],
+ ["Bloques", "Groups"],
+ ["Cuartos / Repesca 1", "Quarter-finals / Repechage 1"],
+ ["Semifinal / Repesca 2", "Semifinal / Repechage 2"],
+ ["Repesca 3", "Repechage 3"],
+ ["Semifinal de repesca", "Repechage semifinal"],
+ ["Gran final", "Grand final"],
+ ["Gran final · F1", "Grand final · F1"],
+ ["Gran final · F2", "Grand final · F2"],
+ ["Gran final · F3", "Grand final · F3"],
+ ["Repesca · Losers", "Repechage · Losers"],
+ ["Finalista de F1", "F1 finalist"],
+ ["Los dos primeros de cada manga avanzan. En Winners, tercero y cuarto bajan a repesca. En Losers, quedan eliminados.", "The top two in each heat advance. In Winners, third and fourth enter repechage. In Losers, they are eliminated."],
+ ["Winners: 1 victoria · Losers: 2 victorias · Máximo 3 mangas", "Winners: 1 win · Losers: 2 wins · Up to 3 heats"],
+ ["Resultado GWL y puntos de liga", "GWL results and league points"],
+ ["RONDA", "ROUND"],
+ ["PUNTOS FINAL", "FINAL POINTS"],
+ ["PUNTOS LIGA", "LEAGUE POINTS"],
+ ["Orden oficial de llegada", "Official finishing order"],
+ ["Confirmar orden", "Confirm order"],
+ ["Empate de llegada: confirma el orden con el lápiz.", "Tied finish: confirm the order with the pencil."],
+ ["Revisa el orden de llegada con el lápiz.", "Review the finishing order with the pencil."],
+ ["Las mangas del cuadro GWL son necesarias para la repesca. Puedes repetirlas o editar sus pilotos.", "GWL bracket heats are required for repechage. You can repeat them or edit their pilots."],
+ ["Confirma el orden completo de llegada en el editor de la manga GWL.", "Confirm the full finishing order in the GWL heat editor."],
+ ["Completa y revisa los resultados de esta fase antes de avanzar.", "Complete and review this stage before advancing."],
+ ["Solo se puede corregir el orden de la fase actual terminada.", "Only finished heats in the current stage can have their order corrected."],
+ ["Selecciona los cuatro pilotos una sola vez en orden de llegada.", "Select each of the four pilots once in finishing order."],
+ ["En las siguientes mangas de la gran final se conservan los mismos cuatro finalistas.", "The same four finalists remain in subsequent grand final heats."],
+ ["El formato GWL necesita al menos 16 pilotos inscritos.", "The GWL format needs at least 16 registered pilots."],
+ ["El formato GWL necesita 16 pilotos con tiempo válido.", "The GWL format needs 16 pilots with valid times."],
+ ["Formato de finales no válido.", "Invalid finals format."],
+
  ['Flashear ESP32','Flash ESP32'],
 
  ['Conecta el ESP32 para iniciar o terminar la manga.','Connect the ESP32 to start or stop the heat.'],
@@ -239,22 +279,25 @@ export function translate(text, language) {
     .replace(/^Histórico completo de señal de (.*)$/, 'Complete signal history for $1')
     .replace(/^Señal y umbrales simulados de (.*)$/, 'Simulated signal and thresholds for $1')
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
+    .replace(/^Evento · (.+)$/,(_,phase)=>`Event · ${translate(phase,language)}`)
     .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')
-    .replace(/^Editar manga (\d+)$/, 'Edit heat $1')
-    .replace(/^Eliminar manga (\d+)$/, 'Delete heat $1')
+    .replace(/^Editar manga ([A-D]|[WLF]\d+|\d+)$/, 'Edit heat $1')
+    .replace(/^Eliminar manga ([A-D]|[WLF]\d+|\d+)$/, 'Delete heat $1')
     .replace(/^Eliminar (.+)$/, 'Remove $1')
     .replace(/^Inicio individual(.*)$/, 'Individual start$1')
     .replace(/^Descartada · vuelta corta(.*)$/, 'Rejected · short lap$1')
     .replace(/^Vuelta (\d+)(.*)$/, 'Lap $1$2')
     .replace(/^Puesto (\d+)$/, 'Seat $1')
-    .replace(/^Repetir manga (\d+)$/, 'Repeat heat $1')
-    .replace(/^Iniciar manga (\d+)$/, 'Start heat $1')
-    .replace(/^Terminar manga (\d+)$/, 'End heat $1')
-    .replace(/^Revisar manga (\d+)$/, 'Review heat $1')
-    .replace(/^Siguiente manga · (\d+)$/, 'Next heat · $1')
-    .replace(/^Manga (\d+)$/, 'Heat $1')
+    .replace(/^Repetir manga ([A-D]|[WLF]\d+|\d+)$/, 'Repeat heat $1')
+    .replace(/^Iniciar manga ([A-D]|[WLF]\d+|\d+)$/, 'Start heat $1')
+    .replace(/^Terminar manga ([A-D]|[WLF]\d+|\d+)$/, 'End heat $1')
+    .replace(/^Revisar manga ([A-D]|[WLF]\d+|\d+)$/, 'Review heat $1')
+    .replace(/^Siguiente manga · ([A-D]|[WLF]\d+|\d+)$/, 'Next heat · $1')
+    .replace(/^Manga ([A-D]|[WLF]\d+|\d+)$/, 'Heat $1')
+    .replace(/^(\d+)\.º ([A-D]|[WL]\d+)$/, '$1 · $2')
     .replace(/^Clasificado (\d+)$/, 'Qualifier $1')
     .replace(/^Eliminatoria (\d+)$/, 'Knockout round $1')
+    .replace(/^Pasar a (.+)$/,(_,name)=>`Go to ${translate(name,language)}`)
     .replace(/^Pasar a Eliminatoria (\d+)$/, 'Go to knockout round $1')
     .replace(/^(\d+) inscritos$/, '$1 entrants')
     .replace(/^(\d+) \/ (\d+) completadas$/, '$1 / $2 completed')

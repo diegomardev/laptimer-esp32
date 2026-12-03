@@ -1,8 +1,9 @@
 // Portable event snapshots and revision-based synchronization. GPL-3.0-or-later.
 import {crc32} from './usb-parser.mjs?v=20261202-usb';
-import {validatePilots} from './race.mjs?v=20261202-signal-window';
+import {validatePilots} from './race.mjs?v=20261203-perf1';
+import {readSignalArchive} from './signal-archive.mjs?v=20261202-archive-r2';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
-const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history'];
+const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){
  if(Array.isArray(value))return value.map(compact);
@@ -16,7 +17,7 @@ function compact(value){
   }return out;
  }return value;
 }
-export function workspaceSnapshot(state){return compact({schema:1,...Object.fromEntries(fields.map(k=>[k,state[k]??null]))});}
+export function workspaceSnapshot(state){return compact({schema:1,...Object.fromEntries(fields.map(k=>[k,k==='signalArchive'?readSignalArchive(state[k]):state[k]??null]))});}
 export const workspaceText=state=>JSON.stringify(workspaceSnapshot(state));
 export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(state)));
 export function validateWorkspace(state){
@@ -29,7 +30,7 @@ export function validateWorkspace(state){
    if(typeof heat?.id!=='string'||heatIds.has(heat.id)||!Array.isArray(heat.pilotIds)||heat.pilotIds.length>4||new Set(heat.pilotIds).size!==heat.pilotIds.length||heat.pilotIds.some(id=>!roster.has(id))||!['pending','running','complete','interrupted'].includes(heat.status))throw Error('Programa de mangas dañado.');heatIds.add(heat.id);
   }
  }
- state.calibrationProfiles=readProfiles(state.calibrationProfiles);return state;
+ state.calibrationProfiles=readProfiles(state.calibrationProfiles);state.signalArchive=readSignalArchive(state.signalArchive);return state;
 }
 export async function encodeWorkspace(state){
  const text=workspaceText(state),raw=new TextEncoder().encode(text);if(raw.length>MAX_JSON_BYTES)throw Error('El evento supera el tamaño admitido. Exporta los eventos antiguos.');
@@ -40,6 +41,16 @@ export async function decodeWorkspace(bytes){
  try{for(;;){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>MAX_JSON_BYTES)throw Error('El evento descomprimido es demasiado grande.');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
  const raw=new Uint8Array(total);let at=0;for(const chunk of chunks){raw.set(chunk,at);at+=chunk.length;}return validateWorkspace(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
 }
+// Drop only the oldest board waveform copies when the complete workspace needs
+// room. Event metadata and results are never evicted to make room for a signal.
+export async function fitWorkspace(state,capacity){
+ const fitted=workspaceSnapshot(state),evicted=[];
+ for(;;){
+  let encoded;try{encoded=await encodeWorkspace(fitted);}catch(error){if(!fitted.signalArchive.entries.length)throw error;}
+  if(encoded&&encoded.bytes.length<=capacity)return {state:fitted,encoded,evicted};
+  const oldest=fitted.signalArchive.entries.pop();if(!oldest)throw Error('No cabe el evento en la placa. Exporta los eventos antiguos.');evicted.push(oldest.id);
+ }
+}
 export function syncDecision(info,baseline,state){
  if(!info.revision)return 'push';
  const hash=workspaceHash(state);
@@ -47,7 +58,7 @@ export function syncDecision(info,baseline,state){
   if(baseline.revision===info.revision&&baseline.crc===info.crc)return baseline.hash===hash?'same':'push';
   if(baseline.hash===hash)return 'pull';
  }
- if(!state.eventStore.events.length&&!state.history.length&&!Object.keys(state.calibrationProfiles?.entries??{}).length)return 'pull';
+ if(!state.eventStore.events.length&&!state.history.length&&!Object.keys(state.calibrationProfiles?.entries??{}).length&&!state.signalArchive?.entries?.length)return 'pull';
  return 'conflict';
 }
 export class BoardStore{
@@ -61,13 +72,15 @@ export class BoardStore{
   return {state:await decodeWorkspace(bytes),info};
  }
  async write(state,base=this.info?.revision){
-  const encoded=await encodeWorkspace(state);if(!this.info||encoded.bytes.length>this.info.capacity)throw Error('No cabe el evento en la placa. Exporta los eventos antiguos.');
+  if(this.device.status?.running)throw Error('El evento se guarda al terminar la manga.');
+  if(!this.info)throw Error('Consulta primero el almacenamiento de la placa.');
+  const fitted=await fitWorkspace(state,this.info.capacity),encoded=fitted.encoded;
   try{
    await this.device.command(`LT STORE BEGIN ${base} ${encoded.bytes.length} ${encoded.crc}`);
    for(let at=0;at<encoded.bytes.length;at+=96){const hex=Array.from(encoded.bytes.subarray(at,at+96),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
    const line=await this.device.command('LT STORE COMMIT',l=>l.startsWith('LT STORE '));this.info=JSON.parse(line.slice(9));
    if(this.info.revision!==base+1||this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)throw Error('La placa no confirmó el guardado.');
-   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes};
+   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted};
   }catch(error){if(this.device.connected)await this.device.command('LT STORE ABORT').catch(()=>{});throw error;}
  }
 }

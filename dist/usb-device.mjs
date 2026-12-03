@@ -43,16 +43,16 @@ export class UsbDevice{
   if(p.match(line)){clearTimeout(p.timer);this.pending=null;p.resolve(line);}
  }
  async refresh(){const line=await this.command('LT STATUS',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;return this.status;}
- async configure(pilots){
+ async configure(pilots,{spectrum=true}={}){
   if(pilots.some(p=>!Number.isInteger(p.frequency)||p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
   this.channels=pilots.map(p=>({frequency:p.frequency}));
   await this.command('SCAN STOP',l=>l==='OK');
   await this.command('CHANNELS '+pilots.map((p,i)=>`P${i+1}=${p.frequency}`).join(' '),l=>l==='OK');
-  for(const cmd of ['MODE GROUP','METRICS FULL','FFT 1024','SPEC 4 256 40000000 MAX','THROTTLE 50'])await this.command(cmd,l=>l==='OK');
+  for(const cmd of ['MODE GROUP','METRICS FULL','FFT 1024',`SPEC ${spectrum?4:0} 256 40000000 MAX`,'THROTTLE 50'])await this.command(cmd,l=>l==='OK');
   for(const [i,p]of pilots.entries())await this.command(`LT CFG ${i} ${p.frequency} ${Math.round(p.enter)} ${Math.round(p.exit)}`);
   await this.command('SCAN START',l=>l==='OK');
  }
- async start(session,pilots,rules){await this.configure(pilots);await this.command(`LT START ${session} ${pilots.length} ${['training','race','laps'].indexOf(rules.mode)} ${Math.round(rules.durationMs)} ${Math.round(rules.minLapMs)} ${rules.startMode==='tone'?1:0} ${rules.targetLaps??3} 3000`);return this.refresh();}
+ async start(session,pilots,rules){await this.configure(pilots,{spectrum:false});await this.command(`LT START ${session} ${pilots.length} ${['training','race','laps'].indexOf(rules.mode)} ${Math.round(rules.durationMs)} ${Math.round(rules.minLapMs)} ${rules.startMode==='tone'?1:0} ${rules.targetLaps??3} 3000`);return this.refresh();}
  async journal(from=1){let cursor=from;for(;;){const line=await this.command(`LT READ ${cursor} 32`,l=>l.startsWith('LT END ')),end=JSON.parse(line.slice(7));if(!end.more)break;if(end.next<=cursor)throw Error('Cursor del registro inválido.');cursor=end.next;}}
  async disconnect(){this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));await this.reader?.cancel().catch(()=>{});await this.loop?.catch(()=>{});this.writer?.releaseLock();this.writer=null;await this.port?.close().catch(()=>{});this.port=null;this.onState(false);}
 }
