@@ -1,4 +1,10 @@
 const pairs = [
+ ['Reparto adaptado con repesca','Adapted repechage distribution'],
+ ['Valores por defecto GWL: 4 pilotos por manga, 1 vuelta para clasificar y 2 avances. Puedes personalizarlos. Cambiar pilotos por manga o avances adapta el cuadro de repesca; la gran final conserva la ventaja de Winners.','GWL defaults: 4 pilots per heat, 1 qualifying lap and 2 advancing. These can be customized. Changing heat size or advancement adapts the repechage bracket; Winners keep their grand final advantage.'],
+ ['Repesca personalizada','Custom repechage'],
+ ['El número de avances se aplica a cada manga; en grupos incompletos queda limitado para que siempre haya eliminación. Los descartados de Winners pasan a repesca.','Advancement applies to each heat; incomplete groups are capped so someone is always eliminated. Pilots dropping from Winners enter repechage.'],
+ ['Selecciona todos los pilotos una sola vez en orden de llegada.','Select every pilot once in finishing order.'],
+
  ['Espera a que termine la conexión o el guardado.','Wait for the connection or save to finish.'],
  ['Cambiar piloto','Change pilot'],['Cambiar canal','Change channel'],['Guardar cambios','Save changes'],
  ['Se conserva el canal del puesto. Si eliges otro piloto activo, se intercambian los puestos.','The seat channel is retained. Choosing another active pilot swaps their seats.'],
@@ -288,6 +294,8 @@ export function translate(text, language) {
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
     .replace(/^Cambiar piloto: (.+)$/, 'Change pilot: $1')
     .replace(/^Cambiar canal: (.+)$/, 'Change channel: $1')
+    .replace(/^Winners · Ronda (\d+)$/, 'Winners · Round $1')
+    .replace(/^Repesca · Ronda (\d+)$/, 'Repechage · Round $1')
     .replace(/^Evento · (.+)$/,(_,phase)=>`Event · ${translate(phase,language)}`)
     .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')
     .replace(/^Editar manga ([A-D]|[WLF]\d+|\d+)$/, 'Edit heat $1')

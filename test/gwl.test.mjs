@@ -122,3 +122,34 @@ test('an exceptional substitute keeps the replaced final seat origin after being
  finish(e,'F1',['p20',l2,w1,w2]);assert.equal(e.champion,undefined);
  nextFinalStage(e);finish(e,'F2',['p20',w1,l2,w2]);assert.equal(e.champion,'p20');
 });
+
+test('GWL retains edited heat size, qualifying lap score and advancement on creation and update',()=>{
+ const e=createEvent({finalFormat:'gwl16',capacity:3,advance:1,lapCount:2,practiceHeats:0,qualifyingHeats:7},roster,defaultPilots(),'custom');
+ assert.equal(e.rules.capacity,3);assert.equal(e.rules.advance,1);assert.equal(e.rules.lapCount,2);assert.ok(e.qualifying.every(h=>h.pilotIds.length<=3));assert.equal(e.slots.length,3);
+ updateEventRules(e,{capacity:4,advance:3,lapCount:3},defaultPilots());assert.equal(e.rules.advance,3);assert.equal(e.rules.capacity,4);assert.equal(e.rules.lapCount,3);
+});
+test('custom repechage completes all supported seat/advance combinations, keeps all sixteen positions and survives recovery',()=>{
+ for(const [capacity,advance]of [[3,1],[3,2],[4,1],[4,3]])for(let run=0;run<12;run++){
+  let e=createEvent({finalFormat:'gwl16',capacity,advance,lapCount:2,practiceHeats:0,qualifyingHeats:Math.ceil(20/capacity)},roster,defaultPilots(),'variant');
+  for(const h of e.qualifying)saveHeatResult(e,h.id,{schema:1,source:'simulation',pilots:h.pilotIds.map(id=>({id,name:id,laps:[6000+Number(id.slice(1))*100,7000]})),events:[]});
+  createFinals(e);
+  for(let turn=0;turn<60&&!e.champion;turn++){
+   const current=e.finals.at(-1);
+   for(const h of current.heats){
+    assert.ok(h.pilotIds.length<=capacity&&h.pilotIds.length>=2);assert.equal(new Set(h.pilotIds).size,h.pilotIds.length);assert.equal(h.gwlAdvance,h.lane==='final'?1:Math.min(advance,h.pilotIds.length-1));
+    const offset=(run+turn)%h.pilotIds.length,ids=[...h.pilotIds.slice(offset),...h.pilotIds.slice(0,offset)];finish(e,h.gwlCode,ids);
+    assert.equal(h.officialOrder.length,h.pilotIds.length);
+   }
+   e=JSON.parse(JSON.stringify(e));if(!e.champion){assert.equal(eventRaceStep(e,current.heats.at(-1).id).kind,'next-round');nextFinalStage(e);}
+  }
+  assert.ok(e.champion,`${capacity}/${advance}`);assert.ok(gwlFinalSummary(e).completed<=3);
+  const table=gwlStandings(e,[]);assert.deepEqual(table.map(r=>r.position),Array.from({length:16},(_,i)=>i+1));assert.equal(new Set(table.map(r=>r.id)).size,16);assert.equal(table[0].id,e.champion);assert.deepEqual(table.map(r=>r.points),[25,22,20,18,16,14,12,10,9,8,7,6,5,4,3,2]);
+  assert.throws(()=>updateEventRules(e,{advance:advance===1?2:1}));
+ }
+});
+
+test('qualifying multiple laps uses the configured score and leaves the official 4/2 chart unchanged',()=>{
+ const e=createEvent({finalFormat:'gwl16',lapCount:2,practiceHeats:0,qualifyingHeats:5},roster,defaultPilots(),'multiple');
+ for(const h of e.qualifying)saveHeatResult(e,h.id,{schema:1,source:'simulation',pilots:h.pilotIds.map(id=>({id,name:id,laps:[6000+Number(id.slice(1))*100,7000]})),events:[]});
+ createFinals(e);assert.equal(e.rules.lapCount,2);assert.deepEqual(e.finals[0].heats[0].pilotIds,['p1','p16','p8','p9']);assert.equal(e.finals[0].heats[0].gwlCode,'A');
+});

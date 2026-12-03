@@ -1,6 +1,6 @@
 # Galicia Whoop League · Top 16 con repesca
 
-En **Evento → Configuración → Formato de finales** se puede elegir eliminación simple o GWL. El formato GWL fija cuatro puestos, dos avances por manga y los 16 mejores de la clasificación por vuelta rápida. El número de vueltas de las finales sigue siendo configurable.
+En **Evento → Configuración → Formato de finales** se puede elegir eliminación simple o GWL. Al seleccionar GWL se cargan cuatro puestos, una vuelta para clasificar y dos avances por manga. Estos tres valores son editables; siguen accediendo los 16 mejores de la clasificación configurada. El número de vueltas de las finales sigue siendo configurable.
 
 ## Parrillas y cruces
 
@@ -53,3 +53,14 @@ Para comparar terceros o cuartos de mangas paralelas L1/L2 y L3/L4 se aplica el 
 - El cuadro, los órdenes oficiales, los resultados y las victorias se incluyen en el guardado habitual del evento, tanto local como en el ESP32 conectado. No hace falta cambiar el firmware 0.3.0 para este formato.
 
 El formato de eliminación simple y los eventos anteriores conservan su comportamiento.
+
+
+## Variantes personalizadas
+
+El cuadro de las tablas anteriores se utiliza con cuatro pilotos por manga y dos avances. Cambiar solo el número de vueltas de clasificación modifica la puntuación, sin cambiar esos cruces.
+
+Al elegir tres pilotos por manga o un número de avances distinto de dos, se muestra **Repesca personalizada**. Se generan rondas Winners y Losers adaptadas a los 16 clasificados. Los pilotos que salen de Winners se incorporan a la siguiente ronda de repesca junto con sus supervivientes. En cada manga avanzan como máximo los participantes menos uno, para evitar rondas que no eliminen a nadie. Los supervivientes finales de Winners y Losers forman una final que respeta el máximo de puestos elegido.
+
+Se mantiene una victoria necesaria desde Winners o dos desde Losers. Los puntos de liga corresponden a las posiciones 1–16 de la tabla habitual. En la variante personalizada, los eliminados se ordenan por ronda alcanzada; entre mangas paralelas, por puesto de llegada, vueltas, tiempo total y posición de clasificación. Esto es una adaptación del formato, no el cuadro oficial del documento.
+
+Los valores personalizados se guardan en el evento y se recuperan con él; no se sustituyen de nuevo por los valores predeterminados al guardar. Al seleccionar el formato en un evento nuevo se vuelve a cargar el preset 4/1/2.

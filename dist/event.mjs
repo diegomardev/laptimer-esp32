@@ -1,4 +1,4 @@
-import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261202-gwl2';
+import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261203-gwl-config1';
 // Event organization is independent of the receiver's simultaneous seat count.
 export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,finalLaps:3,finalists:0,seeding:'columns',finalFormat:'single' };
 
@@ -192,7 +192,7 @@ export function createFinals(event,orderedIds) {
   else event.finals.push(finalStage(event,seededGroups(ids,event.rules.capacity,event.rules.seeding)));
 }
 export function advanceCount(event,heat) {
-  if(isGwl(event))return heat.gwlCode?.startsWith('F')?1:2;
+  if(isGwl(event))return heat.lane==='final'?1:heat.gwlAdvance??event.rules.advance;
   const stage=event.finals.find(s=>s.heats.some(h=>h.id===heat.id));
   return stage?.heats.length===1?1:Math.min(stage?.advance??event.rules.advance,Math.max(1,heat.pilotIds.length-1));
 }
@@ -296,7 +296,7 @@ export function updateSingleHeat(event,id,pilotIds){
   if(!ids.length||ids.length>event.rules.capacity||new Set(ids).size!==ids.length||ids.some(id=>!event.roster.some(p=>p.id===id)))throw new Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
   if(heat.phase!=='finals'){heat.pilotIds=[...ids];return heat;}
   const stage=event.finals.at(-1);
-  if(isGwl(event)&&heat.lane==='final'&&stage.index>5&&ids.some(id=>!heat.pilotIds.includes(id)))throw new Error('En las siguientes mangas de la gran final se conservan los mismos cuatro finalistas.');
+  if(isGwl(event)&&heat.lane==='final'&&heat.gwlCode!=='F1'&&ids.some(id=>!heat.pilotIds.includes(id)))throw new Error('En las siguientes mangas de la gran final se conservan los mismos cuatro finalistas.');
   if(ids.length!==heat.pilotIds.length)throw new Error('Conserva el número de pilotos de esta manga de finales.');
   const replacements=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id)),changes=[];
   for(const [i,pilotId]of incoming.entries()){
@@ -324,7 +324,7 @@ export function updateEventRules(event,patch,slots=event.slots){
   if(locks.running)throw new Error('Termina la manga antes de editar la configuración del evento.');
   const different=keys=>keys.some(k=>rules[k]!==current[k]);
   if(locks.program&&different(['capacity','practiceHeats','qualifyingHeats']))throw new Error('El reparto y el número de mangas quedan fijos después de la primera salida.');
-  if(locks.qualifying&&different(['lapCount','consecutive','finalists','seeding','finalFormat']))throw new Error('La puntuación y el acceso a finales quedan fijos al crear las finales.');
+  if(locks.qualifying&&different(['lapCount','consecutive','finalists','seeding','finalFormat',...(isGwl(event)?['advance']:[])]))throw new Error('La puntuación y el acceso a finales quedan fijos al crear las finales.');
   if(locks.finals&&different(['finalLaps','advance']))throw new Error('Los ajustes de esta fase de finales quedan fijos después de su primera salida.');
   const generated=createEvent(rules,event.roster,slots,event.id),capacityChanged=rules.capacity!==current.capacity;
   let deleted=[...(event.deletedHeats??[])];const used=new Set([...allHeats(event),...deleted.map(r=>r.heat)].map(h=>h.id));
@@ -366,7 +366,7 @@ function applyProjectedLineups(stage,lineups){
 export function updateProjectedHeat(event,stageIndex,heatIndex,pilotIds){
   const raw=bracketPreview(event,false),shown=bracketPreview(event),stage=shown.find(s=>s.index===stageIndex),heat=stage?.heats[heatIndex];
   if(stageIndex!==event.finals.length||!heat||!heat.pilotIds.every(Boolean))throw new Error('Esta manga todavía no tiene todos sus pilotos.');
-  const ids=pilotIds.filter(Boolean);if(isGwl(event)&&heat.lane==='final'&&stageIndex>5&&ids.some(id=>!heat.pilotIds.includes(id)))throw new Error('En las siguientes mangas de la gran final se conservan los mismos cuatro finalistas.');if(ids.length!==heat.pilotIds.length||new Set(ids).size!==ids.length)throw new Error('Conserva el número de pilotos de esta manga de finales.');
+  const ids=pilotIds.filter(Boolean);if(isGwl(event)&&heat.lane==='final'&&heat.gwlCode!=='F1'&&ids.some(id=>!heat.pilotIds.includes(id)))throw new Error('En las siguientes mangas de la gran final se conservan los mismos cuatro finalistas.');if(ids.length!==heat.pilotIds.length||new Set(ids).size!==ids.length)throw new Error('Conserva el número de pilotos de esta manga de finales.');
   if(ids.some(id=>!event.roster.some(p=>p.id===id)))throw new Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
   const groups=stage.heats.map(h=>[...h.pilotIds]),outgoing=heat.pilotIds.filter(id=>!ids.includes(id)),incoming=ids.filter(id=>!heat.pilotIds.includes(id)),affected=new Set([heatIndex]);
   for(const [i,id]of incoming.entries()){const source=groups.findIndex(g=>g.every(Boolean)&&g.includes(id));if(source>=0){groups[source][groups[source].indexOf(id)]=outgoing[i];affected.add(source);}}

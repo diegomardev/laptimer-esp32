@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.2 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.3 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -272,3 +272,10 @@ Si se cierra la web durante una manga real, las vueltas se recuperan del diario 
 En Carrera → Sesión libre, cada tarjeta tiene un lápiz junto al nombre para elegir cualquier piloto inscrito y otro junto al canal para seleccionar banda/canal o MHz manuales. Elegir otro piloto conserva el canal del puesto; si ya está activo, se intercambian ambos pilotos manteniendo los canales de los puestos. Un canal ocupado por otro piloto activo se rechaza. Los cambios preparan una nueva sesión y conservan los resultados terminados en el historial.
 
 Durante una sesión en curso o una operación USB pendiente, los lápices se desactivan. En modo Evento se utilizan los editores de mangas. Si el ESP32 está conectado, los canales se configuran también en la placa antes de confirmar el cambio.
+
+
+### GWL configurable
+
+Seleccionar Galicia Whoop League carga siempre 4 pilotos por manga, 1 vuelta para clasificar y 2 avances. Los tres valores se pueden editar antes de crear el evento. También se puede elegir si las vueltas de clasificación deben ser consecutivas.
+
+Con 4 pilotos y 2 avances se conserva el cuadro oficial A–D/Winners/Losers, aunque se modifique la puntuación de clasificación. Si se cambia el reparto o el avance se genera una **repesca personalizada**, con mangas de 3 o 4 puestos, grupos incompletos y avances limitados al número de participantes menos uno para asegurar la progresión. La gran final conserva la ventaja de Winners y los puntos de liga se asignan por posición final. El reparto queda cerrado tras la primera salida; clasificación y avances GWL quedan cerrados al crear las finales.

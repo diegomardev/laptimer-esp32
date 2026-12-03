@@ -160,3 +160,8 @@ La medición utiliza una fuente USB sintética ejecutada en el navegador; no mid
 `test/free-pilots.test.mjs` comprueba sustitución por un inscrito inactivo, intercambio de pilotos activos conservando los canales de los puestos, selección por banda/canal y MHz manuales, perfiles de calibración por piloto/frecuencia y rechazo atómico de frecuencias ocupadas o selecciones caducadas.
 
 Interfaz local: dos lápices por tarjeta en sesión libre, intercambio de pilotos, MHz actualizados en el desplegable, mensaje de frecuencia duplicada sin cerrar el editor, traducción al inglés, bloqueo durante la sesión y conservación de la sesión terminada en el historial tras preparar otra con un canal diferente.
+
+
+## GWL configurable · 0.4.3
+
+Se prueban la conservación de capacidad, vueltas de clasificación y avances elegidos, y 48 torneos completos adicionales con combinaciones 3/1, 3/2, 4/1 y 4/3. Cada manga respeta su capacidad y avanza sin duplicar ni perder participantes; los 16 puestos y sus puntos se conservan al recuperar el evento desde JSON. El preset oficial 4/2 mantiene sus cruces originales y admite clasificación por varias vueltas.
