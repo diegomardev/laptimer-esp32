@@ -220,3 +220,9 @@ Comprobado en Chrome con 22 pilotos sintéticos: cuatro rondas de entrenamiento 
 Selector horizontal alineado con los botones, con identificadores únicos por ubicación. La navegación inferior cambia de página y lleva al inicio de sus rondas.
 
 Comprobado en Chrome: botones y selectores a la misma altura (39 px), paginación superior e inferior sincronizada, siguiente/anterior y selector inferior, límites de última página, salto al inicio de las nuevas rondas e inglés. Consola sin errores.
+
+## Cabecera del evento · 0.4.12
+
+Etiquetas superiores alineadas y fila inferior común para inscritos, selector de evento, estado de guardado y exportación. Controles de 44 px y adaptación del resumen a pantallas pequeñas.
+
+Comprobado en Chrome con datos sintéticos: inscritos, selector, estado y botón comparten posición vertical y altura de 44 px, tanto en español/oscuro como en inglés/claro. Consola sin errores.

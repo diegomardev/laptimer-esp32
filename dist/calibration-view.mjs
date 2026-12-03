@@ -1,6 +1,6 @@
 import { calibrationKey,validThresholds,SignalGate,clampThreshold } from './calibration.mjs?v=20261202-usb';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize,translate } from './i18n.mjs?v=20261203-groups3';
+import { localize,translate } from './i18n.mjs?v=20261203-groups4';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){

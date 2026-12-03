@@ -188,3 +188,13 @@ html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:
 .heat-round-picker select{min-width:110px;min-height:39px;height:39px;padding:8px 10px}
 .event-round-footer{display:flex;justify-content:flex-end;margin:0 0 24px}
 @media(max-width:720px){.event-round-group{padding:12px}.event-pagination{flex-wrap:wrap}}
+
+.event-top{align-items:flex-end}
+.event-summary{display:flex;flex-direction:column;gap:8px}
+.event-top .mini-tag{line-height:16px}
+.event-top .event-summary p{margin:0;min-height:44px;display:flex;align-items:center}
+.event-top>label{margin:0;line-height:16px;gap:8px}
+.event-top>label select{height:44px;min-height:44px}
+.event-top .event-save-state{min-height:44px;display:flex;align-items:center}
+.event-top>.button{min-height:44px;align-self:flex-end}
+@media(max-width:600px){.event-summary{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.event-top .event-summary p{min-height:0}.event-top .event-save-state{flex:1;max-width:none}}

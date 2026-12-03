@@ -1,4 +1,4 @@
-import {phaseRoundPages,heatRoundPage} from './heat-rounds.mjs?v=20261203-groups3';
+import {phaseRoundPages,heatRoundPage} from './heat-rounds.mjs?v=20261203-groups4';
 import {readFixedProgram,applyFixedProgram,restoreProgram,canApplyFixedProgram,canAddFixedHeat} from './fixed-program.mjs?v=20261203-fixed1';
 import {gwlHeatPosition} from './gwl-schedule.mjs?v=20261203-rounds1';
 import {gwlConnections,gwlPilotColor,gwlRoutePath,roundedRoutePath} from './gwl-connections.mjs?v=20261203-corners1';
@@ -7,7 +7,7 @@ import {GWL_DEFAULTS,isGwl,gwlConfirmOrder,gwlStandings,gwlFinalSummary} from '.
 import { DEFAULT_EVENT_RULES,createEvent,addHeat,suggestHeatPilots,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { formatTime,csvCell } from './race.mjs?v=20261203-perf1';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261203-groups3';
+import { localize } from './i18n.mjs?v=20261203-groups4';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
@@ -276,7 +276,7 @@ export class EventView {
     this.stopMapPan();
     const store=this.getStore(),event=this.event();
     const rosterCount=event?.roster.length??this.getPilots().length;
-    this.root.innerHTML=`<div class="event-top"><div><span class="mini-tag">ORGANIZACIÓN DE CARRERA</span><p>${rosterCount} inscritos</p></div><label>Evento guardado<select id="event-select">${store.events.map(e=>`<option data-user-text value="${e.id}" ${event?.id===e.id?'selected':''}>${esc(e.rules.name)}</option>`).join('')||'<option>Sin eventos</option>'}</select></label><span id="event-save-state" class="event-save-state">Guardado automático por paso</span>${event?'<button class="button secondary small" id="event-export">Exportar evento JSON</button>':''}</div><div class="event-tabs">${[['setup','Configuración'],['practice','Entrenamientos'],['qualifying','Clasificación'],['finals','Finales']].map(([tab,label])=>`<button class="${this.tab===tab?'active':''}" data-event-tab="${tab}" ${tab!=='setup'&&!event?'disabled':''}>${label}</button>`).join('')}</div>${this.tab==='setup'||!event?this.setup():this.tab==='practice'?this.heats(event,'practice'):this.tab==='qualifying'?this.ranking(event):this.bracket(event)}${event?this.trashView(event)+this.programEditor(event):''}`;
+    this.root.innerHTML=`<div class="event-top"><div class="event-summary"><span class="mini-tag">ORGANIZACIÓN DE CARRERA</span><p>${rosterCount} inscritos</p></div><label>Evento guardado<select id="event-select">${store.events.map(e=>`<option data-user-text value="${e.id}" ${event?.id===e.id?'selected':''}>${esc(e.rules.name)}</option>`).join('')||'<option>Sin eventos</option>'}</select></label><span id="event-save-state" class="event-save-state">Guardado automático por paso</span>${event?'<button class="button secondary small" id="event-export">Exportar evento JSON</button>':''}</div><div class="event-tabs">${[['setup','Configuración'],['practice','Entrenamientos'],['qualifying','Clasificación'],['finals','Finales']].map(([tab,label])=>`<button class="${this.tab===tab?'active':''}" data-event-tab="${tab}" ${tab!=='setup'&&!event?'disabled':''}>${label}</button>`).join('')}</div>${this.tab==='setup'||!event?this.setup():this.tab==='practice'?this.heats(event,'practice'):this.tab==='qualifying'?this.ranking(event):this.bracket(event)}${event?this.trashView(event)+this.programEditor(event):''}`;
     localize(this.root,this.language());
     const dialog=this.root.querySelector('#heat-program-dialog');if(dialog){dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();this.programDraft=null;this.render();});}
     requestAnimationFrame(()=>this.drawConnections());
