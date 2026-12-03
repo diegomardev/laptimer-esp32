@@ -1,6 +1,6 @@
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-rounds1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-zoom1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-rounds1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261203-rounds1';
@@ -8,17 +8,17 @@ import {workspaceSnapshot} from './board-store.mjs?v=20261203-rounds1';
 import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261203-perf1';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
-import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-rounds1';
+import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
+import { localize, translate } from './i18n.mjs?v=20261203-zoom1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-rounds1';
-import { EventView } from './event-view.mjs?v=20261203-corners1';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-rounds1';
+import { RfView } from './rf-view.mjs?v=20261203-zoom1';
+import { EventView } from './event-view.mjs?v=20261203-zoom1';
+import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-rounds1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-rounds1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-zoom1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-rounds1';
-import { ReviewView } from './review-view.mjs?v=20261203-rounds1';
+import { ReviewView } from './review-view.mjs?v=20261203-zoom1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -823,18 +823,6 @@ const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,
 },getSlots:getSeatChannels,onProgramChange:event=>{
   if(timerMode==='event'&&event.id===eventStore.activeId)syncTimerContext(true);
 },reviewHeat:(event,heat)=>openReview({eventId:event.id,heatId:heat.id,back:'#evento'}),loadHeat:(event,heat)=>{prepareHeat(event,heat);save();location.hash='carrera';}});
-$('#create-demo-race').addEventListener('click',()=>{
-  if(isBusy()){toast('Termina la sesión antes de crear la carrera de demostración.');return;}
-  try{
-    const demo=demoPilots(),next=[...pilots,...demo.filter(p=>!pilots.some(old=>old.id===p.id))];
-    validatePilots(next);
-    const entrants=demo.map(p=>next.find(old=>old.id===p.id));
-    const event=createEvent({name:'Carrera demo · 20 pilotos',capacity:4,practiceHeats:5,qualifyingHeats:20},entrants,getSeatChannels(4),crypto.randomUUID());
-    eventStore.freePilotIds??=pilots.map(p=>p.id);event.demo=true;pilots=next;pilotScope=event.id;eventStore.events.push(event);eventStore.activeId=event.id;lastSelectedEventId=event.id;timerMode='event';eventCursor=null;linkedHeat=null;syncTimerContext();
-    eventView.tab='practice';eventView.page=0;save();renderPilots();eventView.render();location.hash='evento';
-    toast('Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.');
-  }catch(error){toast(error.message);}
-});
 boardSync=new BoardSyncView({device,root:$('#board-storage'),getState:workspaceState,applyState:applyBoardState,getBaseline:()=>boardBaseline,setBaseline:value=>{boardBaseline=value;save();},language:()=>language,notify:toast,onState:()=>renderDevice(),timingActive:()=>isBusy()||Boolean(device.status?.running),beforeWrite:()=>Promise.all([signalArchiveJob,signalArchiveBatch]),preparing:()=>signalArchiveJobs>0||signalArchiveBatchBusy,archiveAvailable:()=>collectSignalSnapshots(workspaceState()).length,onArchiveExisting:async()=>{if(isBusy())throw Error(language==='en'?'Finish the active session first.':'Termina la sesión en curso primero.');await backfillSignalArchive();save();if(device.connected)await boardSync.flush();},onArchiveSessions:count=>{signalArchive=trimSignalArchive({...signalArchive,maxSessions:count});save();boardSync.render();},onArchiveChange:(archive,expected)=>{if(signalArchiveKey(signalArchive)===signalArchiveKey(expected))signalArchive=archive;},onArchiveLimit:limit=>{signalArchive=trimSignalArchive(signalArchive,limit);save();boardSync.render();}});
 boardSync.onResolved=()=>{const port=device.port;if(device.connected)device.disconnect().then(()=>toggleDevice(port));};
 let recovered=false;

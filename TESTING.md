@@ -187,3 +187,8 @@ Se prueban la conservación de capacidad, vueltas de clasificación y avances el
 ## Conexiones del cuadro · 0.4.6
 
 Comprobación local con datos sintéticos: esquinas de ocho píxeles, limitadas por los segmentos cortos, y conexiones que saltan rondas continuando a la altura del piloto cuando hay espacio libre. Las cuatro rutas desde W3 no suben sobre su fila de origen; giran junto a L6/F1. Se elimina el corredor y el margen superior reservado. Las conexiones evitan recuadros intermedios usando el hueco más cercano. Consola del navegador sin errores.
+
+
+## Zoom y resaltado · 0.4.7
+
+Comprobado en Chrome local con datos sintéticos: vista inicial al 85 %, botones y rueda bajando/subiendo entre 95 % y 79 %, conexiones alineadas con sus filas tras cambiar la escala, y resaltado de una línea pendiente mediante su área de interacción. Consola sin errores. Se retira el bloque para crear carreras demo de Pilotos y canales.

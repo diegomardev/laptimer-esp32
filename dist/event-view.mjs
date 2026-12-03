@@ -5,18 +5,27 @@ import {GWL_DEFAULTS,isGwl,gwlConfirmOrder,gwlStandings,gwlFinalSummary} from '.
 import { DEFAULT_EVENT_RULES,createEvent,addHeat,suggestHeatPilots,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261203-rounds1';
 import { formatTime,csvCell } from './race.mjs?v=20261203-perf1';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261203-rounds1';
+import { localize } from './i18n.mjs?v=20261203-zoom1';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
 export class EventView {
   constructor(options){
-    Object.assign(this,options);this.tab=this.event()?'finals':'setup';this.page=0;this.details=null;this.programDraft=null;
+    Object.assign(this,options);this.tab=this.event()?'finals':'setup';this.page=0;this.details=null;this.programDraft=null;this.bracketZoom=.85;this.zoomFrame=null;this.pendingZoom=null;
     this.root.addEventListener('click',event=>this.click(event));
-    const highlight=event=>{const row=event.target.closest('[data-bracket-pilot]'),id=row?.dataset.bracketPilot;this.root.querySelectorAll('.gwl-route').forEach(line=>line.classList.toggle('route-highlight',Boolean(id&&line.dataset.routePilot===id)));};
+    const highlight=event=>{
+      const active=event.target.closest('.gwl-route'),row=event.target.closest('[data-bracket-pilot]'),id=active?.dataset.routePilot||row?.dataset.bracketPilot,heat=row?.closest('[data-bracket-node]')?.dataset.bracketNode,seat=row?.dataset.bracketSeat;
+      this.root.querySelectorAll('.gwl-route').forEach(line=>line.classList.toggle('route-highlight',Boolean(line===active||id&&line.dataset.routePilot===id||row&&(line.dataset.routeFrom===heat&&line.dataset.routeFromSeat===seat||line.dataset.routeTo===heat&&line.dataset.routeToSeat===seat))));
+    };
     this.root.addEventListener('pointerover',highlight);this.root.addEventListener('focusin',highlight);
     this.root.addEventListener('pointerleave',()=>this.root.querySelectorAll('.route-highlight').forEach(line=>line.classList.remove('route-highlight')));
-
+    this.root.addEventListener('wheel',event=>{
+      if(!event.target.closest('.bracket-scroll')||!event.deltaY)return;
+      event.preventDefault();const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?120:1);
+      this.pendingZoom=Math.max(.3,Math.min(1.6,(this.pendingZoom??this.bracketZoom)*Math.exp(-Math.max(-120,Math.min(120,delta))*.0015)));
+      this.zoomAnchor={x:event.clientX,y:event.clientY};
+      if(!this.zoomFrame)this.zoomFrame=requestAnimationFrame(()=>{this.zoomFrame=null;const value=this.pendingZoom;this.pendingZoom=null;this.setBracketZoom(value,this.zoomAnchor);});
+    },{passive:false});
     this.root.addEventListener('submit',event=>this.submit(event));
     this.root.addEventListener('change',event=>{
       if(event.target.matches('[data-program-slot]')&&this.programDraft){
@@ -40,6 +49,19 @@ export class EventView {
         this.getStore().activeId=event.target.value;this.tab='qualifying';this.page=0;this.changed();this.render();
       }
     });
+  }
+  zoomControls(){return `<div class="bracket-zoom-toolbar"><span>Rueda sobre el mapa para ampliar o reducir</span><div class="bracket-zoom-buttons" role="group" aria-label="Zoom del cuadro"><button class="button secondary small" type="button" data-bracket-zoom="out" aria-label="Reducir cuadro" ${this.bracketZoom<=.3?'disabled':''}>−</button><output data-bracket-zoom-value>${Math.round(this.bracketZoom*100)}%</output><button class="button secondary small" type="button" data-bracket-zoom="in" aria-label="Ampliar cuadro" ${this.bracketZoom>=1.6?'disabled':''}>+</button><button class="button secondary small" type="button" data-bracket-zoom="reset" aria-label="Tamaño original del cuadro">100%</button></div></div>`;}
+  setBracketZoom(value,pointer){
+    const scroller=this.root.querySelector('.bracket-scroll'),arena=scroller?.querySelector('.bracket-arena');if(!arena)return;
+    if(this.zoomFrame){cancelAnimationFrame(this.zoomFrame);this.zoomFrame=null;this.pendingZoom=null;}
+    const next=Math.round(Math.max(.3,Math.min(1.6,value))*10000)/10000;if(next===this.bracketZoom)return;
+    const view=scroller.getBoundingClientRect(),before=arena.getBoundingClientRect(),anchor=pointer??{x:view.left+scroller.clientWidth/2,y:view.top+scroller.clientHeight/2};
+    const x=(anchor.x-before.left)/this.bracketZoom,y=(anchor.y-before.top)/this.bracketZoom;
+    this.bracketZoom=next;arena.style.zoom=String(next);
+    const after=arena.getBoundingClientRect();scroller.scrollLeft+=after.left+x*next-anchor.x;scroller.scrollTop+=after.top+y*next-anchor.y;
+    this.root.querySelector('[data-bracket-zoom-value]').textContent=`${Math.round(next*100)}%`;
+    this.root.querySelector('[data-bracket-zoom="out"]').disabled=next<=.3;this.root.querySelector('[data-bracket-zoom="in"]').disabled=next>=1.6;
+    this.drawConnections();
   }
   event(){return this.getStore().events.find(e=>e.id===this.getStore().activeId);}
   changed(){this.onChange();}
@@ -75,6 +97,7 @@ export class EventView {
     const button=event.target.closest('button');if(!button)return;
     const data=button.dataset,selected=this.event();
     try{
+      if(data.bracketZoom){this.setBracketZoom(data.bracketZoom==='reset'?1:this.bracketZoom+(data.bracketZoom==='in'?.1:-.1));return;}
       if(data.eventTab){this.tab=data.eventTab;this.page=0;this.render();return;}
       if(data.eventPage){this.page+=Number(data.eventPage);this.render();return;}
       if(button.id==='event-export'&&selected){this.download(JSON.stringify({schema:1,event:selected},null,2),'laptimer-evento.json','application/json');return;}
@@ -205,12 +228,12 @@ export class EventView {
     if(isGwl(event))return this.gwlBracket(event);
     const stages=bracketPreview(event);
     const champion=event.roster.find(p=>p.id===event.champion),selection=finalistSelection(event);
-    return `<div class="event-section-heading"><div><h2>Cuadro de eliminatorias</h2><p class="subtle">Los entrenamientos no afectan a este cuadro.</p></div><div class="event-heat-tools">${event.finals.length?this.editProgramButton(event,'finals'):''}${!event.finals.length?`<button class="button primary" id="event-create-finals" ${selection.unresolvedTie?'disabled':''}>Crear cruces desde clasificación</button>`:''}</div></div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note" ${!event.finals.length&&selection.unresolvedTie?'':'hidden'}>Hay empate en el corte de acceso a finales. Ordena ese empate en Clasificación.</p><p class="event-note">Los primeros avanzan automáticamente al terminar la manga. Solo necesitas intervenir ante empates, tiempos insuficientes o incidencias. En la última final gana el primero en completar las vueltas.</p><div class="bracket-scroll"><div class="bracket-arena"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${finalRoundName(stage)}</h3><div class="bracket-stage-heats">${stage.heats.map((h,i)=>this.heatCard(event,{...h,number:h.number??i+1},stage,stage.actual)).join('')}</div></section>`).join('')}</div></div>`;
+    return `<div class="event-section-heading"><div><h2>Cuadro de eliminatorias</h2><p class="subtle">Los entrenamientos no afectan a este cuadro.</p></div><div class="event-heat-tools">${event.finals.length?this.editProgramButton(event,'finals'):''}${!event.finals.length?`<button class="button primary" id="event-create-finals" ${selection.unresolvedTie?'disabled':''}>Crear cruces desde clasificación</button>`:''}</div></div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note" ${!event.finals.length&&selection.unresolvedTie?'':'hidden'}>Hay empate en el corte de acceso a finales. Ordena ese empate en Clasificación.</p><p class="event-note">Los primeros avanzan automáticamente al terminar la manga. Solo necesitas intervenir ante empates, tiempos insuficientes o incidencias. En la última final gana el primero en completar las vueltas.</p>${this.zoomControls()}<div class="bracket-scroll"><div class="bracket-arena" style="zoom:${this.bracketZoom}"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${finalRoundName(stage)}</h3><div class="bracket-stage-heats">${stage.heats.map((h,i)=>this.heatCard(event,{...h,number:h.number??i+1},stage,stage.actual)).join('')}</div></section>`).join('')}</div></div>`;
   }
   gwlBracket(event){
     const stages=bracketPreview(event),summary=gwlFinalSummary(event),ranking=qualifyingRanking(event),standings=gwlStandings(event,ranking),champion=event.roster.find(p=>p.id===event.champion),selection=finalistSelection(event);
     const laneNames={groups:'Bloques',winners:'Winners',losers:'Repesca · Losers',final:'Gran final'};
-    return `<div class="event-section-heading"><div><h2>Galicia Whoop League · Top 16</h2><p class="subtle">${isCustomGwl(event)?'Repesca personalizada':'Cuadro con repesca'}</p></div>${!event.finals.length?`<button class="button primary" id="event-create-finals" ${selection.unresolvedTie?'disabled':''}>Crear cruces desde clasificación</button>`:''}</div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note">${isCustomGwl(event)?'El número de avances se aplica a cada manga; en grupos incompletos queda limitado para que siempre haya eliminación. Los descartados de Winners pasan a repesca.':'Los dos primeros de cada manga avanzan. En Winners, tercero y cuarto bajan a repesca. En Losers, quedan eliminados.'}</p><div class="gwl-final-summary"><strong>Gran final</strong><span>Winners: 1 victoria · Losers: 2 victorias · Máximo 3 mangas</span>${Object.entries(summary.origins).map(([id,origin])=>`<span data-user-text>${esc(event.roster.find(p=>p.id===id)?.name)} · ${origin==='winners'?'Winners':'Losers'} · ${summary.wins[id]??0} ${this.language()==='en'?'wins':'victorias'} · ${summary.points[id]??0} pts</span>`).join('')}</div>${selection.unresolvedTie&&!event.finals.length?'<p class="event-note">Hay empate en el corte de acceso a finales. Ordena ese empate en Clasificación.</p>':''}<div class="gwl-route-legend"><span class="route-pending">Ruta pendiente</span><span class="route-confirmed">Piloto confirmado</span></div><div class="bracket-scroll"><div class="bracket-arena gwl-arena"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${esc(stage.name)}</h3><div class="gwl-stage-heats">${['groups','winners','losers','final'].filter(lane=>stage.heats.some(h=>h.lane===lane)).map(lane=>`<div class="gwl-lane ${lane}"><h4>${laneNames[lane]}</h4>${stage.heats.filter(h=>h.lane===lane).map(h=>this.heatCard(event,h,stage,stage.actual)).join('')}</div>`).join('')}</div></section>`).join('')}</div></div>${standings.length?`<section class="panel event-ranking"><div class="panel-heading"><h2>Resultado GWL y puntos de liga</h2></div><div class="table-scroll"><table><thead><tr><th>POS.</th><th>PILOTO</th><th>RONDA</th><th>PUNTOS FINAL</th><th>PUNTOS LIGA</th></tr></thead><tbody>${standings.map(r=>`<tr><td>${r.position}</td><td data-user-text>${esc(event.roster.find(p=>p.id===r.id)?.name)}</td><td>${r.round}</td><td>${r.finalPoints??'—'}</td><td class="best">${r.points}</td></tr>`).join('')}</tbody></table></div></section>`:''}`;
+    return `<div class="event-section-heading"><div><h2>Galicia Whoop League · Top 16</h2><p class="subtle">${isCustomGwl(event)?'Repesca personalizada':'Cuadro con repesca'}</p></div>${!event.finals.length?`<button class="button primary" id="event-create-finals" ${selection.unresolvedTie?'disabled':''}>Crear cruces desde clasificación</button>`:''}</div>${champion?`<div class="event-champion"><span>GANADOR DEL EVENTO</span><strong data-user-text>${esc(champion.name)}</strong></div>`:''}<p class="event-note">${isCustomGwl(event)?'El número de avances se aplica a cada manga; en grupos incompletos queda limitado para que siempre haya eliminación. Los descartados de Winners pasan a repesca.':'Los dos primeros de cada manga avanzan. En Winners, tercero y cuarto bajan a repesca. En Losers, quedan eliminados.'}</p><div class="gwl-final-summary"><strong>Gran final</strong><span>Winners: 1 victoria · Losers: 2 victorias · Máximo 3 mangas</span>${Object.entries(summary.origins).map(([id,origin])=>`<span data-user-text>${esc(event.roster.find(p=>p.id===id)?.name)} · ${origin==='winners'?'Winners':'Losers'} · ${summary.wins[id]??0} ${this.language()==='en'?'wins':'victorias'} · ${summary.points[id]??0} pts</span>`).join('')}</div>${selection.unresolvedTie&&!event.finals.length?'<p class="event-note">Hay empate en el corte de acceso a finales. Ordena ese empate en Clasificación.</p>':''}<div class="gwl-route-legend"><span class="route-pending">Ruta pendiente</span><span class="route-confirmed">Piloto confirmado</span></div>${this.zoomControls()}<div class="bracket-scroll"><div class="bracket-arena gwl-arena" style="zoom:${this.bracketZoom}"><svg class="bracket-lines" aria-hidden="true"></svg>${stages.map(stage=>`<section class="bracket-stage"><h3>${esc(stage.name)}</h3><div class="gwl-stage-heats">${['groups','winners','losers','final'].filter(lane=>stage.heats.some(h=>h.lane===lane)).map(lane=>`<div class="gwl-lane ${lane}"><h4>${laneNames[lane]}</h4>${stage.heats.filter(h=>h.lane===lane).map(h=>this.heatCard(event,h,stage,stage.actual)).join('')}</div>`).join('')}</div></section>`).join('')}</div></div>${standings.length?`<section class="panel event-ranking"><div class="panel-heading"><h2>Resultado GWL y puntos de liga</h2></div><div class="table-scroll"><table><thead><tr><th>POS.</th><th>PILOTO</th><th>RONDA</th><th>PUNTOS FINAL</th><th>PUNTOS LIGA</th></tr></thead><tbody>${standings.map(r=>`<tr><td>${r.position}</td><td data-user-text>${esc(event.roster.find(p=>p.id===r.id)?.name)}</td><td>${r.round}</td><td>${r.finalPoints??'—'}</td><td class="best">${r.points}</td></tr>`).join('')}</tbody></table></div></section>`:''}`;
   }
   trashView(event){
     const records=event.deletedHeats??[];if(!records.length)return '';
@@ -226,35 +249,36 @@ export class EventView {
   }
   drawConnections(){
     const arena=this.root.querySelector('.bracket-arena');if(!arena||this.root.hidden)return;
-    const svg=arena.querySelector('svg'),bounds=arena.getBoundingClientRect(),columns=[...arena.querySelectorAll('.bracket-stage')];
+    const svg=arena.querySelector('svg'),actual=arena.getBoundingClientRect(),scale=this.bracketZoom,bounds={left:actual.left/scale,top:actual.top/scale},columns=[...arena.querySelectorAll('.bracket-stage')];
+    const rect=node=>{const r=node.getBoundingClientRect();return {left:r.left/scale,right:r.right/scale,top:r.top/scale,bottom:r.bottom/scale,height:r.height/scale};};
     svg.setAttribute('width',arena.scrollWidth);svg.setAttribute('height',arena.scrollHeight);
     const event=this.event(),stages=bracketPreview(event),paths=[];
     if(isGwl(event)){
       const nodes=new Map([...arena.querySelectorAll('[data-bracket-node]')].map(n=>[n.dataset.bracketNode,n]));
       const routes=gwlConnections(event,stages),tracks=new Map();
-      const obstacles=[...arena.querySelectorAll('[data-bracket-node],.bracket-stage h3,.gwl-lane h4')].map(node=>{const r=node.getBoundingClientRect();return {id:node.dataset.bracketNode,left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
+      const obstacles=[...arena.querySelectorAll('[data-bracket-node],.bracket-stage h3,.gwl-lane h4')].map(node=>{const r=rect(node);return {id:node.dataset.bracketNode,left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
       for(const route of routes){
         const source=nodes.get(route.from),target=nodes.get(route.to);if(!source||!target)continue;
         const sourceRows=[...source.querySelectorAll('[data-bracket-seat]')],targetRows=[...target.querySelectorAll('[data-bracket-seat]')];
         const fromRow=route.pilotId?sourceRows.find(r=>r.dataset.bracketPilot===route.pilotId):route.fromSeat!==undefined?sourceRows.find(r=>Number(r.dataset.bracketSeat)===route.fromSeat):sourceRows.find(r=>Number(r.dataset.bracketPlace)===route.fromPlace);
         const toRow=targetRows.find(r=>Number(r.dataset.bracketSeat)===route.toSeat);if(!fromRow||!toRow)continue;
-        const from=fromRow.getBoundingClientRect(),to=toRow.getBoundingClientRect(),fromCard=source.getBoundingClientRect(),toCard=target.getBoundingClientRect();
+        const from=rect(fromRow),to=rect(toRow),fromCard=rect(source),toCard=rect(target);
         const x1=fromCard.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=toCard.left-bounds.left,y2=to.top+to.height/2-bounds.top;
         const key=route.fromStage,track=tracks.get(key)??0;tracks.set(key,track+1);
         const long=route.toStage-route.fromStage>1,d=gwlRoutePath({x1,y1,x2,y2,track,long,gap:170,obstacles:obstacles.filter(r=>r.id!==route.from&&r.id!==route.to)});
         const name=event.roster.find(p=>p.id===route.pilotId)?.name,label=route.confirmed?'Piloto confirmado':'Ruta pendiente';
-        paths.push(`<g class="gwl-route ${route.confirmed?'confirmed':'pending'}" style="--route-color:${route.color}" data-route-pilot="${esc(route.pilotId??'')}" data-route-from="${esc(route.from)}" data-route-to="${esc(route.to)}"><title>${esc(name??`${route.fromPlace}.º ${route.fromCode}`)} · ${route.fromCode} → ${route.toCode} · ${this.language()==='en'?(route.confirmed?'Confirmed pilot':'Pending route'):label}</title><path class="gwl-link" d="${d}"/><circle cx="${x1}" cy="${y1}" r="3"/><circle cx="${x2}" cy="${y2}" r="3"/></g>`);
+        paths.push(`<g class="gwl-route ${route.confirmed?'confirmed':'pending'}" style="--route-color:${route.color}" data-route-pilot="${esc(route.pilotId??'')}" data-route-from="${esc(route.from)}" data-route-to="${esc(route.to)}" data-route-from-seat="${fromRow.dataset.bracketSeat}" data-route-to-seat="${toRow.dataset.bracketSeat}"><title>${esc(name??`${route.fromPlace}.º ${route.fromCode}`)} · ${route.fromCode} → ${route.toCode} · ${this.language()==='en'?(route.confirmed?'Confirmed pilot':'Pending route'):label}</title><path class="gwl-link" d="${d}"/><path class="gwl-route-hit" d="${d}"/><circle cx="${x1}" cy="${y1}" r="3"/><circle cx="${x2}" cy="${y2}" r="3"/></g>`);
       }
       svg.innerHTML=paths.join('');return;
     }
     columns.slice(0,-1).forEach((column,index)=>{
       const sources=[...column.querySelectorAll('[data-bracket-node]')],targets=[...columns[index+1].querySelectorAll('[data-bracket-node]')];
       sources.forEach((source,i)=>{
-        const from=source.getBoundingClientRect(),heat=stages[index].heats[i];
+        const from=rect(source),heat=stages[index].heats[i];
         let targetIndices=[];
         if(stages[index+1].actual)stages[index+1].heats.forEach((target,j)=>{if(heat.advancers?.some(id=>target.pilotIds.includes(id)))targetIndices.push(j);});
         else stages[index+1].heats.forEach((target,j)=>{if(target.sourceHeatIds?.includes(heat.id))targetIndices.push(j);});
-        for(const j of targetIndices){const to=targets[j].getBoundingClientRect(),x1=from.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=to.left-bounds.left,y2=to.top+to.height/2-bounds.top,mid=(x1+x2)/2;paths.push(`<path d="${roundedRoutePath([[x1,y1],[mid,y1],[mid,y2],[x2,y2]])}"/>`);}
+        for(const j of targetIndices){const to=rect(targets[j]),x1=from.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=to.left-bounds.left,y2=to.top+to.height/2-bounds.top,mid=(x1+x2)/2;paths.push(`<path d="${roundedRoutePath([[x1,y1],[mid,y1],[mid,y2],[x2,y2]])}"/>`);}
       });
     });
     svg.innerHTML=paths.join('');

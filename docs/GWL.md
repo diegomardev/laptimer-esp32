@@ -2,6 +2,8 @@
 
 En **Evento → Configuración → Formato de finales** se puede elegir eliminación simple o GWL. Al seleccionar GWL se cargan cuatro puestos, una vuelta para clasificar y dos avances por manga. Estos tres valores son editables; siguen accediendo los 16 mejores de la clasificación configurada. El número de vueltas de las finales sigue siendo configurable.
 
+El cuadro empieza al 85 % y permite ampliar/reducir con los botones o la rueda sobre el mapa. El zoom mantiene el punto bajo el cursor y las conexiones alineadas con los puestos; fuera del mapa la rueda desplaza la página. Las rutas pendientes también se resaltan al pasar el ratón directamente sobre sus líneas.
+
 El cuadro separa las columnas para dejar espacio a las rutas de cada puesto. Las líneas discontinuas muestran destinos pendientes; al confirmar el resultado se convierten en líneas continuas que conectan la fila del piloto con su puesto de destino, incluso al ordenar por llegada o corregir una parrilla. Cada piloto mantiene su color durante el cuadro. Al pasar el ratón sobre su fila se resaltan sus rutas. Las esquinas tienen un redondeo suave. Las conexiones que saltan rondas continúan rectas por el espacio libre y giran junto al destino; si encuentran un recuadro, usan el hueco libre más cercano. El comportamiento sirve también para eventos guardados anteriormente y cuadros personalizados.
 
 ## Entrenamientos y clasificación por rondas

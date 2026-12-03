@@ -1,4 +1,6 @@
 const pairs = [
+ ['Rueda sobre el mapa para ampliar o reducir','Use the mouse wheel over the bracket to zoom'],
+ ['Zoom del cuadro','Bracket zoom'],['Reducir cuadro','Zoom out'],['Ampliar cuadro','Zoom in'],['Tamaño original del cuadro','Original bracket size'],
  ['Fase de mangas no válida.','Invalid heat phase.'],
  ['Se continúa la ronda con los pilotos que todavía no tienen salida, variando grupos y canales. Puedes cambiar la propuesta antes de guardar.','The round continues with pilots who have not yet been assigned a start, varying groups and channels. You can edit the proposal before saving.'],
  ['GWL: una salida por piloto en cada ronda, variando grupos y canales. Se conserva el orden de canales configurado para los puestos. Las cantidades indicadas siguen siendo mangas totales; una ronda completa contiene todas las salidas de los inscritos.','GWL: one start per pilot each round, varying groups and channels. The configured seat channel order is preserved. The configured counts remain total heats; a full round includes all entrants’ starts.'],

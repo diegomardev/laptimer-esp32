@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.6 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.7 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -145,8 +145,6 @@ Al completar una manga, sus pilotos se muestran en orden de resultado, con posic
 Cada manga tiene un **lápiz a la izquierda de la papelera**. Las mangas pendientes se pueden editar individualmente aunque ya hayan volado otras de la fase. En el lápiz de una manga de finales puedes elegir **cualquier inscrito del evento**, aunque no haya avanzado automáticamente, para corregir un error. Se mantiene el número de participantes. Si el elegido está en otra manga pendiente de la ronda, ambos pilotos se intercambian; los resultados de mangas ya disputadas se conservan. En una ronda prevista, si el piloto añadido consigue después otra plaza automática, esa plaza se intercambia con el piloto sustituido para evitar duplicados. Las mangas con tiempos ofrecen **Cambiar pilotos y repetir manga**, que archiva el intento antes de editar su parrilla; los tiempos anteriores no se reasignan a otros pilotos. Las fases cerradas siguen protegidas.
 
 En Entrenamientos, Clasificación o una fase de Finales, pulsa **Editar mangas y orden** antes de la primera salida de esa fase. Los desplegables cambian los pilotos de cada manga y su puesto/canal. **Mover antes / Mover después** cambia el orden de las salidas. Los puestos vacíos se eliminan al guardar, con los ocupados en el mismo orden. No se permite repetir un piloto dentro de la misma manga; en finales deben permanecer todos los clasificados exactamente una vez en esa fase. Una fase con tiempos o intentos archivados conserva su programa.
-
-En **Pilotos → Crear carrera demo · 20 pilotos** se añaden 20 inscritos ficticios y se crea un evento exclusivo para ellos con 5 mangas de entrenamiento y 20 de clasificación, cuatro pilotos por manga. Los pilotos y eventos existentes se conservan. Volver a pulsarlo crea otro evento reutilizando los mismos pilotos demo, sin duplicarlos en la lista. Carga una manga en el cronómetro para ver sus pasos automáticos o simularlos manualmente.
 
 **+ Añadir manga**, junto a **Editar mangas y orden** en Entrenamientos y Clasificación, abre un editor para elegir pilotos y puestos de una nueva salida. En eliminación simple propone quienes tengan menos mangas asignadas en esa fase y, en empate, los que llevan más mangas sin aparecer. En GWL completa la ronda con los pilotos aún no asignados y, cuando todos tienen salida, comienza otra ronda variando compañeros y puestos. Los nuevos inscritos reciben prioridad. La selección se puede cambiar manualmente. Permite grupos incompletos y añadir mangas entre salidas sin alterar tiempos anteriores. La clasificación ya cerrada para finales permanece protegida. Al guardar se muestra la página de la manga añadida.
 
