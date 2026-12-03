@@ -841,7 +841,8 @@ if(saved.activeSession?.snapshot){
 for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running'){heat.status='interrupted';recovered=true;}
 let advancementMigrated=false;
 for(const event of eventStore.events)advancementMigrated=syncAutomaticAdvancers(event)||advancementMigrated;
-syncTimerContext();
+// The saved cursor restores the selection, but the initial Race still contains free-session pilots.
+syncTimerContext(true);
 renderPilots();renderRace();renderHistory();renderSettings();eventView.render();navigate();
 applyPreferences();renderDevice();boardSync?.render();
 if(signalRestore.warnings.length)toast(language==='en'?'Some archived waveforms could not be read.':'Algunas señales archivadas no se pudieron leer.');

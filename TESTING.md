@@ -236,3 +236,7 @@ Comprobado en Chrome con datos sintéticos: apertura nativa con entrada real, al
 ## Barrido RF manual · 0.4.15
 
 La conexión desactiva la emisión del espectro antes de sincronizar el evento y el analizador queda detenido. La configuración de canales no habilita el espectro por defecto; el inicio manual lo solicita explícitamente. Las pruebas USB verifican los comandos al conectar, configurar, iniciar el barrido y comenzar una manga. La vista ignora espectros hasta el inicio manual.
+
+## Restauración de la manga seleccionada · 0.4.16
+
+Al arrancar se reconstruye explícitamente el contexto de la manga guardada. Un cursor de evento restaurado no implica que la instancia inicial del cronómetro ya contenga sus pilotos. Las sesiones interrumpidas siguen restaurándose antes de sincronizar el contexto y los resultados guardados no se sustituyen por una manga vacía.
