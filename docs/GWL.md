@@ -4,6 +4,12 @@ En **Evento → Configuración → Formato de finales** se puede elegir eliminac
 
 El cuadro separa las columnas para dejar espacio a las rutas de cada puesto. Las líneas discontinuas muestran destinos pendientes; al confirmar el resultado se convierten en líneas continuas que conectan la fila del piloto con su puesto de destino, incluso al ordenar por llegada o corregir una parrilla. Cada piloto mantiene su color durante el cuadro. Al pasar el ratón sobre su fila se resaltan sus rutas. Las conexiones que saltan rondas pasan por un corredor superior. El comportamiento sirve también para eventos guardados anteriormente y cuadros personalizados.
 
+## Entrenamientos y clasificación por rondas
+
+El programa nuevo adapta el patrón de los ejemplos de Marín a los inscritos del evento: cada ronda completa incluye una salida de cada piloto. Los grupos se equilibran según la capacidad, por ejemplo, 22 inscritos a cuatro puestos generan seis mangas de 4, 4, 4, 4, 3 y 3 pilotos. Las siguientes rondas buscan variar compañeros y puestos, reduciendo repeticiones. El reparto prioriza los pilotos pendientes y busca reducir los compañeros y puestos repetidos.
+
+Los canales siguen el orden configurado en los puestos del evento; no se fija ninguna combinación de frecuencias por ser GWL. Al cambiar de puesto, el piloto usa el canal de ese puesto. Los campos de configuración siguen indicando **mangas totales**, no rondas. Si el total termina a mitad de ronda, **Añadir manga** continúa con los inscritos pendientes antes de iniciar la siguiente. La propuesta se puede editar. Las tarjetas muestran ronda y grupo, y los programas ya guardados se conservan; el nuevo reparto se usa para programas nuevos y salidas adicionales.
+
 ## Parrillas y cruces
 
 Se utiliza el orden de puestos del cuadro GWL facilitado para este proyecto:

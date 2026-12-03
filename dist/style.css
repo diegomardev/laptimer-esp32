@@ -160,3 +160,5 @@ html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:
 .event-seat-channel input,.event-seat-channel select{width:100%;min-width:0}
 @media(max-width:1000px){.event-seat-channels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.event-seat-channels{grid-template-columns:1fr}.pilot-scope-toolbar>label{max-width:none;width:100%}.event-roster-editor .pilot-edit-row{grid-template-columns:24px minmax(100px,1fr) auto}}
+
+.heat-round-label{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:6px;white-space:nowrap}

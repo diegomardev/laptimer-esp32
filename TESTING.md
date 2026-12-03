@@ -173,3 +173,12 @@ Se prueban la conservación de capacidad, vueltas de clasificación y avances el
 - `test/gwl-connections.test.mjs`: rutas por puesto del cuadro oficial, actualización por identidad tras un resultado con orden invertido, eventos guardados sin metadatos nuevos, sustituciones manuales y cuadro de tres puestos/un avance.
 - Chrome local con datos sintéticos: añadir manga de tres pilotos, selector libre/evento, importar un piloto, exportar la lista, modificar nombre y recuperarlo al recargar, cambiar canal de un puesto sin alterar sesión libre, volver al cronómetro con nombres/canales correctos, 16 rutas confirmadas al terminar los bloques, temas claro/oscuro e inglés. Consola sin errores en las vistas probadas.
 - Se mantiene el firmware 0.3.0. No se conectó ni flasheó una placa para estas pruebas de interfaz.
+
+
+## Rondas GWL adaptadas al número de inscritos · 0.4.5
+
+- `test/gwl-schedule.test.mjs`: 18 casos con 16, 17, 20, 22, 23 y 32 inscritos a tres/cuatro puestos; cada piloto aparece una vez por ronda completa, grupos equilibrados y compañeros diferentes entre rondas. También se comprueban 24 entrenamientos/60 clasificaciones para 22 pilotos, continuación de rondas parciales, prioridades de nuevos inscritos, eventos antiguos, reordenación manual y extensión desde configuración.
+- Se preservan canales y frecuencias personalizados en su orden original. La generación no contiene nombres ni parrillas fijas de los documentos de ejemplo. Las propuestas se calculan antes de guardar y no alteran resultados existentes.
+- El firmware permanece en 0.3.0; esta actualización no requiere flashear.
+
+- Chrome local: evento GWL de 21 inscritos, dos rondas completas, tarjetas con ronda/grupo, y manga adicional de ronda 3. Se conservaron R2/R3/R5/R7 en su orden configurado, con consola sin errores y etiquetas en español e inglés.

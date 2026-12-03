@@ -1,3 +1,4 @@
+import {suggestGwlHeat,gwlPhaseProgram} from './gwl-schedule.mjs?v=20261203-rounds1';
 import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261203-ui1';
 // Event organization is independent of the receiver's simultaneous seat count.
 export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,finalLaps:3,finalists:0,seeding:'columns',finalFormat:'single' };
@@ -18,7 +19,7 @@ export function seededGroups(ids,capacity,mode='columns') {
   }
   return groups;
 }
-export function createEvent(rules,roster,slots,id) {
+export function createEvent(rules,roster,slots,id,{program=true}={}) {
   const config=normalizeFinalRules({...DEFAULT_EVENT_RULES,...rules});
   if(isGwl({rules:config})&&roster.length<16)throw new Error('El formato GWL necesita al menos 16 pilotos inscritos.');
   if(!config.name?.trim()||!roster.length||roster.length>128||new Set(roster.map(p=>p.id)).size!==roster.length)throw new Error('Revisa el nombre y la lista de inscritos.');
@@ -26,7 +27,9 @@ export function createEvent(rules,roster,slots,id) {
   if(slots.length<config.capacity||new Set(slots.slice(0,config.capacity).map(s=>s.frequency)).size!==config.capacity)throw new Error('Configura suficientes canales diferentes para los puestos.');
   const groups=balancedGroups(roster.map(p=>p.id),config.capacity);
   const make=(phase,count)=>Array.from({length:count},(_,i)=>({id:`${id}-${phase}-${i+1}`,phase,number:i+1,pilotIds:[...groups[i%groups.length]],status:'pending',result:null,attempts:[]}));
-  return {schema:1,id,createdAt:new Date().toISOString(),rules:config,roster:roster.map(p=>({...p,enabled:false})),slots:slots.slice(0,config.capacity).map(s=>({...s})),practice:make('practice',config.practiceHeats),qualifying:make('qualifying',config.qualifyingHeats),finals:[],seedOrder:null};
+  const event={schema:1,id,createdAt:new Date().toISOString(),rules:config,roster:roster.map(p=>({...p,enabled:false})),slots:slots.slice(0,config.capacity).map(s=>({...s})),practice:[],qualifying:[],finals:[],seedOrder:null};
+  if(program)for(const [phase,count]of [['practice',config.practiceHeats],['qualifying',config.qualifyingHeats]])event[phase]=isGwl(event)?gwlPhaseProgram(event,phase,count):make(phase,count);
+  return event;
 }
 export function allHeats(event) {return [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)];}
 export function findHeat(event,id){return allHeats(event).find(h=>h.id===id);}
@@ -95,6 +98,7 @@ export function updateHeatProgram(event,phase,draft,stageIndex=event.finals.leng
 // pending heats. Ties rotate toward the pilots whose last assignment is oldest.
 export function suggestHeatPilots(event,phase){
  if(!['practice','qualifying'].includes(phase))throw Error('Solo se pueden añadir mangas de entrenamiento o clasificación.');
+ if(isGwl(event))return suggestGwlHeat(event,phase).pilotIds;
  const assigned=new Map(event.roster.map((p,order)=>[p.id,{id:p.id,count:0,last:-1,order}]));
  event[phase].forEach((heat,index)=>{for(const id of heat.pilotIds){const p=assigned.get(id);if(p){p.count++;p.last=index;}}});
  return [...assigned.values()].sort((a,b)=>a.count-b.count||a.last-b.last||a.order-b.order).slice(0,event.rules.capacity).map(p=>p.id);
@@ -109,7 +113,8 @@ export function addHeat(event,phase,ids,id){
  const pilotIds=ids.filter(Boolean);
  if(!pilotIds.length||pilotIds.length>event.rules.capacity||new Set(pilotIds).size!==pilotIds.length||pilotIds.some(id=>!event.roster.some(p=>p.id===id)))throw Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
  if(typeof id!=='string'||!id||allHeats(event).some(h=>h.id===id)||event.deletedHeats?.some(r=>r.heat.id===id))throw Error('Identificador de manga no válido.');
- const heat={id,phase,number:heats.length+1,pilotIds:[...pilotIds],status:'pending',result:null,attempts:[]};
+ const schedule=isGwl(event)?suggestGwlHeat(event,phase):{};
+ const heat={...schedule,id,phase,number:heats.length+1,pilotIds:[...pilotIds],status:'pending',result:null,attempts:[]};
  heats.push(heat);event.rules[phase==='practice'?'practiceHeats':'qualifyingHeats']=heats.length;return heat;
 }
 
@@ -348,16 +353,16 @@ export function updateEventRules(event,patch,slots=event.slots){
   if(locks.program&&different(['capacity','practiceHeats','qualifyingHeats']))throw new Error('El reparto y el número de mangas quedan fijos después de la primera salida.');
   if(locks.qualifying&&different(['lapCount','consecutive','finalists','seeding','finalFormat',...(isGwl(event)?['advance']:[])]))throw new Error('La puntuación y el acceso a finales quedan fijos al crear las finales.');
   if(locks.finals&&different(['finalLaps','advance']))throw new Error('Los ajustes de esta fase de finales quedan fijos después de su primera salida.');
-  const generated=createEvent(rules,event.roster,slots,event.id),capacityChanged=rules.capacity!==current.capacity;
+  const generated=createEvent(rules,event.roster,slots,event.id,{program:false}),capacityChanged=rules.capacity!==current.capacity,resetProgram=capacityChanged||!locks.program&&different(['finalFormat']);
   let deleted=[...(event.deletedHeats??[])];const used=new Set([...allHeats(event),...deleted.map(r=>r.heat)].map(h=>h.id));
   const resize=(phase,count)=>{
-    const old=event[phase==='practice'?'practice':'qualifying'],keep=capacityChanged?[]:old.slice(0,count),removed=old.slice(keep.length);
+    const old=event[phase==='practice'?'practice':'qualifying'],keep=resetProgram?[]:old.slice(0,count),removed=old.slice(keep.length);
     for(const [i,heat]of removed.entries())deleted.push({heat,phase,stageIndex:null,index:keep.length+i,deletedAt:new Date().toISOString()});
-    const fresh=generated[phase==='practice'?'practice':'qualifying'];
-    for(let i=keep.length;i<count;i++){const heat=fresh[i];let id=heat.id,n=1;while(used.has(id))id=heat.id+'-config-'+n++;heat.id=id;used.add(id);keep.push(heat);}
+    const groups=balancedGroups(event.roster.map(p=>p.id),rules.capacity);
+    for(let i=keep.length;i<count;i++){const proposed=isGwl(generated)?suggestGwlHeat({...generated,[phase]:keep},phase):{pilotIds:[...groups[i%groups.length]]},heat={id:`${event.id}-${phase}-${i+1}`,phase,number:i+1,...proposed,status:'pending',result:null,attempts:[]};let id=heat.id,n=1;while(used.has(id))id=heat.id+'-config-'+n++;heat.id=id;used.add(id);keep.push(heat);}
     return keep;
   };
-  const practice=different(['capacity','practiceHeats'])?resize('practice',rules.practiceHeats):event.practice,qualifying=different(['capacity','qualifyingHeats'])?resize('qualifying',rules.qualifyingHeats):event.qualifying;
+  const practice=resetProgram||different(['practiceHeats'])?resize('practice',rules.practiceHeats):event.practice,qualifying=resetProgram||different(['qualifyingHeats'])?resize('qualifying',rules.qualifyingHeats):event.qualifying;
   for(const stage of event.finals){stage.advance??=current.advance;stage.finalLaps??=current.finalLaps;}
   event.rules=rules;event.practice=practice;event.qualifying=qualifying;event.deletedHeats=deleted;if(capacityChanged)event.slots=generated.slots;
   if(event.finals.length){const latest=event.finals.at(-1);if(!locks.finals){latest.advance=rules.advance;latest.finalLaps=rules.finalLaps;}}

@@ -1,4 +1,7 @@
 const pairs = [
+ ['Fase de mangas no válida.','Invalid heat phase.'],
+ ['Se continúa la ronda con los pilotos que todavía no tienen salida, variando grupos y canales. Puedes cambiar la propuesta antes de guardar.','The round continues with pilots who have not yet been assigned a start, varying groups and channels. You can edit the proposal before saving.'],
+ ['GWL: una salida por piloto en cada ronda, variando grupos y canales. Se conserva el orden de canales configurado para los puestos. Las cantidades indicadas siguen siendo mangas totales; una ronda completa contiene todas las salidas de los inscritos.','GWL: one start per pilot each round, varying groups and channels. The configured seat channel order is preserved. The configured counts remain total heats; a full round includes all entrants’ starts.'],
  ['Se proponen los pilotos con menos mangas asignadas en esta fase. Puedes cambiar la selección antes de guardar.','Pilots with the fewest assigned heats in this phase are proposed. You can change the selection before saving.'],
  ['La lista de sesión libre no es válida.','The free-session pilot list is invalid.'],
  ["Ruta pendiente", "Pending route"],
