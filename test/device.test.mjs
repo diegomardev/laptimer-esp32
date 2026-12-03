@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {StreamParser,encodeFrame} from '../dist/usb-parser.mjs';
-import {deviceRace} from '../dist/device-session.mjs';
+import {deviceRace,shouldRecoverDeviceSession} from '../dist/device-session.mjs';
 import {Race,raceCsv} from '../dist/race.mjs';
 import {UsbDevice,normalizedRssi} from '../dist/usb-device.mjs';
 const base={boot:7,session:11,at:0,lap_ms:0,count:0,level:0,manual:0,value:0,extra:0};
@@ -20,3 +20,19 @@ Object.defineProperty(globalThis,'navigator',{value:{serial:{async requestPort()
 const telemetry=new Uint8Array(59),tv=new DataView(telemetry.buffer);tv.setUint32(12,50000,true);tv.setUint32(46,14500,true);tv.setUint8(58,1);
 const usb=new UsbDevice({onEvent:e=>events.push(e),onFrame:(type,data)=>frames.push([type,data])});await usb.connect();assert.ok(commands.includes('SPEC 0 256 40000000 MAX'));assert.ok(!commands.includes('SPEC 4 256 40000000 MAX'));const beforeConfigure=commands.length;await usb.configure([{frequency:5658,enter:72,exit:56}]);await usb.journal();controller.enqueue(encodeFrame(3,telemetry));await new Promise(resolve=>setTimeout(resolve,0));assert.equal(usb.telemetry.heapFree,14500);assert.equal(usb.telemetry.rotationHz,50);assert.ok(usb.telemetryAt>0);assert.ok(usb.stats.commands>0);assert.equal(usb.stats.timeouts,0);assert.equal(events[0].session,11);assert.ok(frames.some(([type,data])=>type===7&&data.level===70));assert.ok(commands.includes('CHANNELS P1=5658'));assert.ok(commands.slice(beforeConfigure).includes('SPEC 0 256 40000000 MAX'));assert.ok(!commands.slice(beforeConfigure).includes('SPEC 4 256 40000000 MAX'));const beforeManualScan=commands.length;await usb.configure([{frequency:5658,enter:72,exit:56}],{spectrum:true});assert.ok(commands.slice(beforeManualScan).includes('SPEC 4 256 40000000 MAX'));const beforeStart=commands.length;await usb.start(12,[{frequency:5658,enter:72,exit:56}],{mode:'training',durationMs:120000,minLapMs:5000,startMode:'first-pass',targetLaps:3});const startCommands=commands.slice(beforeStart);assert.ok(startCommands.includes('SPEC 0 256 40000000 MAX'));assert.ok(!startCommands.includes('SPEC 4 256 40000000 MAX'));assert.ok(startCommands.indexOf('SPEC 0 256 40000000 MAX')<startCommands.findIndex(c=>c.startsWith('LT START')));assert.ok(startCommands.includes('SCAN START'));await usb.disconnect();assert.equal(usb.connected,false);
 console.log('USB protocol, CRC, partial streams, native recovery, deduplication and source labels passed.');
+
+const binding={boot:7,session:11,webId:'saved',firstSeq:1};
+const finished={...recovered.snapshot(),id:'saved',sessionId:'saved'};
+assert.equal(shouldRecoverDeviceSession(records,binding,[finished]),false);
+// Reviews of an already finished race are authoritative, including lap corrections.
+const reviewed=structuredClone(finished);reviewed.pilots[0].laps=[999];
+assert.equal(shouldRecoverDeviceSession(records,binding,[reviewed]),false);
+assert.equal(shouldRecoverDeviceSession(records,binding,[finished],{active:true}),true);
+assert.equal(shouldRecoverDeviceSession(records,binding,[]),true);
+assert.equal(shouldRecoverDeviceSession(records,binding,[{...finished,reason:'interrupted'}]),true);
+assert.equal(shouldRecoverDeviceSession(records,binding,[{...finished,elapsedMs:1}]),true);
+const interrupted={...partial.snapshot(),id:'saved',sessionId:'saved'};
+assert.equal(shouldRecoverDeviceSession(records.slice(0,4),binding,[interrupted]),false);
+assert.equal(shouldRecoverDeviceSession(records.slice(0,5),binding,[interrupted]),true);
+assert.equal(shouldRecoverDeviceSession(records,binding,[interrupted]),true);
+console.log('Unchanged reconnect preserves archived results and manual reviews; new and active records still recover.');

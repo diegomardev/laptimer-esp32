@@ -298,3 +298,11 @@ errores de consola. Cambio de presentación; sin cambios de firmware ni de datos
 - Lectura tras instalar: los tres binarios coinciden y las regiones de evento y
   registro de vueltas son idénticas byte a byte al respaldo previo. Después de
   reiniciar, LT GAIN? conserva valor 35 / revisión 3 y el modo monitor usa 35.
+
+
+## Conexión sin rearchivado · web 0.4.22
+
+La conexión consulta versiones y recupera datos nuevos. Un STOP ya archivado
+no vuelve a cambiar savedAt, el histórico ni una revisión manual de vueltas.
+Las sesiones activas, ausentes o interrumpidas con registros nuevos siguen
+recuperándose. Pruebas de identidad nativa, STOP, cursor y correcciones manuales.
