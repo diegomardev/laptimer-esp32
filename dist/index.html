@@ -6,7 +6,7 @@
   <meta name="description" content="Laptimer FPV para ESP32-C5. Configura tus pilotos, calibra la señal y prueba carreras con el simulador.">
   <title>Laptimer ESP32 · Cronometraje FPV</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=20261203-audit1">
+  <link rel="stylesheet" href="./style.css?v=20261203-gain1">
   <link rel="stylesheet" href="./widscan-panorama.css?v=20261202-usb">
 </head>
 <body>
@@ -22,7 +22,7 @@
       <a href="#historial" data-page="historial"><span class="nav-icon">▤</span>Historial</a>
       <a href="#ajustes" data-page="ajustes"><span class="nav-icon">⚙</span>Ajustes</a>
     </nav>
-    <div class="sidebar-bottom"><span class="chip-label">ESP32-C5</span><p>Una puerta.<br>Todos tus tiempos.</p><span class="version">PROTOTIPO WEB · v0.4.18</span></div>
+    <div class="sidebar-bottom"><span class="chip-label">ESP32-C5</span><p>Una puerta.<br>Todos tus tiempos.</p><span class="version">PROTOTIPO WEB · v0.4.19</span></div>
   </aside>
   <div class="shell">
     <header class="topbar"><div class="breadcrumb">Laptimer ESP32 <span>/</span> <b id="breadcrumb">Carrera</b></div><div class="top-actions"><span class="connection" role="status">Simulador activo</span><button class="button ghost small" id="board-sync-state" hidden></button><button class="button ghost small" id="recover-device" hidden>Recuperar placa</button><div class="preferences"><button class="preference-button" id="language-toggle" aria-label="Cambiar a inglés" title="Cambiar a inglés">EN</button><button class="preference-button" id="theme-toggle" aria-label="Cambiar a modo claro" title="Cambiar a modo claro">☀</button></div><button class="button ghost small" id="usb-open"><span>⌁</span> Conectar ESP32</button><button class="button ghost small" id="usb-flash">Flashear ESP32</button></div></header>
@@ -52,11 +52,11 @@
       <section id="page-calibracion" class="page" hidden></section>
       <section id="page-historial" class="page" hidden><div class="panel"><div class="panel-heading"><div><h2>Sesiones guardadas</h2><p class="subtle">Últimas 30 sesiones, guardadas en este navegador.</p></div><button class="button secondary small" id="export-history">Exportar JSON</button></div><div id="history-list"></div></div></section>
       <section id="page-ajustes" class="page" hidden><form id="settings-form" class="settings-layout"><section class="panel settings-panel"><div class="panel-heading"><h2>Reglas de sesión</h2></div><div class="form-fields"><label>Modalidad<select name="mode"><option value="training">Entrenamiento libre</option><option value="race">Carrera por tiempo</option></select></label><div class="form-row"><label>Duración de carrera (segundos)<input name="duration" type="number" min="10" max="3600" step="1" required></label><label>Vuelta mínima (segundos)<input name="minLap" type="number" min="0" max="120" step="0.1" required></label></div><label>Inicio del cronometraje individual<select name="startMode"><option value="first-pass">Al primer paso por meta</option><option value="tone">Con la señal de salida</option></select></label><label class="checkbox-label"><input name="voice" type="checkbox"> Anunciar las vueltas por voz</label><p class="subtle">La carrera termina al agotarse el tiempo. Los cambios se aplican al iniciar una nueva sesión.</p><button class="button primary" type="submit">Guardar ajustes</button></div></section><section class="panel hardware-panel"><span class="mini-tag" id="hardware-firmware-label">FIRMWARE INCLUIDO 0.3.1</span><h2>ESP32-C5<br>conectado por USB.</h2><p>Conecta la placa para recibir señal RF y vueltas cronometradas en el ESP32-C5.</p><div class="hardware-fact"><span>Transporte</span><b>USB</b></div><div class="hardware-fact"><span>Vídeo</span><b>Analógico · 5,8 GHz</b></div><div class="hardware-fact"><span>Puestos</span><b>Hasta 8</b></div><div class="hardware-fact"><span>Estado del firmware</span><b id="hardware-firmware-value">USB · 0.3.1</b></div><button class="button secondary" type="button" id="hardware-info">Ver estado de conexión</button><button class="button secondary" type="button" id="use-simulator" hidden>Volver al simulador</button></section><section class="panel" id="board-storage"></section></form></section>
-      <footer><span>LAPTIMER ESP32 <b>/</b> HECHO PARA VOLAR.</span><span>v0.4.18 · USB / Simulador</span></footer>
+      <footer><span>LAPTIMER ESP32 <b>/</b> HECHO PARA VOLAR.</span><span>v0.4.19 · USB / Simulador</span></footer>
     </main>
   </div>
   <dialog id="info-dialog"><button id="dialog-close" class="dialog-close" aria-label="Cerrar">×</button><div class="dialog-symbol">⌁</div><div class="eyebrow">ESP32-C5 / USB</div><h2>La placa toma<br>los tiempos.</h2><p>Conecta el ESP32-C5 con el firmware Laptimer 0.3.1 en Chrome o Edge.</p><p>Pulsa Conectar ESP32 y selecciona USB JTAG/serial debug unit. Los pasos se guardan en la flash; Recuperar placa los importa al historial.</p><div class="dialog-note">El gráfico completo se guarda en el navegador mientras está conectado. Los pasos y los tiempos permanecen también en la placa.</div><button class="button primary" id="dialog-ok">Seguir probando</button></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.mjs?v=20261203-audit1"></script>
+  <script type="module" src="./app.mjs?v=20261203-gain1"></script>
 </body>
 </html>

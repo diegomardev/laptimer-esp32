@@ -3,25 +3,26 @@ import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-fullscreen1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-gain1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261203-audit1';
-import {workspaceSnapshot} from './board-store.mjs?v=20261203-audit1';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261203-gain1';
+import {workspaceSnapshot} from './board-store.mjs?v=20261203-gain1';
 import {FlasherView} from './flasher-view.mjs?v=20261203-audit1';
-import {UsbDevice} from './usb-device.mjs?v=20261203-audit1';
+import {UsbDevice} from './usb-device.mjs?v=20261203-gain1';
+import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261203-gain1';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-fullscreen1';
+import { localize, translate } from './i18n.mjs?v=20261203-gain1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-audit1';
-import { EventView } from './event-view.mjs?v=20261203-fullscreen1';
+import { RfView } from './rf-view.mjs?v=20261203-gain1';
+import { EventView } from './event-view.mjs?v=20261203-gain1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-fullscreen1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-gain1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261203-fullscreen1';
+import { ReviewView } from './review-view.mjs?v=20261203-gain1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -75,6 +76,7 @@ let race = new Race(scopedPilots(pilots,eventStore), settings);
 let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
 let hardwareMode=Boolean(saved.hardwareMode),deviceBusy=false,flashing=false;
+let receiverGain=null,receiverGainView=null;
 const usbReconnect=new UsbReconnect();
 const nativeRecords=new Map(),nativeLevels=new Map();
 let recoveringDevice=false,deviceLastSave=0,lastHeartbeat=0;
@@ -520,6 +522,7 @@ function exportCsv(snapshot) { download(raceCsv(snapshot,language),`laptimer-${s
 
 
 function renderDevice(){
+  receiverGainView?.update();
   for(const button of document.querySelectorAll('[data-free-edit]'))button.disabled=quickEditBlocked();
   const en=language==='en',connected=device.connected;
   $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.1');
@@ -561,6 +564,7 @@ async function toggleDevice(port=null,{automatic=false}={}){
   }
   if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
   if(!status.running)await device.configure(race.pilots,{spectrum:false});else{rfView.pauseForRace();await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
+  await receiverGain.connect({apply:!status.running}).catch(error=>toast(error.message));
   toast('ESP32-C5 conectado. Señal RF real activa.');save();renderRace();
  }catch(error){recoveringDevice=false;if(!automatic)toast(error.message);return error;}finally{deviceBusy=false;renderDevice();}
 }
@@ -622,7 +626,9 @@ function acceptDeviceFrame(type,data){
   if(now()-deviceLastSave>=2000){deviceLastSave=now();checkpointHeat();save();}
  }
 }
-const device=new UsbDevice({onFrame:acceptDeviceFrame,onEvent:acceptDeviceEvent,onState:connected=>{if(!connected&&boardSync?.connected)boardSync.disconnect();renderDevice();},onFault:message=>toast(message)});
+const device=new UsbDevice({onFrame:acceptDeviceFrame,onEvent:acceptDeviceEvent,onState:connected=>{if(!connected){receiverGain?.disconnect();if(boardSync?.connected)boardSync.disconnect();}renderDevice();},onFault:message=>toast(message)});
+receiverGain=new ReceiverGain({device,getSaved:()=>savedReceiverGain(settings),onSaved:value=>{settings.receiverGain=value;save();},onChange:()=>receiverGainView?.update(),blocked:()=>deviceBusy||flashing||Boolean(boardSync?.blocked||boardSync?.busy)});
+receiverGainView=new ReceiverGainView({control:receiverGain,language:()=>language});
 const pagePerformance=new PagePerformance();
 const deviceStatusView=new DeviceStatusView({device,performance:pagePerformance,language:()=>language});
 const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||deviceBusy||boardSync?.busy||signalArchiveJobs>0,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
@@ -724,7 +730,7 @@ $('#pilot-editor').addEventListener('click',e=>{
 });
 $('#settings-form').addEventListener('submit',e=>{
   e.preventDefault();const f=e.currentTarget;
-  settings={mode:f.elements.mode.value,durationMs:Number(f.elements.duration.value)*1000,minLapMs:Number(f.elements.minLap.value)*1000,startMode:f.elements.startMode.value,voice:f.elements.voice.checked};
+  settings={...settings,mode:f.elements.mode.value,durationMs:Number(f.elements.duration.value)*1000,minLapMs:Number(f.elements.minLap.value)*1000,startMode:f.elements.startMode.value,voice:f.elements.voice.checked};
   save();if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}toast(isBusy()?'Ajustes guardados para la siguiente sesión.':'Ajustes guardados.');
 });
 $('#history-list').addEventListener('click',e=>{
@@ -802,7 +808,7 @@ const liveThresholdView=new LiveThresholdView({getSource:pilotSignalSource,langu
 },onCommit:()=>{if(race.status==='running')checkpointHeat();save();},onSave:(id,thresholds)=>{
   const draft={...race.pilots.find(p=>p.id===id),...thresholds},result=saveCalibration(calibrationProfiles,pilots,race.pilots,[draft]);calibrationProfiles=result.profiles;pilots=result.pilots;readyThresholds.delete(`${draft.id}@${draft.frequency}`);save();
 }});
-const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
+const calibrationView=new CalibrationView({root:$('#page-calibracion'),onRendered:()=>receiverGainView.mount($('#page-calibracion [data-receiver-gain]')),getPilots:calibrationPilots,hasProfile:key=>Boolean(calibrationProfiles.entries[key]),color:pilotColor,language:()=>language,busy:isBusy,notify:toast,onSave:drafts=>{
   if(isBusy())throw new Error('Termina la manga antes de guardar umbrales.');
   const result=saveCalibration(calibrationProfiles,pilots,calibrationPilots(),drafts);calibrationProfiles=result.profiles;pilots=result.pilots;for(const p of drafts)readyThresholds.delete(`${p.id}@${p.frequency}`);
   if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}

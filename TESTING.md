@@ -257,3 +257,16 @@ La intención de conexión se conserva solo en la pestaña con sessionStorage y 
 - Bloques de evento anunciados de 192 bytes; la web sigue usando 96 con firmware antiguo. Pruebas de transferencia en ambos tamaños y mitad de comandos para los mismos datos, verificación CRC y límites.
 - Motor de cronometraje y almacén probados bajo AddressSanitizer y UndefinedBehaviorSanitizer.
 - Revisión local en Chrome de Carrera, Evento, Pilotos, Analizador RF, Calibración, Historial y Ajustes; diagnóstico en español e inglés, claro y oscuro, cierre con Escape. Consola sin errores.
+
+
+## Ganancia del receptor · web 0.4.19
+
+- Deslizador solo en Calibración, rango 30–45, paso 1 y valor predeterminado 35.
+- Ajuste con GAIN MANUAL y lectura GAIN? posterior antes de guardar la preferencia.
+  Fallos, confirmación discrepante y desconexión a mitad de comando no guardan un
+  valor supuesto. La reconexión de una manga activa conserva su sensibilidad.
+- La preferencia viaja dentro de settings en la copia del evento. Se comprueba
+  ida y vuelta, compatibilidad con copias antiguas y rechazo de valores inválidos.
+- Revisión local en Chrome: español e inglés, estado desconectado, límites y paso,
+  conservación del control al pausar gráficas y ausencia en el popup de umbrales.
+  Consola sin errores. Veinte archivos de pruebas web y comprobación de sintaxis.

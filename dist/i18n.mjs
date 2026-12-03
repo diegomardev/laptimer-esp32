@@ -1,4 +1,13 @@
 const pairs = [
+ ['Espera a que termine el ajuste de ganancia.','Wait for the gain adjustment to finish.'],
+ ['Conecta el ESP32 para ajustar la ganancia.','Connect the ESP32 to adjust the gain.'],
+ ['La placa no admite esta ganancia.','The board does not support this gain.'],
+ ['La ganancia debe estar entre 30 y 45.','Gain must be between 30 and 45.'],
+ ['Espera a que termine la operación del ESP32.','Wait for the ESP32 operation to finish.'],
+ ['Consulta la ganancia al conectar el ESP32.','Read the gain when connecting the ESP32.'],
+ ['Respuesta de ganancia no válida.','Invalid gain response.'],
+ ['Ganancia no válida.','Invalid gain.'],
+ ['El ESP32 no ha confirmado la ganancia solicitada.','The ESP32 did not confirm the requested gain.'],
  ['Pantalla completa','Fullscreen'],['Salir de pantalla completa','Exit fullscreen'],
  ['Seleccionar rondas','Select rounds'],['Página anterior','Previous page'],['Página siguiente','Next page'],
  ['Seleccionar ronda','Select round'],['Ronda anterior','Previous round'],['Ronda siguiente','Next round'],

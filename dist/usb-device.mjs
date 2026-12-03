@@ -44,6 +44,20 @@ export class UsbDevice{
   if(p.match(line)){this.stats.commands++;this.stats.lastMs=performance.now()-p.startedAt;this.stats.maxMs=Math.max(this.stats.maxMs,this.stats.lastMs);clearTimeout(p.timer);this.pending=null;p.resolve(line);}
  }
  async refresh(){const line=await this.command('LT STATUS',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;return this.status;}
+ async readGain(){
+  const line=await this.command('GAIN?',line=>line.startsWith('GAIN ')),match=/^GAIN (MANUAL|HARDWARE) (\d+) (\d+) (\d+)$/.exec(line);
+  if(!match)throw Error('Respuesta de ganancia no válida.');
+  const [,mode,value,min,max]=match,result={mode,value:Number(value),min:Number(min),max:Number(max)};
+  if(result.min>result.max||result.max>255||result.value<result.min||result.value>result.max)throw Error('Respuesta de ganancia no válida.');
+  return result;
+ }
+ async setGain(value){
+  if(!Number.isInteger(value)||value<0||value>255)throw Error('Ganancia no válida.');
+  await this.command(`GAIN MANUAL ${value}`,line=>line==='OK');
+  const actual=await this.readGain();
+  if(actual.mode!=='MANUAL'||actual.value!==value)throw Error('El ESP32 no ha confirmado la ganancia solicitada.');
+  return actual;
+ }
  async configure(pilots,{spectrum=false}={}){
   if(pilots.some(p=>!Number.isInteger(p.frequency)||p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
   this.channels=pilots.map(p=>({frequency:p.frequency}));

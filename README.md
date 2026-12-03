@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.18 · firmware v0.3.1: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.19 · firmware v0.3.1: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -287,3 +287,18 @@ Al conectar el ESP32, el analizador RF queda detenido. Pulsa **Iniciar barrido**
 Si el ESP32 estaba conectado, al recargar la misma pestaña la web intenta reconectarlo usando el puerto previamente autorizado. **Desconectar ESP32** cancela esa reconexión. Si hay varias placas indistinguibles o el permiso se ha revocado, se usa **Conectar ESP32** para elegir el puerto. El barrido RF continúa siendo manual.
 
 La versión web 0.4.18 evita restaurar señales que ya están completas y abre un diagnóstico en **Ajustes → Ver estado de conexión**, sin cortar el USB. El firmware 0.3.1 mejora la salida en directo de vueltas ante saturación del USB y anuncia bloques de transferencia del evento de 192 bytes. Conserva las particiones, el formato de los registros y el SDK de 0.3.0.
+
+
+### Ganancia del receptor · web 0.4.19
+
+En **Calibración** hay un deslizador de ganancia de **30 a 45**, con pasos de uno
+y valor predeterminado **35**. Afecta a todos los canales. Un valor menor reduce
+la sensibilidad; revisa los umbrales de cada piloto después de cambiarlo.
+
+Al soltar el control se envía el ajuste por USB y se consulta el valor aplicado.
+Solo tras confirmarlo se conserva en la configuración compartida entre navegador
+y placa, con el guardado habitual del evento. Al reconectar sin manga activa se
+aplica el valor guardado (35 si no existe uno). Al recuperar una manga en curso se
+consulta y conserva la ganancia que ya está usando la placa. El control queda
+inhabilitado sin conexión USB. No requiere flashear; con este firmware la web
+aplica la preferencia al conectar, no modifica los valores de arranque de NVS.

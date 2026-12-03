@@ -6,6 +6,11 @@ import {createEvent} from '../dist/event.mjs';
 import {crc32} from '../dist/usb-parser.mjs';
 const roster=demoPilots(),slots=[5658,5732,5806,5880].map(frequency=>({frequency}));
 function state(){const pilots=structuredClone(roster).map((p,i)=>({...p,enabled:i<4}));const event=createEvent({name:'Prueba · ñ 日本',practiceHeats:5,qualifyingHeats:20},pilots,slots,'test');event.createdAt='2026-12-02T00:00:00.000Z';return {pilots,settings:{mode:'training'},eventStore:{schema:1,activeId:event.id,events:[event]},calibrationProfiles:{schema:1,entries:{'demo-1@5658':{pilotId:'demo-1',frequency:5658,enter:74,exit:53}}},timerContext:{mode:'event',cursor:{eventId:'test',heatId:event.practice[0].id}},deviceBinding:null,history:[]};}
+test('receiver gain travels with the workspace, accepts old snapshots and rejects invalid settings',async()=>{
+ const old=state(),before=workspaceHash(old);assert.equal((await decodeWorkspace((await encodeWorkspace(old)).bytes)).settings.receiverGain,undefined);assert.equal(workspaceHash(old),before);
+ const value=state();value.settings.receiverGain=37;assert.equal((await decodeWorkspace((await encodeWorkspace(value)).bytes)).settings.receiverGain,37);
+ for(const invalid of [29,46,35.5,'35']){value.settings.receiverGain=invalid;await assert.rejects(decodeWorkspace((await encodeWorkspace(value)).bytes),/ganancia/);}
+});
 test('portable workspace retains event, attempts, profiles and brackets but excludes RF traces',async()=>{
  const s=state();s.eventStore.events[0].qualifying[0].attempts.push({signalHistory:{series:[{samples:[[1,2]]}]},pilots:[],schema:1});s.history.push({schema:1,source:'device',signalHistory:{series:[{samples:[[1,2]]}]},pilots:[]});
  const packet=await encodeWorkspace(s),restored=await decodeWorkspace(packet.bytes);assert.equal(restored.eventStore.events[0].rules.name,'Prueba · ñ 日本');assert.equal(restored.eventStore.events[0].practice.length,5);assert.equal(restored.eventStore.events[0].qualifying.length,20);assert.equal(restored.eventStore.events[0].qualifying[0].attempts.length,1);assert.deepEqual(restored.calibrationProfiles,s.calibrationProfiles);assert.ok(!JSON.stringify(restored).includes('signalHistory'));assert.ok(packet.bytes.length<packet.rawBytes);

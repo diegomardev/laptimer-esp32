@@ -3,6 +3,7 @@ import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
 import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
+import {validReceiverGain} from './receiver-gain.mjs?v=20261203-gain1';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){
@@ -22,6 +23,7 @@ export const workspaceText=state=>JSON.stringify(workspaceSnapshot(state));
 export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(state)));
 export function validateWorkspace(state){
  if(state?.schema!==1)throw Error('Formato de evento incompatible.');validatePilots(state.pilots);
+ if(state.settings?.receiverGain!==undefined&&!validReceiverGain(state.settings.receiverGain))throw Error('La ganancia debe estar entre 30 y 45.');
  if(state.eventStore?.schema!==1||!Array.isArray(state.eventStore.events)||state.eventStore.events.length>100||!Array.isArray(state.history)||state.history.length>30||!state.settings||!['training','race','laps'].includes(state.settings.mode))throw Error('Los datos del evento no son válidos.');
  const free=state.eventStore.freePilotIds;
  if(free!==undefined&&(!Array.isArray(free)||!free.length||new Set(free).size!==free.length||free.some(id=>!state.pilots.some(p=>p.id===id))||!state.pilots.some(p=>p.enabled&&free.includes(p.id))))throw Error('La lista de sesión libre no es válida.');
