@@ -184,6 +184,7 @@ html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:
 .event-round-group .heat-card-heading{gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .event-round-group .heat-person{font-size:13px;gap:6px}
 .event-round-group .heat-person small{font-size:10px}
-.heat-round-picker{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
-.heat-round-picker select{min-width:135px;padding:8px 10px}
+.heat-round-picker{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;font-size:13px}
+.heat-round-picker select{min-width:110px;min-height:39px;height:39px;padding:8px 10px}
+.event-round-footer{display:flex;justify-content:flex-end;margin:0 0 24px}
 @media(max-width:720px){.event-round-group{padding:12px}.event-pagination{flex-wrap:wrap}}

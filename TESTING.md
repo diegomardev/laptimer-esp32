@@ -214,3 +214,9 @@ Comprobado en Chrome con 22 pilotos sintéticos: seis grupos juntos en entrenami
 Paginación de cuatro rondas completas, conservando las restantes en la última página. Pruebas de límites de cero a diez rondas, acceso a cada manga y conservación del orden y los datos. Cada ronda usa una única fila desplazable de grupos.
 
 Comprobado en Chrome con 22 pilotos sintéticos: cuatro rondas de entrenamiento juntas, seis grupos en una sola fila por ronda, navegación de clasificación 1–4 / 5–8 / 9–10, última página completa, inglés y modo claro. Márgenes interiores del selector de pilotos, importación/exportación y canales alineados con el encabezado del panel. Consola sin errores.
+
+## Navegación superior e inferior · 0.4.11
+
+Selector horizontal alineado con los botones, con identificadores únicos por ubicación. La navegación inferior cambia de página y lleva al inicio de sus rondas.
+
+Comprobado en Chrome: botones y selectores a la misma altura (39 px), paginación superior e inferior sincronizada, siguiente/anterior y selector inferior, límites de última página, salto al inicio de las nuevas rondas e inglés. Consola sin errores.
