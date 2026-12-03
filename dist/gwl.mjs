@@ -1,4 +1,4 @@
-import {isCustomGwl,customGwlDefinitions} from './gwl-custom.mjs?v=20261203-gwl-config1';
+import {isCustomGwl,customGwlDefinitions} from './gwl-custom.mjs?v=20261203-ui1';
 // Galicia Whoop League Top 16: chart seat order, regulation advancement and scoring.
 // This module stores only compact bracket metadata; timing and waveforms stay shared.
 export const GWL_DEFAULTS=Object.freeze({capacity:4,lapCount:1,advance:2,consecutive:false,finalists:16,seeding:'snake'});
@@ -18,6 +18,17 @@ const definitions=[
  {name:'Gran final · F2',heats:[['F2','final',[]]]},
  {name:'Gran final · F3',heats:[['F3','final',[]]]},
 ];
+// Per-place origins are derived even for heats created by older releases.
+export function gwlSources(event,code){
+ const plan=isCustomGwl(event)?customGwlDefinitions(event):definitions;
+ const definition=plan.flatMap(s=>s.heats).find(h=>h[0]===code);
+ if(!definition)return [];
+ if(definition[1]==='final'&&code!=='F1'){
+  const size=plan.flatMap(s=>s.heats).find(h=>h[0]==='F1')[2].length;
+  return Array.from({length:size},(_,seat)=>({code:`F${Number(code.slice(1))-1}`,seat}));
+ }
+ return definition[2];
+}
 const all=event=>event.finals.flatMap(s=>s.heats);
 const byCode=(event,code)=>all(event).find(h=>h.gwlCode===code);
 function rows(heat){

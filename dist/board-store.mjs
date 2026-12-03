@@ -1,7 +1,7 @@
 // Portable event snapshots and revision-based synchronization. GPL-3.0-or-later.
 import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
-import {readSignalArchive} from './signal-archive.mjs?v=20261202-archive-r2';
+import {readSignalArchive} from './signal-archive.mjs?v=20261203-ui1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
@@ -23,6 +23,8 @@ export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(s
 export function validateWorkspace(state){
  if(state?.schema!==1)throw Error('Formato de evento incompatible.');validatePilots(state.pilots);
  if(state.eventStore?.schema!==1||!Array.isArray(state.eventStore.events)||state.eventStore.events.length>100||!Array.isArray(state.history)||state.history.length>30||!state.settings||!['training','race','laps'].includes(state.settings.mode))throw Error('Los datos del evento no son válidos.');
+ const free=state.eventStore.freePilotIds;
+ if(free!==undefined&&(!Array.isArray(free)||!free.length||new Set(free).size!==free.length||free.some(id=>!state.pilots.some(p=>p.id===id))||!state.pilots.some(p=>p.enabled&&free.includes(p.id))))throw Error('La lista de sesión libre no es válida.');
  const ids=new Set();for(const event of state.eventStore.events){
   if(typeof event.id!=='string'||ids.has(event.id)||event.schema!==1||!Array.isArray(event.roster)||!Array.isArray(event.practice)||!Array.isArray(event.qualifying)||!Array.isArray(event.finals)||!event.rules?.name||![3,4].includes(event.rules.capacity))throw Error('Evento dañado.');ids.add(event.id);
   const roster=new Set(event.roster.map(p=>p.id));if(roster.size!==event.roster.length||[...roster].some(id=>!state.pilots.some(p=>p.id===id)))throw Error('Inscritos del evento no válidos.');

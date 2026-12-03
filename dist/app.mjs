@@ -1,23 +1,24 @@
+import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-free1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-ui1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
-import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261202-archive-r2';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261203-perf1';
-import {workspaceSnapshot} from './board-store.mjs?v=20261203-perf1';
+import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-ui1';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261203-ui1';
+import {workspaceSnapshot} from './board-store.mjs?v=20261203-ui1';
 import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261203-perf1';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-gwl-config1';
+import { localize, translate } from './i18n.mjs?v=20261203-ui1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-perf1';
-import { EventView } from './event-view.mjs?v=20261203-gwl-config1';
-import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-gwl-config1';
+import { RfView } from './rf-view.mjs?v=20261203-ui1';
+import { EventView } from './event-view.mjs?v=20261203-ui1';
+import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-ui1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261202-usb';
-import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261202-usb';
-import { ReviewView } from './review-view.mjs?v=20261202-usb';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-ui1';
+import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-ui1';
+import { ReviewView } from './review-view.mjs?v=20261203-ui1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -34,6 +35,7 @@ let eventCursor=saved.activeSession?.linkedHeat??saved.timerContext?.cursor??nul
 let timerMode=saved.activeSession?.snapshot?(saved.activeSession.linkedHeat?'event':'free'):saved.timerContext?.mode==='free'?'free':saved.timerContext?.mode==='event'||eventStore.events.some(e=>e.id===eventStore.activeId)?'event':'free';
 let linkedHeat=timerMode==='event'?eventCursor:null;
 let lastSelectedEventId=eventStore.activeId;
+let pilotScope=eventStore.pilotScope??(timerMode==='event'?(eventStore.activeId??'free'):'free');
 let raceSessionId=crypto.randomUUID();
 let calibrationProfiles=readProfiles(saved.calibrationProfiles);
 let signalArchive;try{signalArchive=readSignalArchive(saved.signalArchive);}catch{signalArchive=emptySignalArchive();}
@@ -66,7 +68,7 @@ let settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode
 try { new Race(pilots, settings); } catch { settings = { mode: 'training', durationMs: 120000, minLapMs: 5000, startMode: 'first-pass', voice: false }; }
 let history = Array.isArray(saved.history) ? saved.history.filter(h => h?.schema === 1 && ['simulation','device'].includes(h.source) && Array.isArray(h.pilots) && h.pilots.every(p => typeof p.name === 'string' && Array.isArray(p.laps) && p.laps.every(t => Number.isFinite(t) && t >= 0))).slice(0,30) : [];
 const signalRestore=await hydrateSignalArchive({signalArchive,history,eventStore});
-let race = new Race(pilots, settings);
+let race = new Race(scopedPilots(pilots,eventStore), settings);
 let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
 let hardwareMode=Boolean(saved.hardwareMode),deviceBusy=false,flashing=false;
@@ -152,13 +154,13 @@ async function applyBoardState(state){
  const restore=v=>{if(!v||typeof v!=='object')return;if(v.schema===1&&v.pilots&&v.events){const trace=traces.get(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]));if(trace)v.signalHistory=trace;}for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(restore);else if(item&&typeof item==='object')restore(item);};restore(state);
  const restored=await hydrateSignalArchive(state);if(restored.warnings.length)toast(language==='en'?'Some waveforms could not be recovered. Event results are preserved.':'Algunas señales no se pudieron recuperar. Los resultados del evento se conservan.');
  signalArchive=readSignalArchive(state.signalArchive);
- pilots=state.pilots;settings=state.settings;eventStore=state.eventStore;calibrationProfiles=readProfiles(state.calibrationProfiles);deviceBinding=state.deviceBinding;history=state.history;timerMode=state.timerContext?.mode==='event'?'event':'free';eventCursor=state.timerContext?.cursor??null;linkedHeat=timerMode==='event'?eventCursor:null;lastSelectedEventId=eventStore.activeId;readyThresholds.clear();
+ pilots=state.pilots;settings=state.settings;eventStore=state.eventStore;pilotScope=eventStore.pilotScope??(eventStore.activeId??'free');calibrationProfiles=readProfiles(state.calibrationProfiles);deviceBinding=state.deviceBinding;history=state.history;timerMode=state.timerContext?.mode==='event'?'event':'free';eventCursor=state.timerContext?.cursor??null;linkedHeat=timerMode==='event'?eventCursor:null;lastSelectedEventId=eventStore.activeId;readyThresholds.clear();
  race=new Race(timerPilots(),sessionRules());countdownAt=null;archived=false;raceSessionId=crypto.randomUUID();
  for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running')heat.status='interrupted';
  syncTimerContext(true);save();renderPilots();renderSettings();renderHistory();eventView.render();renderRace();
 }
 function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
-function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map(id=>pilots.find(p=>p.id===id)).filter(Boolean):pilots).map(p=>({...withCalibration(p,calibrationProfiles),...readyThresholds.get(`${p.id}@${p.frequency}`)}));}
+function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map((id,i)=>({...linked.event.slots[i],id,name:linked.event.roster.find(p=>p.id===id)?.name,enabled:true})):scopedPilots(pilots,eventStore)).map(p=>({...withCalibration(p,calibrationProfiles),...readyThresholds.get(`${p.id}@${p.frequency}`)}));}
 function calibrationPilots(){return race.pilots.map(p=>withCalibration(p,calibrationProfiles));}
 function sessionRules(){const linked=currentHeat();if(linked?.heat?.phase==='finals'){const stage=linked.event.finals.find(s=>s.heats.some(h=>h.id===linked.heat.id));return {...settings,mode:'laps',targetLaps:stage?.finalLaps??linked.event.rules.finalLaps??3,startMode:'tone'};}return {...settings,...(linked?.heat?{mode:linked.heat.phase==='practice'?'training':'race'}:{})};}
 function checkpointHeat(status='running'){
@@ -412,14 +414,32 @@ function updateCurrentLaps(t) {
     element.classList.toggle('empty',elapsed===null&&!finished);
   });
 }
+function editorEvent(){return eventStore.events.find(e=>e.id===pilotScope);}
+function editorPilots(){return scopedPilots(pilots,eventStore,pilotScope);}
+function pilotEditBlocked(){return isBusy()||deviceBusy||Boolean(boardSync?.busy)||Boolean(device.status?.running);}
+function applyPilotList(next){
+ if(pilotEditBlocked())throw Error('Termina la sesión antes de cambiar pilotos o canales.');
+ pilots=setScopedPilots(pilots,eventStore,pilotScope,next);save();renderPilots();eventView.render();
+ if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
+}
 function renderPilots() {
-  $('#nav-count').textContent = pilots.length;
-  $('#add-pilot').disabled = pilots.length >= 128;
-  $('#pilot-editor').innerHTML = '<p class="band-help subtle">Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.</p>' + pilots.map((p, i) => {
+  if(pilotScope!=='free'&&!editorEvent())pilotScope='free';
+  const list=editorPilots(),event=editorEvent(),blocked=pilotEditBlocked();
+  $('#nav-count').textContent = list.length;
+  $('#pilot-context').innerHTML=`<option value="free" ${!event?'selected':''}>${translate('Sesión libre',language)}</option>`+eventStore.events.map(e=>`<option data-user-text value="${esc(e.id)}" ${e.id===pilotScope?'selected':''}>${esc(e.rules.name)}</option>`).join('');
+  $('#pilot-scope-note').textContent=event?'Inscritos de este evento. Añade pilotos a las mangas con el lápiz; los canales se asignan por puesto.':'Pilotos de sesión libre. Activa los que van a volar.';
+  $('#add-pilot').disabled = blocked||pilots.length >= 128;
+  $('#bulk-pilot-add').disabled=blocked;$('#import-pilots').disabled=blocked;
+  $('#export-pilots').disabled=!list.length;
+  $('#pilot-event-channels').hidden=!event;
+  $('#pilot-event-channels').innerHTML=event?`<h3>Canales por puesto de manga</h3><div class="event-seat-channels">${event.slots.map((p,i)=>{const selected=selectionFor(p),band=BANDS.find(b=>b.code===selected.band);return `<div class="event-seat-channel" data-event-seat="${i}"><strong>${translate('Puesto',language)} ${i+1}</strong><label>Banda<select data-seat-field="band" ${blocked?'disabled':''}>${BANDS.map(b=>`<option value="${b.code}" ${b.code===selected.band?'selected':''}>${b.code} · ${b.name}</option>`).join('')}<option value="manual" ${!band?'selected':''}>Manual</option></select></label><label>Canal<select data-seat-field="channel" ${!band||blocked?'disabled':''}>${band?band.frequencies.map((f,n)=>`<option value="${n+1}" ${n+1===selected.channel?'selected':''}>${band.code}${n+1}</option>`).join(''):'<option>—</option>'}</select></label><label>MHz<input data-seat-field="frequency" type="number" min="5300" max="6000" value="${p.frequency}" ${band?'readonly':''} ${blocked?'disabled':''}></label></div>`;}).join('')}</div>`:'';
+  $('#pilot-editor').innerHTML = (event?'':'<p class="band-help subtle">Selecciona banda y canal: los MHz se actualizan automáticamente. Usa Manual para introducir otra frecuencia.</p>') + list.map((p, i) => {
     const selected = selectionFor(p);
     const band = BANDS.find(b => b.code === selected.band);
-    return `<div class="pilot-edit-row" data-pilot="${esc(p.id)}" style="--pilot-color:${colors[i]}"><span class="pilot-index">${String(i+1).padStart(2,'0')}</span><label class="pilot-name-field">Nombre del piloto<input data-field="name" value="${esc(p.name)}" maxlength="32" required></label><label class="pilot-band-field">Banda<select data-field="band">${BANDS.map(b=>`<option value="${b.code}" ${b.code===selected.band?'selected':''}>${b.code} · ${b.name}</option>`).join('')}<option value="manual" ${selected.band==='manual'?'selected':''}>Manual</option></select></label><label class="pilot-channel-field">Canal<select data-field="channel" ${band?'':'disabled'}>${band?band.frequencies.map((frequency,n)=>`<option value="${n+1}" ${n+1===selected.channel?'selected':''}>${band.code}${n+1}</option>`).join(''):'<option value="">—</option>'}</select></label><label class="pilot-mhz-field">Frecuencia (MHz)<input data-field="frequency" type="number" min="5300" max="6000" step="1" value="${p.frequency}" ${band?'readonly':''} required></label><label class="checkbox-label"><input data-field="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}> Activo</label><button class="remove-pilot" data-remove="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}">Eliminar</button></div>`;
+    return `<div class="pilot-edit-row" data-pilot="${esc(p.id)}" style="--pilot-color:${colors[i%colors.length]}"><span class="pilot-index">${String(i+1).padStart(2,'0')}</span><label class="pilot-name-field">Nombre del piloto<input data-field="name" value="${esc(p.name)}" maxlength="32" required></label><label class="pilot-band-field" ${event?'hidden':''}>Banda<select data-field="band">${BANDS.map(b=>`<option value="${b.code}" ${b.code===selected.band?'selected':''}>${b.code} · ${b.name}</option>`).join('')}<option value="manual" ${selected.band==='manual'?'selected':''}>Manual</option></select></label><label class="pilot-channel-field" ${event?'hidden':''}>Canal<select data-field="channel" ${band?'':'disabled'}>${band?band.frequencies.map((frequency,n)=>`<option value="${n+1}" ${n+1===selected.channel?'selected':''}>${band.code}${n+1}</option>`).join(''):'<option value="">—</option>'}</select></label><label class="pilot-mhz-field" ${event?'hidden':''}>Frecuencia (MHz)<input data-field="frequency" type="number" min="5300" max="6000" step="1" value="${p.frequency}" ${band?'readonly':''} required></label><label class="checkbox-label" ${event?'hidden':''}><input data-field="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}> Activo</label><button class="remove-pilot" data-remove="${esc(p.id)}" aria-label="Eliminar ${esc(p.name)}">Eliminar</button></div>`;
   }).join('');
+  $('#pilot-editor').classList.toggle('event-roster-editor',Boolean(event));
+  $('#pilot-editor').querySelectorAll('input,select,button').forEach(el=>{if(blocked)el.disabled=true;});
   localize(document.body,language);
 }
 function renderCalibration(){calibrationView.render();}
@@ -596,15 +616,15 @@ $('#recover-device').addEventListener('click',async()=>{
   history=history.slice(0,30);save();renderHistory();eventView.render();toast('Resultados de la placa recuperados en Historial.');
  }catch(error){toast(error.message);}finally{recoveringDevice=false;deviceBusy=false;renderDevice();}
 });
-const freePilotView=new FreePilotView({getPilots:()=>race.pilots,getRoster:()=>pilots,language:()=>language,blocked:quickEditReason,notify:toast,onApply:async(mode,id,value)=>{
+const freePilotView=new FreePilotView({getPilots:()=>race.pilots,getRoster:()=>scopedPilots(pilots,eventStore),language:()=>language,blocked:quickEditReason,notify:toast,onApply:async(mode,id,value)=>{
  if(quickEditBlocked())throw Error(quickEditReason());
- const next=mode==='pilot'?replaceFreePilot(pilots,id,value):changeFreeChannel(pilots,id,value),prepared=new Race(next.map(p=>withCalibration(p,calibrationProfiles)),settings);
+ const next=mode==='pilot'?replaceFreePilot(scopedPilots(pilots,eventStore),id,value):changeFreeChannel(scopedPilots(pilots,eventStore),id,value),prepared=new Race(next.map(p=>withCalibration(p,calibrationProfiles)),settings);
  if(hardwareMode&&prepared.pilots.some(p=>p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
  deviceBusy=true;renderDevice();
  try{
   if(device.connected)await device.configure(prepared.pilots,{spectrum:rfView.running});
   if(race.status==='finished'&&!archived)finish();
-  pilots=next;race=prepared;raceSessionId=crypto.randomUUID();raceStartedWall=null;countdownAt=null;archived=false;deviceBinding=null;readyThresholds.clear();flashUntil.clear();nativeLevels.clear();
+  pilots=setScopedPilots(pilots,eventStore,'free',next);race=prepared;raceSessionId=crypto.randomUUID();raceStartedWall=null;countdownAt=null;archived=false;deviceBinding=null;readyThresholds.clear();flashUntil.clear();nativeLevels.clear();
   save();renderPilots();renderRace();toast('Sesión libre preparada con los cambios.');
  }finally{deviceBusy=false;renderDevice();renderRace();}
 }});
@@ -617,14 +637,14 @@ $('#select-thresholds').addEventListener('click',()=>{const linked=currentHeat()
 $('#race-context-mode').addEventListener('change',e=>{
   if(isBusy()){renderRaceContext();return;}
   if(e.target.value==='event'){timerMode='event';syncTimerContext(true);}
-  else{eventCursor=linkedHeat??eventCursor;timerMode='free';linkedHeat=null;race=new Race(pilots,settings);archived=false;countdownAt=null;flashUntil.clear();}
+  else{eventCursor=linkedHeat??eventCursor;timerMode='free';linkedHeat=null;race=new Race(scopedPilots(pilots,eventStore),settings);archived=false;countdownAt=null;flashUntil.clear();}
   save();renderRace();
 });
 $('#race-context-event').addEventListener('change',e=>{
   if(isBusy()){renderRaceContext();return;}
   eventStore.activeId=e.target.value;lastSelectedEventId=e.target.value;eventCursor=null;linkedHeat=null;syncTimerContext(true);save();renderRace();
 });
-$('#edit-pilots').addEventListener('click',()=>{location.hash='pilotos';});
+$('#edit-pilots').addEventListener('click',()=>{pilotScope=timerMode==='event'?(eventStore.activeId??'free'):'free';renderPilots();location.hash='pilotos';});
 $('#usb-open').addEventListener('click',()=>toggleDevice());
 $('#usb-flash').addEventListener('click',()=>flasherView.open());
 $('#hardware-info').addEventListener('click',()=>toggleDevice());
@@ -640,39 +660,47 @@ $('#pilot-cards').addEventListener('click',e=>{
   if(result.reason==='short')toast('Paso descartado: inferior al tiempo mínimo de vuelta.');
   renderRace();
 });
+$('#pilot-context').addEventListener('change',e=>{pilotScope=e.target.value;eventStore.pilotScope=pilotScope;save();renderPilots();});
+$('#export-pilots').addEventListener('click',()=>download(pilotListFile(editorPilots(),editorEvent()?.rules.name??'Sesión libre'),'laptimer-pilotos.json','application/json'));
+$('#import-pilots').addEventListener('click',()=>{if(!pilotEditBlocked())$('#pilot-import-file').click();});
+$('#pilot-import-file').addEventListener('change',async e=>{
+ const file=e.target.files[0],scope=pilotScope;e.target.value='';if(!file)return;
+ try{if(file.size>256*1024)throw Error('El archivo de pilotos supera 256 KB.');const incoming=readPilotList(await file.text());if(scope!==pilotScope)throw Error('La selección de pilotos ha cambiado. Abre de nuevo el editor.');const current=editorPilots(),next=appendPilots(current,incoming);applyPilotList(next);toast(`${translate('Pilotos añadidos',language)}: ${next.length-current.length}`);}catch(error){toast(error.message);}
+});
+$('#pilot-event-channels').addEventListener('change',e=>{
+ const field=e.target.dataset.seatField;if(!field)return;
+ try{
+  if(pilotEditBlocked())throw Error('Termina la sesión antes de cambiar pilotos o canales.');
+  const event=editorEvent(),index=Number(e.target.closest('[data-event-seat]').dataset.eventSeat),p=event.slots[index],selected=selectionFor(p);
+  const slot=field==='frequency'?{...p,frequency:Number(e.target.value),band:'manual',channel:null}:selectBandChannel(p,field==='band'?e.target.value:selected.band,field==='channel'?Number(e.target.value):selected.channel??1);
+  const slots=event.slots.map((p,i)=>({...p,...(i===index?slot:{}),id:`seat-${i}`,name:`Seat ${i+1}`,enabled:true}));validatePilots(slots);
+  event.slots[index]=slot;readyThresholds.clear();save();renderPilots();eventView.render();if(race.status==='ready'){race=new Race(timerPilots(),sessionRules());renderRace();}
+ }catch(error){toast(error.message);renderPilots();}
+});
 $('#add-pilot').addEventListener('click',()=>{
-  if(pilots.length>=128)return;
-  const frequency=CHANNELS.find(f=>!pilots.some(p=>p.frequency===f)) ?? 5658;
-  pilots.push({id:crypto.randomUUID(),name:`Piloto ${pilots.length+1}`,frequency,enabled:false,enter:72,exit:56});save();renderPilots();
-  if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
+ try{const list=editorPilots(),frequency=CHANNELS.find(f=>!list.some(p=>p.frequency===f))??5658;applyPilotList([...list,{id:crypto.randomUUID(),name:`Piloto ${list.length+1}`,frequency,enabled:false,enter:72,exit:56}]);}catch(error){toast(error.message);}
 });
 $('#bulk-pilot-add').addEventListener('click',()=>{
-  const names=$('#bulk-pilot-names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if(!names.length)return;
-  const next=[...pilots,...names.map((name,i)=>({id:crypto.randomUUID(),name,frequency:CHANNELS[(pilots.length+i)%CHANNELS.length],enabled:false,enter:72,exit:56}))];
-  try{validatePilots(next);}catch(error){toast(error.message);return;}
-  pilots=next;$('#bulk-pilot-names').value='';save();renderPilots();toast('Inscritos añadidos. Las mangas seleccionan quién vuela.');
+ const names=$('#bulk-pilot-names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;
+ try{const list=editorPilots();applyPilotList([...list,...names.map((name,i)=>({id:crypto.randomUUID(),name,frequency:CHANNELS[(list.length+i)%CHANNELS.length],enabled:false,enter:72,exit:56}))]);$('#bulk-pilot-names').value='';toast('Inscritos añadidos. Las mangas seleccionan quién vuela.');}catch(error){toast(error.message);}
 });
-$('#pilot-editor').addEventListener('change',e=>{
-  const field=e.target.dataset.field;if(!field)return;
-  const id=e.target.closest('[data-pilot]').dataset.pilot;
-  const next=pilots.map(p=>{
-    if(p.id!==id)return p;
-    if(field==='band')return selectBandChannel(p,e.target.value,selectionFor(p).channel??1);
-    if(field==='channel')return selectBandChannel(p,selectionFor(p).band,Number(e.target.value));
-    if(field==='frequency')return {...p,band:'manual',channel:null,frequency:Number(e.target.value)};
-    return {...p,[field]:field==='enabled'?e.target.checked:e.target.value.trim()};
-  });
-  try {validatePilots(next);} catch(error){toast(error.message);renderPilots();return;}
-  if(linkedHeat&&!isBusy()&&field!=='name'){eventCursor={...linkedHeat};timerMode='free';linkedHeat=null;}
-  pilots=next;save();renderPilots();
-  if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
-});
+function updatePilotField(e){
+ const field=e.target.dataset.field;if(!field)return;const id=e.target.closest('[data-pilot]').dataset.pilot;
+ if(field==='name'&&editorPilots().find(p=>p.id===id)?.name===e.target.value.trim())return;
+ const next=editorPilots().map(p=>{
+  if(p.id!==id)return p;
+  if(field==='band')return selectBandChannel(p,e.target.value,selectionFor(p).channel??1);
+  if(field==='channel')return selectBandChannel(p,selectionFor(p).band,Number(e.target.value));
+  if(field==='frequency')return {...p,band:'manual',channel:null,frequency:Number(e.target.value)};
+  return {...p,[field]:field==='enabled'?e.target.checked:e.target.value.trim()};
+ });
+ try{applyPilotList(next);}catch(error){toast(error.message);renderPilots();}
+}
+$('#pilot-editor').addEventListener('change',updatePilotField);
+$('#pilot-editor').addEventListener('focusout',e=>{if(e.target.dataset.field==='name')updatePilotField(e);});
 $('#pilot-editor').addEventListener('click',e=>{
-  const button=e.target.closest('[data-remove]');if(!button)return;
-  const next=pilots.filter(p=>p.id!==button.dataset.remove);
-  try {validatePilots(next);}catch(error){toast(error.message);return;}
-  pilots=next;save();renderPilots();if(race.status==='ready'&&countdownAt===null){race=new Race(timerPilots(),sessionRules());renderRace();}
+ const button=e.target.closest('[data-remove]');if(!button)return;
+ try{applyPilotList(editorPilots().filter(p=>p.id!==button.dataset.remove));}catch(error){toast(error.message);}
 });
 $('#settings-form').addEventListener('submit',e=>{
   e.preventDefault();const f=e.currentTarget;
@@ -690,7 +718,7 @@ $('#history-list').addEventListener('click',e=>{
 });
 window.addEventListener('hashchange',navigate);
 window.addEventListener('resize',()=>{drawCharts();rfView.draw();eventView.drawConnections();calibrationView.draw();reviewView.draw();liveThresholdView.update();});
-$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderRace();renderHistory();renderDevice();rfView.render();eventView.render();if(currentPage==='calibracion')renderCalibration();if(currentPage==='revision')reviewView.render();applyPreferences();});
+$('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en':'es';save();renderRace();renderHistory();renderDevice();rfView.render();eventView.render();if(currentPage==='calibracion')renderCalibration();if(currentPage==='revision')reviewView.render();renderPilots();applyPreferences();});
 $('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();reviewView.draw();});
 
 function tick() {
@@ -713,7 +741,7 @@ function tick() {
   if(race.status==='finished'&&!archived){finish();changed=true;}
   const calibrationFrames=[];
   if(!hardwareMode){
-  for(const [i,p]of pilots.entries()){
+  for(const [i,p]of race.pilots.entries()){
     const s=schedule.get(p.id),distance=s&&race.status==='running'?s.due-t:((t/1000+i*2)%17-9)*1000;
     const cycle=s&&race.status==='running'?s.cycle:Math.floor((t/1000+i*2)/17);
     const level=simulatedPilotLevel(p,distance,t,cycle);
@@ -760,7 +788,12 @@ const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots
   if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}
   save();renderRace();
 }});
-const rfView = new RfView({onDeviceScan:async channels=>{const status=await device.refresh();if(status.running)throw Error('La manga de la placa está en curso.');await device.configure(channels.filter(c=>c.frequency>=5345&&c.frequency<=5945).map(c=>({...c,enter:72,exit:56})));rfView.resetForDevice();},root:$('#page-analizador'),language:()=>language,getPilots:()=>pilots,busy:isBusy,notify:toast,applyPicks:picks=>{
+const rfView = new RfView({onDeviceScan:async channels=>{const status=await device.refresh();if(status.running)throw Error('La manga de la placa está en curso.');await device.configure(channels.filter(c=>c.frequency>=5345&&c.frequency<=5945).map(c=>({...c,enter:72,exit:56})));rfView.resetForDevice();},root:$('#page-analizador'),language:()=>language,getPilots:()=>timerMode==='event'&&selectedTimerEvent()?selectedTimerEvent().slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Puesto ${i+1}`,enabled:true})):scopedPilots(pilots,eventStore),busy:isBusy,notify:toast,applyPicks:picks=>{
+  if(timerMode==='event'&&selectedTimerEvent()){
+    const event=selectedTimerEvent(),slots=event.slots.map((p,i)=>selectBandChannel(p,picks[i].band,picks[i].channel));
+    try{validatePilots(slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Seat ${i+1}`,enabled:true})));}catch(error){toast(error.message);return;}
+    event.slots=slots;readyThresholds.clear();save();renderPilots();eventView.render();if(race.status==='ready'){race=new Race(timerPilots(),sessionRules());renderRace();}toast('Canales sugeridos aplicados a los pilotos activos.');return;
+  }
   const active=pilots.filter(p=>p.enabled);
   const next=pilots.map(p=>{const i=active.findIndex(a=>a.id===p.id);return i<0?p:selectBandChannel(p,picks[i].band,picks[i].channel);});
   try{validatePilots(next);}catch(error){toast(error.message);return;}
@@ -769,7 +802,8 @@ const rfView = new RfView({onDeviceScan:async channels=>{const status=await devi
   toast('Canales sugeridos aplicados a los pilotos activos.');
 }});
 function getSeatChannels(capacity){
-  const slots=pilots.filter(p=>p.enabled).slice(0,capacity).map(p=>({...p,...DEFAULT_THRESHOLDS}));
+  const selected=editorEvent();if(selected?.slots.length>=capacity)return selected.slots.slice(0,capacity).map(p=>({...p}));
+  const slots=scopedPilots(pilots,eventStore).filter(p=>p.enabled).slice(0,capacity).map(p=>({...p,...DEFAULT_THRESHOLDS}));
   for(const frequency of [5658,5732,5806,5880,...CHANNELS]){
     if(slots.length>=capacity)break;
     if(!slots.some(p=>p.frequency===frequency))slots.push({frequency,enter:72,exit:56});
@@ -779,15 +813,13 @@ function getSeatChannels(capacity){
 function prepareHeat(event,heat){
   if(heat.result||heat.status!=='pending')throw new Error('Esta manga ya tiene datos. Reábrela para repetirla.');
   const entries=heat.pilotIds.map((id,index)=>({...withCalibration({...event.slots[index],id,name:event.roster.find(p=>p.id===id).name,enabled:true},calibrationProfiles),...readyThresholds.get(`${id}@${event.slots[index].frequency}`)}));
-  const next=pilots.map(p=>entries.find(e=>e.id===p.id)??{...p,enabled:false});
-  for(const entry of entries)if(!next.some(p=>p.id===entry.id))next.push(entry);
-  validatePilots(next);pilots=next;timerMode='event';eventStore.activeId=event.id;lastSelectedEventId=event.id;linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};
+  validatePilots(entries);timerMode='event';eventStore.activeId=event.id;lastSelectedEventId=event.id;linkedHeat={eventId:event.id,heatId:heat.id};eventCursor={...linkedHeat};
   race=new Race(entries,sessionRules());raceSessionId=crypto.randomUUID();archived=false;countdownAt=null;flashUntil.clear();
   renderPilots();renderRace();
 }
-const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:()=>pilots,language:()=>language,busy:isBusy,notify:toast,onChange:()=>{
-  if(lastSelectedEventId!==eventStore.activeId){lastSelectedEventId=eventStore.activeId;timerMode='event';eventCursor=null;linkedHeat=null;}
-  syncTimerContext();save();renderRace();
+const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,getPilots:editorPilots,language:()=>language,busy:isBusy,notify:toast,onChange:()=>{
+  if(lastSelectedEventId!==eventStore.activeId){lastSelectedEventId=eventStore.activeId;pilotScope=eventStore.activeId;timerMode='event';eventCursor=null;linkedHeat=null;}
+  syncTimerContext();save();renderPilots();renderRace();
 },getSlots:getSeatChannels,onProgramChange:event=>{
   if(timerMode==='event'&&event.id===eventStore.activeId)syncTimerContext(true);
 },reviewHeat:(event,heat)=>openReview({eventId:event.id,heatId:heat.id,back:'#evento'}),loadHeat:(event,heat)=>{prepareHeat(event,heat);save();location.hash='carrera';}});
@@ -798,7 +830,7 @@ $('#create-demo-race').addEventListener('click',()=>{
     validatePilots(next);
     const entrants=demo.map(p=>next.find(old=>old.id===p.id));
     const event=createEvent({name:'Carrera demo · 20 pilotos',capacity:4,practiceHeats:5,qualifyingHeats:20},entrants,getSeatChannels(4),crypto.randomUUID());
-    event.demo=true;pilots=next;eventStore.events.push(event);eventStore.activeId=event.id;lastSelectedEventId=event.id;timerMode='event';eventCursor=null;linkedHeat=null;syncTimerContext();
+    eventStore.freePilotIds??=pilots.map(p=>p.id);event.demo=true;pilots=next;pilotScope=event.id;eventStore.events.push(event);eventStore.activeId=event.id;lastSelectedEventId=event.id;timerMode='event';eventCursor=null;linkedHeat=null;syncTimerContext();
     eventView.tab='practice';eventView.page=0;save();renderPilots();eventView.render();location.hash='evento';
     toast('Carrera demo creada con 20 pilotos. Puedes editar sus mangas antes de empezar.');
   }catch(error){toast(error.message);}

@@ -165,3 +165,11 @@ Interfaz local: dos lápices por tarjeta en sesión libre, intercambio de piloto
 ## GWL configurable · 0.4.3
 
 Se prueban la conservación de capacidad, vueltas de clasificación y avances elegidos, y 48 torneos completos adicionales con combinaciones 3/1, 3/2, 4/1 y 4/3. Cada manga respeta su capacidad y avanza sin duplicar ni perder participantes; los 16 puestos y sus puntos se conservan al recuperar el evento desde JSON. El preset oficial 4/2 mantiene sus cruces originales y admite clasificación por varias vueltas.
+
+
+## Pilotos por evento, mangas adicionales y rutas GWL · 0.4.4
+
+- `test/pilot-roster.test.mjs`: independencia entre sesión libre y eventos, perfiles/nombres, exportación e importación JSON, duplicados, errores sin mutación, recuperación del workspace comprimido, mangas adicionales tras resultados y bloqueo de clasificación al crear finales.
+- `test/gwl-connections.test.mjs`: rutas por puesto del cuadro oficial, actualización por identidad tras un resultado con orden invertido, eventos guardados sin metadatos nuevos, sustituciones manuales y cuadro de tres puestos/un avance.
+- Chrome local con datos sintéticos: añadir manga de tres pilotos, selector libre/evento, importar un piloto, exportar la lista, modificar nombre y recuperarlo al recargar, cambiar canal de un puesto sin alterar sesión libre, volver al cronómetro con nombres/canales correctos, 16 rutas confirmadas al terminar los bloques, temas claro/oscuro e inglés. Consola sin errores en las vistas probadas.
+- Se mantiene el firmware 0.3.0. No se conectó ni flasheó una placa para estas pruebas de interfaz.

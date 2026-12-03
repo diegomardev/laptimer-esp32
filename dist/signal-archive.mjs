@@ -1,6 +1,6 @@
 // Bounded, compressed waveforms uploaded after a session. GPL-3.0-or-later.
 import {crc32} from './usb-parser.mjs?v=20261202-usb';
-import {signalHistoryAvailable} from './signal-review.mjs?v=20261202-usb';
+import {signalHistoryAvailable} from './signal-review.mjs?v=20261203-ui1';
 export const SIGNAL_LIMITS=[0,64*1024,128*1024,256*1024,384*1024];
 export const MAX_SIGNAL_SESSIONS=100,MAX_SIGNAL_JSON=8*1024*1024,MAX_ARCHIVE_JSON=32*1024*1024;
 export const emptySignalArchive=(limitBytes=256*1024)=>({schema:1,limitBytes,maxSessions:10,entries:[]});

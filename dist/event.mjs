@@ -1,4 +1,4 @@
-import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261203-gwl-config1';
+import {isGwl,normalizeFinalRules,gwlPreview,syncGwl,gwlResultOrder,gwlCanReopen,gwlLineupOrigins} from './gwl.mjs?v=20261203-ui1';
 // Event organization is independent of the receiver's simultaneous seat count.
 export const DEFAULT_EVENT_RULES = { name:'Mi carrera FPV',capacity:4,practiceHeats:4,qualifyingHeats:20,lapCount:1,consecutive:false,advance:2,finalLaps:3,finalists:0,seeding:'columns',finalFormat:'single' };
 
@@ -26,7 +26,7 @@ export function createEvent(rules,roster,slots,id) {
   if(slots.length<config.capacity||new Set(slots.slice(0,config.capacity).map(s=>s.frequency)).size!==config.capacity)throw new Error('Configura suficientes canales diferentes para los puestos.');
   const groups=balancedGroups(roster.map(p=>p.id),config.capacity);
   const make=(phase,count)=>Array.from({length:count},(_,i)=>({id:`${id}-${phase}-${i+1}`,phase,number:i+1,pilotIds:[...groups[i%groups.length]],status:'pending',result:null,attempts:[]}));
-  return {schema:1,id,createdAt:new Date().toISOString(),rules:config,roster:roster.map(p=>({id:p.id,name:p.name})),slots:slots.slice(0,config.capacity).map(s=>({...s})),practice:make('practice',config.practiceHeats),qualifying:make('qualifying',config.qualifyingHeats),finals:[],seedOrder:null};
+  return {schema:1,id,createdAt:new Date().toISOString(),rules:config,roster:roster.map(p=>({...p,enabled:false})),slots:slots.slice(0,config.capacity).map(s=>({...s})),practice:make('practice',config.practiceHeats),qualifying:make('qualifying',config.qualifyingHeats),finals:[],seedOrder:null};
 }
 export function allHeats(event) {return [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)];}
 export function findHeat(event,id){return allHeats(event).find(h=>h.id===id);}
@@ -89,6 +89,19 @@ export function updateHeatProgram(event,phase,draft,stageIndex=event.finals.leng
     event.finals[stageIndex].heats=next;
   }else event[phase==='practice'?'practice':'qualifying']=next;
   return next;
+}
+
+export function addHeat(event,phase,ids,id){
+ if(!['practice','qualifying'].includes(phase))throw Error('Solo se pueden añadir mangas de entrenamiento o clasificación.');
+ if(allHeats(event).some(h=>h.status==='running'))throw Error('Termina la sesión antes de editar el programa.');
+ if(phase==='qualifying'&&event.finals.length)throw Error('La clasificación está cerrada para las finales.');
+ const heats=event[phase],limit=phase==='practice'?200:400;
+ if(heats.length>=limit)throw Error('Se ha alcanzado el límite de mangas de esta fase.');
+ const pilotIds=ids.filter(Boolean);
+ if(!pilotIds.length||pilotIds.length>event.rules.capacity||new Set(pilotIds).size!==pilotIds.length||pilotIds.some(id=>!event.roster.some(p=>p.id===id)))throw Error('Cada manga necesita pilotos inscritos distintos y al menos un puesto ocupado.');
+ if(typeof id!=='string'||!id||allHeats(event).some(h=>h.id===id)||event.deletedHeats?.some(r=>r.heat.id===id))throw Error('Identificador de manga no válido.');
+ const heat={id,phase,number:heats.length+1,pilotIds:[...pilotIds],status:'pending',result:null,attempts:[]};
+ heats.push(heat);event.rules[phase==='practice'?'practiceHeats':'qualifyingHeats']=heats.length;return heat;
 }
 
 export function deleteHeat(event,id) {
