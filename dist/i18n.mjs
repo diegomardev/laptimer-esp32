@@ -1,4 +1,5 @@
 const pairs = [
+ ['Seleccionar rondas','Select rounds'],['Página anterior','Previous page'],['Página siguiente','Next page'],
  ['Seleccionar ronda','Select round'],['Ronda anterior','Previous round'],['Ronda siguiente','Next round'],
  ['Arrastra para moverte · Rueda para ampliar o reducir','Drag to pan · Use the wheel to zoom'],
  ["Orden de las mangas", "Heat order"],

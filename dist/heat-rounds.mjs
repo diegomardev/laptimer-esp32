@@ -9,4 +9,10 @@ export function phaseRounds(event,phase){
  });
  return [...rounds.values()];
 }
-export function heatRoundPage(event,phase,id){return Math.max(0,phaseRounds(event,phase).findIndex(r=>r.heats.some(h=>h.id===id)));}
+// Keep up to four complete rounds together without splitting any round.
+export function phaseRoundPages(event,phase){
+ const rounds=phaseRounds(event,phase),pages=[];
+ for(let start=0;start<rounds.length;start+=4)pages.push(rounds.slice(start,start+4));
+ return pages;
+}
+export function heatRoundPage(event,phase,id){return Math.max(0,phaseRoundPages(event,phase).findIndex(page=>page.some(r=>r.heats.some(h=>h.id===id))));}

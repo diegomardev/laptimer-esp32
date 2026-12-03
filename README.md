@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.9 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.10 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -148,7 +148,7 @@ En Entrenamientos, Clasificación o una fase de Finales, pulsa **Editar mangas y
 
 **+ Añadir manga**, junto a **Editar mangas y orden** en Entrenamientos y Clasificación, abre un editor para elegir pilotos y puestos de una nueva salida. En eliminación simple propone quienes tengan menos mangas asignadas en esa fase y, en empate, los que llevan más mangas sin aparecer. En GWL completa la ronda con los pilotos aún no asignados y, cuando todos tienen salida, comienza otra ronda variando compañeros y puestos. Los nuevos inscritos reciben prioridad. La selección se puede cambiar manualmente. Permite grupos incompletos y añadir mangas entre salidas sin alterar tiempos anteriores. La clasificación ya cerrada para finales permanece protegida. Al guardar se muestra la página de la manga añadida.
 
-Entrenamientos y Clasificación muestran **una ronda completa por página**, con un encabezado propio y todos sus grupos juntos. Anterior/Siguiente y el selector de ronda permiten cambiar de ronda sin dividirla entre páginas. El icono de papelera de la esquina superior derecha permite quitar una manga y conservarla en **Mangas en la papelera**, desde donde se restaura con sus tiempos e intentos. No se puede eliminar una manga en pista ni la última manga de clasificación/finales; las finales solo se modifican antes de la primera salida de la fase actual. La clasificación ya cerrada para finales se conserva.
+Entrenamientos y Clasificación muestran **cuatro rondas completas por página**, con un encabezado propio y todos sus grupos juntos. Cada ronda muestra todos sus grupos en una sola fila, con desplazamiento horizontal si hace falta. Anterior/Siguiente y el selector permiten cambiar de página sin dividir rondas. La última página muestra las rondas restantes. El icono de papelera de la esquina superior derecha permite quitar una manga y conservarla en **Mangas en la papelera**, desde donde se restaura con sus tiempos e intentos. No se puede eliminar una manga en pista ni la última manga de clasificación/finales; las finales solo se modifican antes de la primera salida de la fase actual. La clasificación ya cerrada para finales se conserva.
 
 ### Guardado y recuperación
 

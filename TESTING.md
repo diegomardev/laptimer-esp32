@@ -208,3 +208,9 @@ Arrastre probado con entrada nativa de Chrome: desplazamiento horizontal y verti
 `test/heat-rounds.test.mjs` comprueba que las rondas completas no se dividen en los antiguos límites de diez mangas, navegación a la ronda de una manga, diez rondas de clasificación, rondas parciales, programas antiguos, eliminaciones y conservación de las parrillas/tiempos sin mutar el evento. Al añadir una manga o abrir Ver mangas desde Carrera se selecciona su ronda.
 
 Comprobado en Chrome con 22 pilotos sintéticos: seis grupos juntos en entrenamiento, salto a la segunda ronda, selector hasta la décima ronda de clasificación, modo claro e inglés, y navegación a una quinta ronda al añadir la manga 25. Consola sin errores.
+
+## Filas de grupos y varias rondas · 0.4.10
+
+Paginación de cuatro rondas completas, conservando las restantes en la última página. Pruebas de límites de cero a diez rondas, acceso a cada manga y conservación del orden y los datos. Cada ronda usa una única fila desplazable de grupos.
+
+Comprobado en Chrome con 22 pilotos sintéticos: cuatro rondas de entrenamiento juntas, seis grupos en una sola fila por ronda, navegación de clasificación 1–4 / 5–8 / 9–10, última página completa, inglés y modo claro. Márgenes interiores del selector de pilotos, importación/exportación y canales alineados con el encabezado del panel. Consola sin errores.
