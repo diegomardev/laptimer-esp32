@@ -1,5 +1,5 @@
 // Integrated USB installer UI. GPL-3.0-or-later.
-import {prepareFirmware,prepareBoard,installFirmware,readRegion,FLASH_BYTES,releaseFlasherTransport} from './flasher-core.mjs?v=20261203-delta2';
+import {prepareFirmware,prepareBoard,installFirmware,readRegion,FLASH_BYTES,releaseFlasherTransport} from './flasher-core.mjs?v=20261203-delta3';
 const strings={
  'Flashear ESP32':'Flash ESP32','Cerrar':'Close','Instalar firmware':'Install firmware','Seleccionar y preparar placa':'Select and prepare board','Descargar copia de seguridad':'Download backup','Conectar al cronómetro':'Connect to lap timer',
  'Instalador USB':'USB installer','Firmware incluido':'Included firmware','Preparando instalador…':'Preparing installer…','Selecciona la placa para empezar.':'Select the board to begin.',

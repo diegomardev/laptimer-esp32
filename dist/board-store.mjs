@@ -3,8 +3,8 @@ import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
 import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
-import {validReceiverGain} from './receiver-gain.mjs?v=20261203-delta2';
-import {encodeDelta,decodeDelta,applyWorkspaceChanges} from './workspace-delta.mjs?v=20261203-delta2';
+import {validReceiverGain} from './receiver-gain.mjs?v=20261203-delta3';
+import {encodeDelta,decodeDelta,applyWorkspaceChanges} from './workspace-delta.mjs?v=20261203-delta3';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){

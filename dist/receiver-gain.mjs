@@ -1,5 +1,5 @@
 // Shared receiver sensitivity, independent of each pilot's thresholds.
-import {translate} from './i18n.mjs?v=20261203-delta2';
+import {translate} from './i18n.mjs?v=20261203-delta3';
 export const DEFAULT_RX_GAIN=35,MIN_RX_GAIN=30,MAX_RX_GAIN=45;
 export const validReceiverGain=value=>Number.isInteger(value)&&value>=MIN_RX_GAIN&&value<=MAX_RX_GAIN;
 export const savedReceiverGain=settings=>validReceiverGain(settings?.receiverGain)?settings.receiverGain:DEFAULT_RX_GAIN;

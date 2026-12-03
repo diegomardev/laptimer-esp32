@@ -1,4 +1,5 @@
 const pairs = [
+ ['No se pudo conservar el respaldo del navegador. Exporta el evento antes de recuperarlo.','Could not preserve the browser backup. Export the event before restoring it.'],
  ['Actualización incremental no válida.','Invalid incremental update.'],
  ['La actualización supera el tamaño admitido.','The update exceeds the allowed size.'],
  ['Termina la manga antes de guardar la ganancia.','Finish the heat before saving the gain.'],

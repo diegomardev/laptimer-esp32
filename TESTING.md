@@ -338,3 +338,13 @@ recuperándose. Pruebas de identidad nativa, STOP, cursor y correcciones manuale
 - Al añadir una fase de finales sin id de etapa, el paquete añade solo la fase
   nueva; no vuelve a incluir las mangas y resultados de las fases anteriores.
   Prueba de regresión y las 21 baterías de pruebas web completadas sin fallos.
+
+
+## Respaldo antes de recuperar · web 0.4.24
+
+La recuperación no depende de que una copia con señales quepa en localStorage:
+se confirma el respaldo en IndexedDB antes de aplicar la copia de la placa. La
+descarga consulta también este respaldo; las copias anteriores en localStorage
+siguen siendo legibles. Si IndexedDB falla, se intenta el respaldo local; si ambos
+fallan, la recuperación se detiene antes de sustituir datos. Pruebas de cuota,
+respaldo anterior, fallos de ambos almacenes y JSON antiguo dañado.

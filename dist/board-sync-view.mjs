@@ -1,6 +1,7 @@
+import {readBrowserBackup} from './browser-backup.mjs?v=20261203-delta3';
 import {signalArchiveBytes} from './signal-archive.mjs?v=20261203-audit1';
 // Event storage controls; only a confirmed commit is labelled saved. GPL-3.0-or-later.
-import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261203-delta2';
+import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261203-delta3';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes=n=>n<1024?n+' B':n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
 export class BoardSyncView{
@@ -16,7 +17,7 @@ export class BoardSyncView{
   this.root.querySelector('[data-sync-limit]').onchange=e=>this.onArchiveLimit?.(Number(e.target.value));
   this.root.querySelector('[data-sync=save]').disabled||=this.timingActive();
   this.root.querySelector('[data-sync=save]').onclick=()=>this.flush().catch(e=>this.fail(e));
-  this.root.querySelector('[data-sync=restore-local]').onclick=()=>this.backupDownload();
+  this.root.querySelector('[data-sync=restore-local]').onclick=()=>this.backupDownload().catch(e=>this.notify(e.message));
   this.root.querySelector('[data-sync=pull]').onclick=()=>this.resolve('pull');this.root.querySelector('[data-sync=push]').onclick=()=>this.resolve('push');this.root.querySelector('[data-sync=later]').onclick=()=>this.root.querySelector('dialog').close();
   this.root.querySelector('dialog').addEventListener('cancel',()=>{});
   if(this.blocked&&this.connected&&!this.busy){location.hash='ajustes';requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});}
@@ -70,8 +71,8 @@ export class BoardSyncView{
   try{await this.store.refresh();if(choice==='pull')await this.pull();else await this.push();this.blocked=false;this.notify(this.message);this.onResolved?.();}catch(e){this.fail(e);}finally{this.busy=false;this.render();}
  }
  fail(error){this.pending=true;this.message=this.text('Guardado pendiente: ','Save pending: ')+error.message;this.notify(this.message);this.render();}
- backupDownload(){
-  const raw=localStorage.getItem('laptimer-esp32.before-board');if(!raw){this.notify(this.text('No hay un respaldo anterior.','No previous browser backup.'));return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='laptimer-respaldo-navegador.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ async backupDownload(){
+  const backup=await readBrowserBackup('laptimer-esp32.before-board');if(!backup){this.notify(this.text('No hay un respaldo anterior.','No previous browser backup.'));return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));a.download='laptimer-respaldo-navegador.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }
 }

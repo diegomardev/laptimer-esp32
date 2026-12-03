@@ -1,28 +1,29 @@
+import {saveBrowserBackup} from './browser-backup.mjs?v=20261203-delta3';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-delta2';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-delta3';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261203-delta2';
-import {workspaceSnapshot} from './board-store.mjs?v=20261203-delta2';
-import {FlasherView} from './flasher-view.mjs?v=20261203-delta2';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261203-delta3';
+import {workspaceSnapshot} from './board-store.mjs?v=20261203-delta3';
+import {FlasherView} from './flasher-view.mjs?v=20261203-delta3';
 import {UsbDevice} from './usb-device.mjs?v=20261203-gain2';
-import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261203-delta2';
+import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261203-delta3';
 import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261203-reconnect2';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-delta2';
+import { localize, translate } from './i18n.mjs?v=20261203-delta3';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-delta2';
-import { EventView } from './event-view.mjs?v=20261203-delta2';
+import { RfView } from './rf-view.mjs?v=20261203-delta3';
+import { EventView } from './event-view.mjs?v=20261203-delta3';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-delta2';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-delta3';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261203-delta2';
+import { ReviewView } from './review-view.mjs?v=20261203-delta3';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -154,7 +155,7 @@ async function restoreArchivedRace(recovered,sessionId){
 }
 async function applyBoardState(state){
  const backup=structuredClone({...workspaceState(),schema:1,savedAt:new Date().toISOString()});
- localStorage.setItem('laptimer-esp32.before-board',JSON.stringify(backup));await writeDurable('laptimer-esp32.before-board',backup);
+ await saveBrowserBackup('laptimer-esp32.before-board',backup);
  // Keep local signal traces when the saved timing result is exactly the same.
  const traces=new Map();const collect=v=>{if(!v||typeof v!=='object')return;if(v.signalHistory)traces.set(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]),v.signalHistory);for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(collect);else if(item&&typeof item==='object')collect(item);};collect(workspaceState());
  const restore=v=>{if(!v||typeof v!=='object')return;if(v.schema===1&&v.pilots&&v.events){const trace=traces.get(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]));if(trace)v.signalHistory=trace;}for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(restore);else if(item&&typeof item==='object')restore(item);};restore(state);
