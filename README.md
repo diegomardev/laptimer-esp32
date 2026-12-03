@@ -47,7 +47,7 @@ no se permite un borrado de banco: si hace falta, el guardado queda pendiente ha
 terminar. Los pasos siguen guardándose en el registro independiente de 2 MiB.
 Tras un reinicio, una sesión sin fin se recupera como interrumpida.
 
-[Descargar firmware compilado](firmware-c5-0.3.2.zip) · [Informe de pruebas](TESTING.md).
+[Descargar firmware compilado](firmware-c5-0.3.3.zip) · [Informe de pruebas](TESTING.md).
 Se ha probado un ESP32-C5HF4 rev. 1.2 con flash de 4 MB. Se conserva la configuración
 NVS original. No se utiliza `erase-flash` ni se modifican eFuses.
 
@@ -301,15 +301,14 @@ piloto después de cambiarlo.
 La ganancia se guarda por separado en NVS, en un registro lógico de **12 bytes**
 (con la sobrecarga interna de NVS). La web envía `LT GAIN <valor>` y consulta el
 valor aplicado. No comprime, transfiere ni vuelve a escribir el evento ni las
-señales por mover el deslizador. La copia local conserva también la preferencia.
+señales por mover el deslizador. La copia local y las nuevas copias generales conservan también la preferencia.
 La ganancia guardada en la placa tiene prioridad al conectar desde otro ordenador.
 Se recupera al reiniciar y entrar en el modo de cronometraje de la web. Ajustarla
 no requiere flashear, pero esta forma de guardado requiere instalar una vez el
-firmware 0.3.2. Con firmware anterior el ajuste se aplica en RAM y se avisa de que
+firmware 0.3.2 o posterior. Con firmware anterior el ajuste se aplica en RAM y se avisa de que
 falta actualizar para conservarlo en la placa.
 
 Durante una manga se conserva la sensibilidad existente y se inhabilita este
 ajuste para evitar escrituras NVS en carrera. No afecta a los umbrales individuales
-que se pueden modificar en directo. Una actualización desde la versión anterior
-puede sincronizar una vez la copia completa para retirar la ganancia de su formato
-antiguo; los cambios siguientes del deslizador solo usan su registro independiente.
+que se pueden modificar en directo. Los cambios del deslizador solo usan su
+registro independiente; el siguiente guardado general incluye el valor actual.

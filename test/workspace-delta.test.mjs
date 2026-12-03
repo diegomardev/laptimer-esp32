@@ -58,3 +58,10 @@ test('delta identity, result hash and all original fields remain reconstructable
  const before=value(),after=structuredClone(before);after.settings.receiverGain=35;after.pilots[0].enter=80;
  const encoded=await encodeDelta(workspaceSnapshot(before),workspaceSnapshot(after),17,workspaceHash(after));const decoded=await decodeDelta(encoded.bytes,17);assert.equal(workspaceHash(applyWorkspaceChanges(workspaceSnapshot(before),decoded.ops)),workspaceHash(after));assert.equal(applyWorkspaceChanges(workspaceSnapshot(before),decoded.ops).settings.receiverGain,35);await assert.rejects(decodeDelta(encoded.bytes,18));
 });
+
+test('advancing to a new finals stage appends that stage without sending earlier results',()=>{
+ const before={finals:[{index:0,heats:[{id:'one',status:'complete',result:{untouched:'previous results'}}]}]},after=structuredClone(before);
+ after.finals.push({index:1,heats:[{id:'two',status:'pending',pilotIds:['a','b']}]});
+ const ops=workspaceChanges(before,after);assert.deepEqual(applyWorkspaceChanges(before,ops),after);
+ assert.equal(ops.length,1);assert.equal(ops[0][0],'splice');assert.ok(!JSON.stringify(ops).includes('untouched'));
+});

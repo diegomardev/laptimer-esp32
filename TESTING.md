@@ -326,3 +326,15 @@ recuperándose. Pruebas de identidad nativa, STOP, cursor y correcciones manuale
 - Instalación física 0.3.3: aplicación de 704.128 bytes. Respaldo completo antes
   de grabar y lectura completa posterior: los tres binarios coinciden con el
   manifiesto; NVS, evento y registro de vueltas son idénticos byte a byte.
+
+- Web publicada en Chrome, ESP32 real: umbral 72→73, actualización de 202 bytes;
+  canal R1→R2, 127 bytes. Se repusieron los valores y se retiró el perfil de prueba.
+  La base de 339.967 bytes permaneció en revisión 58; cinco cambios pequeños
+  llevaron la revisión actual a 63 sin consolidarla. Ganancia conservada en 34.
+- Cliente independiente con el mismo BoardStore de la web: lectura USB de base
+  y cambios, CRC/hash correctos; tres eventos, 30 históricos y 22 señales. Tras
+  reiniciar con RTS, recuperación de los cuatro cambios previos; restauración de
+  la configuración original y nueva lectura exacta, incluyendo la ganancia.
+- Al añadir una fase de finales sin id de etapa, el paquete añade solo la fase
+  nueva; no vuelve a incluir las mangas y resultados de las fases anteriores.
+  Prueba de regresión y las 21 baterías de pruebas web completadas sin fallos.

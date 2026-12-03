@@ -15,8 +15,11 @@ export function workspaceChanges(before,after){
      else{if(j!==i){ops.push(['move',path,j,i]);ids.splice(i,0,ids.splice(j,1)[0]);}walk(old.get(b[i].id),b[i],[...path,i]);}
     }
     if(ids.length>b.length)ops.push(['splice',path,b.length,ids.length-b.length]);
-   }else if(a.length===b.length){for(let i=0;i<b.length;i++)walk(a[i],b[i],[...path,i]);}
-   else ops.push(['set',path,b]);
+   }else{
+    const shared=Math.min(a.length,b.length);for(let i=0;i<shared;i++)walk(a[i],b[i],[...path,i]);
+    if(b.length>a.length)ops.push(['splice',path,a.length,0,...b.slice(a.length)]);
+    else if(a.length>b.length)ops.push(['splice',path,b.length,a.length-b.length]);
+   }
    return;
   }
   if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){
