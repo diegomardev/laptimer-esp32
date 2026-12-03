@@ -1,4 +1,4 @@
-import {phaseRoundPages,heatRoundPage} from './heat-rounds.mjs?v=20261203-groups4';
+import {phaseRoundPages,heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {readFixedProgram,applyFixedProgram,restoreProgram,canApplyFixedProgram,canAddFixedHeat} from './fixed-program.mjs?v=20261203-fixed1';
 import {gwlHeatPosition} from './gwl-schedule.mjs?v=20261203-rounds1';
 import {gwlConnections,gwlPilotColor,gwlRoutePath,roundedRoutePath} from './gwl-connections.mjs?v=20261203-corners1';
@@ -7,13 +7,17 @@ import {GWL_DEFAULTS,isGwl,gwlConfirmOrder,gwlStandings,gwlFinalSummary} from '.
 import { DEFAULT_EVENT_RULES,createEvent,addHeat,suggestHeatPilots,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { formatTime,csvCell } from './race.mjs?v=20261203-perf1';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261203-groups4';
+import { localize } from './i18n.mjs?v=20261203-fullscreen1';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
 export class EventView {
   constructor(options){
     Object.assign(this,options);this.tab=this.event()?'finals':'setup';this.page=0;this.details=null;this.programDraft=null;this.bracketZoom=.85;this.zoomFrame=null;this.pendingZoom=null;
+    this.root.classList.add('event-map-view');
+    this.root.addEventListener('fullscreenchange',()=>{this.syncFullscreenButton();requestAnimationFrame(()=>this.drawConnections());});
+    this.root.addEventListener('keydown',event=>{if(event.key==='Escape'&&this.isBracketFullscreen()&&!this.root.querySelector('dialog[open]'))this.closeBracketFullscreen();});
+    window.addEventListener('hashchange',()=>{if(this.root.hidden&&this.isBracketFullscreen())this.closeBracketFullscreen();});
     this.root.addEventListener('click',event=>this.click(event));
     const highlight=event=>{
       const active=event.target.closest('.gwl-route'),row=event.target.closest('[data-bracket-pilot]'),id=active?.dataset.routePilot||row?.dataset.bracketPilot,heat=row?.closest('[data-bracket-node]')?.dataset.bracketNode,seat=row?.dataset.bracketSeat;
@@ -77,7 +81,28 @@ export class EventView {
     const locked=this.busy()||!canApplyFixedProgram(event),plan=event.fixedProgram;
     return `<section class="panel fixed-program-panel"><h2>Orden de las mangas</h2>${plan?`<p><strong data-user-text>${esc(plan.name)}</strong></p><p class="subtle">${plan.practice.length} ${this.language()==='en'?'practice heats':'mangas de entrenamiento'} · ${plan.qualifying.length} ${this.language()==='en'?'qualifying heats':'mangas de clasificación'}</p>`:'<p class="subtle">Reparto automático</p>'}<p class="event-note">Importa un programa para fijar pilotos, grupos y puestos. Se ajustan las mangas pendientes y las siguientes se añaden en ese orden. Los canales conservan su configuración.</p><div class="event-heat-tools"><button type="button" class="button secondary small" id="fixed-program-open" ${locked?'disabled':''}>Importar programa fijo</button><input id="fixed-program-file" type="file" accept=".json,application/json" hidden>${event.programBackup?`<button type="button" class="button secondary small" id="fixed-program-restore" ${locked?'disabled':''}>Restaurar programa anterior</button>`:''}</div><p class="subtle">Disponible antes de la primera salida del evento.</p></section>`;
   }
-  zoomControls(){return `<div class="bracket-zoom-toolbar"><span>Arrastra para moverte · Rueda para ampliar o reducir</span><div class="bracket-zoom-buttons" role="group" aria-label="Zoom del cuadro"><button class="button secondary small" type="button" data-bracket-zoom="out" aria-label="Reducir cuadro" ${this.bracketZoom<=.3?'disabled':''}>−</button><output data-bracket-zoom-value>${Math.round(this.bracketZoom*100)}%</output><button class="button secondary small" type="button" data-bracket-zoom="in" aria-label="Ampliar cuadro" ${this.bracketZoom>=1.6?'disabled':''}>+</button><button class="button secondary small" type="button" data-bracket-zoom="reset" aria-label="Tamaño original del cuadro">100%</button></div></div>`;}
+  isBracketFullscreen(){return document.fullscreenElement===this.root||this.root.classList.contains('bracket-fullscreen-fallback');}
+  fullscreenLabel(){return this.language()==='en'?(this.isBracketFullscreen()?'Exit fullscreen':'Fullscreen'):(this.isBracketFullscreen()?'Salir de pantalla completa':'Pantalla completa');}
+  syncFullscreenButton(){const button=this.root.querySelector('[data-bracket-fullscreen]');if(button){button.textContent=this.fullscreenLabel();button.setAttribute('aria-pressed',String(this.isBracketFullscreen()));}}
+  setFullscreenFallback(active){
+    if(active){this.pageOverflow=document.body.style.overflow;document.body.style.overflow='hidden';}
+    else document.body.style.overflow=this.pageOverflow??'';
+    this.root.classList.toggle('bracket-fullscreen-fallback',active);this.syncFullscreenButton();requestAnimationFrame(()=>this.drawConnections());
+  }
+  closeBracketFullscreen(){
+    this.stopMapPan();
+    if(this.root.classList.contains('bracket-fullscreen-fallback'))this.setFullscreenFallback(false);
+    if(document.fullscreenElement===this.root)document.exitFullscreen().catch(()=>{});
+  }
+  async toggleBracketFullscreen(){
+    this.stopMapPan();
+    if(this.isBracketFullscreen()){this.closeBracketFullscreen();return;}
+    try{
+      if(!this.root.requestFullscreen||!document.fullscreenEnabled)throw Error('fullscreen unavailable');
+      await this.root.requestFullscreen();
+    }catch{this.setFullscreenFallback(true);}
+  }
+  zoomControls(){return `<div class="bracket-zoom-toolbar"><span>Arrastra para moverte · Rueda para ampliar o reducir</span><div class="bracket-zoom-buttons" role="group" aria-label="Zoom del cuadro"><button class="button secondary small" type="button" data-bracket-zoom="out" aria-label="Reducir cuadro" ${this.bracketZoom<=.3?'disabled':''}>−</button><output data-bracket-zoom-value>${Math.round(this.bracketZoom*100)}%</output><button class="button secondary small" type="button" data-bracket-zoom="in" aria-label="Ampliar cuadro" ${this.bracketZoom>=1.6?'disabled':''}>+</button><button class="button secondary small" type="button" data-bracket-zoom="reset" aria-label="Tamaño original del cuadro">100%</button><button class="button secondary small" type="button" data-bracket-fullscreen aria-pressed="${this.isBracketFullscreen()}">${this.fullscreenLabel()}</button></div></div>`;}
   setBracketZoom(value,pointer){
     const scroller=this.root.querySelector('.bracket-scroll'),arena=scroller?.querySelector('.bracket-arena');if(!arena)return;
     if(this.zoomFrame){cancelAnimationFrame(this.zoomFrame);this.zoomFrame=null;this.pendingZoom=null;}
@@ -124,6 +149,7 @@ export class EventView {
     const button=event.target.closest('button');if(!button)return;
     const data=button.dataset,selected=this.event();
     try{
+      if(data.bracketFullscreen!==undefined){this.toggleBracketFullscreen();return;}
       if(data.bracketZoom){this.setBracketZoom(data.bracketZoom==='reset'?1:this.bracketZoom+(data.bracketZoom==='in'?.1:-.1));return;}
       if(data.eventTab){this.tab=data.eventTab;this.page=0;this.render();return;}
       if(data.eventPage){const bottom=Boolean(button.closest('[data-round-pagination=bottom]'));this.page+=Number(data.eventPage);this.render();if(bottom)this.root.querySelector('.event-round-group')?.scrollIntoView({block:'start'});return;}

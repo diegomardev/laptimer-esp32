@@ -226,3 +226,9 @@ Comprobado en Chrome: botones y selectores a la misma altura (39 px), paginació
 Etiquetas superiores alineadas y fila inferior común para inscritos, selector de evento, estado de guardado y exportación. Controles de 44 px y adaptación del resumen a pantallas pequeñas.
 
 Comprobado en Chrome con datos sintéticos: inscritos, selector, estado y botón comparten posición vertical y altura de 44 px, tanto en español/oscuro como en inglés/claro. Consola sin errores.
+
+## Mapa de finales a pantalla completa · 0.4.14
+
+La vista usa la API de pantalla completa del navegador, conserva el componente de evento al actualizar sus tarjetas y ofrece salida por botón o Esc. Se mantienen los controles de zoom y desplazamiento. Si el navegador bloquea la API nativa, se amplía dentro de la ventana y se restaura el desplazamiento de la página al cerrar.
+
+Comprobado en Chrome con datos sintéticos: apertura nativa con entrada real, alternativa dentro de la ventana cuando se bloquea la API, zoom, salida por botón y Escape, restauración del desplazamiento de la página, español/oscuro e inglés/claro. Consola sin errores en las pruebas finales.
