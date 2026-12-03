@@ -1,7 +1,7 @@
 // Portable event snapshots and revision-based synchronization. GPL-3.0-or-later.
 import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
-import {readSignalArchive} from './signal-archive.mjs?v=20261203-fixed1';
+import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
@@ -63,13 +63,14 @@ export function syncDecision(info,baseline,state){
  if(!state.eventStore.events.length&&!state.history.length&&!Object.keys(state.calibrationProfiles?.entries??{}).length&&!state.signalArchive?.entries?.length)return 'pull';
  return 'conflict';
 }
+export const transferChunkSize=info=>Number.isInteger(info?.chunk)&&info.chunk>0&&info.chunk<=192?info.chunk:96;
 export class BoardStore{
  constructor(device){this.device=device;this.info=null;}
  async refresh(){const line=await this.device.command('LT STORE INFO',l=>l.startsWith('LT STORE '));const info=JSON.parse(line.slice(9));if(info.schema!==1||!info.capacity||info.fault)throw Error('El almacenamiento de eventos de la placa no está disponible.');this.info=info;return info;}
  async read(){
   const info=await this.refresh();if(!info.revision)return null;
-  const bytes=new Uint8Array(info.length);
-  for(let at=0;at<bytes.length;at+=96){const n=Math.min(96,bytes.length-at),prefix=`LT DATA ${info.revision} ${at} `,line=await this.device.command(`LT STORE GET ${info.revision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=line.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');bytes.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
+  const bytes=new Uint8Array(info.length),chunk=transferChunkSize(info);
+  for(let at=0;at<bytes.length;at+=chunk){const n=Math.min(chunk,bytes.length-at),prefix=`LT DATA ${info.revision} ${at} `,line=await this.device.command(`LT STORE GET ${info.revision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=line.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');bytes.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
   if(crc32(bytes)!==info.crc)throw Error('La comprobación del evento ha fallado.');
   return {state:await decodeWorkspace(bytes),info};
  }
@@ -79,7 +80,8 @@ export class BoardStore{
   const fitted=await fitWorkspace(state,this.info.capacity),encoded=fitted.encoded;
   try{
    await this.device.command(`LT STORE BEGIN ${base} ${encoded.bytes.length} ${encoded.crc}`);
-   for(let at=0;at<encoded.bytes.length;at+=96){const hex=Array.from(encoded.bytes.subarray(at,at+96),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
+   const chunk=transferChunkSize(this.info);
+   for(let at=0;at<encoded.bytes.length;at+=chunk){const hex=Array.from(encoded.bytes.subarray(at,at+chunk),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
    const line=await this.device.command('LT STORE COMMIT',l=>l.startsWith('LT STORE '));this.info=JSON.parse(line.slice(9));
    if(this.info.revision!==base+1||this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)throw Error('La placa no confirmó el guardado.');
    return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted};

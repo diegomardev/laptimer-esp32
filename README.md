@@ -5,21 +5,21 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.17 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.18 · firmware v0.3.1: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.0.zip)
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.1.zip)
    (descomprime en `firmware/`; consulta su `README.md`).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.0, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.1, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -44,7 +44,7 @@ no se permite un borrado de banco: si hace falta, el guardado queda pendiente ha
 terminar. Los pasos siguen guardándose en el registro independiente de 2 MiB.
 Tras un reinicio, una sesión sin fin se recupera como interrumpida.
 
-[Descargar firmware compilado](firmware-c5-0.3.0.zip) · [Informe de pruebas](TESTING.md).
+[Descargar firmware compilado](firmware-c5-0.3.1.zip) · [Informe de pruebas](TESTING.md).
 Se ha probado un ESP32-C5HF4 rev. 1.2 con flash de 4 MB. Se conserva la configuración
 NVS original. No se utiliza `erase-flash` ni se modifican eFuses.
 
@@ -200,7 +200,7 @@ La futura incorporación de firmware u otro material de terceros deberá preserv
 
 ## English
 
-ESP32-C5 FPV lap timer with Spanish/English and light/dark modes. Version 0.3.0
+ESP32-C5 FPV lap timer with Spanish/English and light/dark modes. Version 0.3.1
 adds native USB communication, actual RF data, on-board timing and an append-only
 flash journal. The simulator remains available. Physical finish-line detection
 still needs validation with real VTX and a reference timer.
@@ -229,7 +229,7 @@ se sirven directamente: el navegador no necesita npm ni una CDN de terceros.
 
 ## Archivo limitado de señales · web 0.3.1
 
-No requiere cambiar el firmware 0.3.0 ni repartir de nuevo la flash. La web comprime
+No requiere cambiar el firmware 0.3.1 ni repartir de nuevo la flash. La web comprime
 las muestras, sus tiempos y los cambios de umbral al terminar una manga o sesión,
 y las incluye en la copia transaccional del evento. No añade escrituras de señal
 durante el vuelo. La transferencia necesita USB y termina al confirmar la placa.
@@ -285,3 +285,5 @@ Con 4 pilotos y 2 avances se conserva el cuadro oficial A–D/Winners/Losers, au
 Al conectar el ESP32, el analizador RF queda detenido. Pulsa **Iniciar barrido** en Analizador RF para activarlo manualmente; al comenzar una manga vuelve a pausarse. La recepción de señal para cronometraje sigue disponible.
 
 Si el ESP32 estaba conectado, al recargar la misma pestaña la web intenta reconectarlo usando el puerto previamente autorizado. **Desconectar ESP32** cancela esa reconexión. Si hay varias placas indistinguibles o el permiso se ha revocado, se usa **Conectar ESP32** para elegir el puerto. El barrido RF continúa siendo manual.
+
+La versión web 0.4.18 evita restaurar señales que ya están completas y abre un diagnóstico en **Ajustes → Ver estado de conexión**, sin cortar el USB. El firmware 0.3.1 mejora la salida en directo de vueltas ante saturación del USB y anuncia bloques de transferencia del evento de 192 bytes. Conserva las particiones, el formato de los registros y el SDK de 0.3.0.

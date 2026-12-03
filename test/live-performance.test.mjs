@@ -52,3 +52,8 @@ test('connecting resets RF to stopped and only an explicit scan enables its feed
  view.deviceMode=true;view.ingestDevice({});assert.equal(view.sweeps,0);
  view.resetForDevice({running:true});assert.equal(view.running,true);assert.equal(rendered,2);
 });
+
+test('hidden simulated RF view does no spectrum work until it becomes visible',()=>{
+ let ingested=0,rendered=0;const view=Object.create(RfView.prototype);Object.assign(view,{root:{hidden:true},running:true,deviceMode:false,lastSample:-Infinity,store:{ingest:()=>ingested++},render:()=>rendered++});
+ view.tick(1000);assert.equal(ingested,0);assert.equal(rendered,0);view.root.hidden=false;view.tick(1100);assert.equal(ingested,1);assert.equal(rendered,1);
+});

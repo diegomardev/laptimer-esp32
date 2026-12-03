@@ -15,8 +15,8 @@ export class RfView {
     this.root.querySelector('#rf-band').innerHTML='<option value="all">Todas las bandas</option>'+BANDS.map(b=>`<option value="${b.code}" ${b.code==='R'?'selected':''}>${b.code} · ${b.name}</option>`).join('');
     this.root.querySelector('#rf-band').addEventListener('change',e=>{this.band=e.target.value;this.panoramaApp.settings.selected=0;this.render();});
     this.root.querySelector('#rf-spacing').addEventListener('change',e=>{this.spacing=Math.max(20,Math.min(120,Number(e.target.value)||37));e.target.value=this.spacing;this.render();});
-    this.root.querySelector('#rf-scan').addEventListener('click',()=>{if(this.busy()){this.notify('Analizador RF pausado durante la manga.');return;}this.racePaused=false;this.running=!this.running;if(this.running)this.lastSample=-Infinity;if(this.deviceMode&&this.running&&!this.busy())this.onDeviceScan?.(this.chartChannels()).catch(e=>this.notify(e.message));this.render();});
-    this.root.querySelector('#rf-clear').addEventListener('click',()=>{this.running=false;this.frame=null;this.sweeps=0;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=this.deviceMode;this.panoramaApp.store=this.store;this.viewKey=null;this.mountPanorama();this.render();});
+    this.root.querySelector('#rf-scan').addEventListener('click',()=>{if(this.busy()){this.notify('Analizador RF pausado durante la manga.');return;}this.racePaused=false;this.running=!this.running;if(this.running)this.lastSample=-Infinity;if(this.deviceMode){const task=this.running?this.onDeviceScan?.(this.chartChannels()):this.onDevicePause?.();task?.catch(e=>{this.running=false;this.render();this.notify(e.message);});}this.render();});
+    this.root.querySelector('#rf-clear').addEventListener('click',()=>{if(this.deviceMode)this.onDevicePause?.().catch(e=>this.notify(e.message));this.running=false;this.frame=null;this.sweeps=0;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=this.deviceMode;this.panoramaApp.store=this.store;this.viewKey=null;this.mountPanorama();this.render();});
     this.root.querySelector('#rf-apply').addEventListener('click',()=>{
       if(this.busy()){this.notify('Detén la sesión antes de asignar canales.');return;}
       if(this.picks.length!==this.getPilots().filter(p=>p.enabled).length)return;
@@ -34,7 +34,7 @@ export class RfView {
   resetForDevice({running=false}={}){clearTimeout(this.renderTimer);this.renderTimer=null;this.racePaused=false;this.frame=null;this.sweeps=0;this.running=running;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=true;this.panoramaApp.store=this.store;this.viewKey=null;this.render();}
   ingestDevice(spectrum){if(!this.deviceMode||!this.running)return;this.store.ingestDevice(spectrum);this.frame={source:'device',noiseDbfs:this.store.floorByLo.get(spectrum.loKhz),segments:[...this.store.segments.values()].map(s=>s.latest)};this.sweeps++;if(!this.root.hidden&&!this.renderTimer)this.renderTimer=setTimeout(()=>{this.renderTimer=null;this.render();},100);}
   tick(time){
-    if(this.deviceMode||!this.running||time-this.lastSample<100)return;
+    if(this.root.hidden||this.deviceMode||!this.running||time-this.lastSample<100)return;
     this.lastSample=time;this.frame=simulatedSpectrum(time);this.sweeps++;
     this.store.ingest(this.frame);
     this.render();

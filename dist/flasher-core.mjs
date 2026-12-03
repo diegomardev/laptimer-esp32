@@ -3,7 +3,7 @@ export const FLASH_BYTES=0x400000,JOURNAL_START=0x200000;
 const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,0x110000]]);
 export const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 export function validateManifest(manifest){
- if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.3.0'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
+ if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.3.1'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
  const offsets=new Set();for(const part of manifest.parts){
   if(!regions.has(part.offset)||offsets.has(part.offset)||!Number.isInteger(part.size)||part.size<1||Math.ceil(part.size/4096)*4096+part.offset>regions.get(part.offset)||!/^firmware-c5-[a-z.]+\.bin$/.test(part.path)||!/^\w{64}$/.test(part.sha256)||!/^[a-f0-9]+$/.test(part.sha256))throw Error('Particiones o archivos de firmware no válidos.');
   offsets.add(part.offset);

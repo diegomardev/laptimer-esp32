@@ -3,10 +3,10 @@ import {StreamParser} from './usb-parser.mjs?v=20261202-usb';
 import {parseMetrics,parseLevels,parseSpectrum,parseTelemetry} from './usb-frames.mjs?v=20261202-usb';
 export const normalizedRssi=db=>Math.round(Math.max(0,Math.min(100,(db+63.75)*400/255)));
 export class UsbDevice{
- constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;}
+ constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;this.telemetry=null;this.telemetryAt=0;this.stats={commands:0,timeouts:0,lastMs:0,maxMs:0};}
  boardNow(){return performance.now()-this.offset;}
  async connect(port=null){
-  this.parser=new StreamParser();
+  this.parser=new StreamParser();this.telemetry=null;this.telemetryAt=0;this.stats={commands:0,timeouts:0,lastMs:0,maxMs:0};
   if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
   const known=port?[]:(await navigator.serial.getPorts?.()??[]).filter(p=>{const i=p.getInfo();return i.usbVendorId===0x303a&&i.usbProductId===0x1001;});
   this.port=port??(known.length===1?known[0]:await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]}));
@@ -23,8 +23,9 @@ export class UsbDevice{
  command(text,match=line=>line==='LT OK',timeoutMs=5000){
   const run=()=>new Promise((resolve,reject)=>{
    if(!this.connected){reject(Error('ESP32 desconectado.'));return;}
-   const timer=setTimeout(()=>{if(this.pending?.timer===timer)this.pending=null;const error=Error('Sin respuesta del ESP32: '+text);error.code='USB_TIMEOUT';reject(error);},timeoutMs);
-   this.pending={match,resolve,reject,timer};this.writer.write(new TextEncoder().encode(text+'\n')).catch(error=>this.rejectPending(error));
+   const startedAt=performance.now();
+   const timer=setTimeout(()=>{this.stats.timeouts++;if(this.pending?.timer===timer)this.pending=null;const error=Error('Sin respuesta del ESP32: '+text);error.code='USB_TIMEOUT';reject(error);},timeoutMs);
+   this.pending={match,resolve,reject,timer,startedAt};this.writer.write(new TextEncoder().encode(text+'\n')).catch(error=>this.rejectPending(error));
   });
   const next=this.queue.then(run,run);this.queue=next.catch(()=>{});return next;
  }
@@ -32,7 +33,7 @@ export class UsbDevice{
  async readLoop(){
   try{this.reader=this.port.readable.getReader();for(;;){const {value,done}=await this.reader.read();if(done)break;for(const item of this.parser.push(value)){
    if(item.kind==='text')this.text(item.line);
-   else try{const p=item.payload,data=item.type===1?parseMetrics(p):item.type===6?parseLevels(p):item.type===2?parseSpectrum(p):item.type===3?parseTelemetry(p):item.type===7&&p.byteLength===8?{at:p.getUint32(0,true),seat:p.getUint8(4),level:p.getUint8(5)}:null;if(data)this.onFrame(item.type,data);}catch(error){this.onFault('Trama incompleta: '+error.message);}
+   else try{const p=item.payload,data=item.type===1?parseMetrics(p):item.type===6?parseLevels(p):item.type===2?parseSpectrum(p):item.type===3?parseTelemetry(p):item.type===7&&p.byteLength===8?{at:p.getUint32(0,true),seat:p.getUint8(4),level:p.getUint8(5)}:null;if(data){if(item.type===3){this.telemetry=data;this.telemetryAt=performance.now();}this.onFrame(item.type,data);}}catch(error){this.onFault('Trama incompleta: '+error.message);}
   }}}catch(error){if(this.connected)this.onFault(error.message);}finally{this.reader?.releaseLock();this.reader=null;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));this.onState(false);}
  }
  text(line){
@@ -40,7 +41,7 @@ export class UsbDevice{
   if(line.startsWith('LT FAULT '))this.onFault(line);
   const p=this.pending;if(!p)return;
   if(line.startsWith('ERR ')||line.startsWith('LT ERR ')){this.rejectPending(Error(line));return;}
-  if(p.match(line)){clearTimeout(p.timer);this.pending=null;p.resolve(line);}
+  if(p.match(line)){this.stats.commands++;this.stats.lastMs=performance.now()-p.startedAt;this.stats.maxMs=Math.max(this.stats.maxMs,this.stats.lastMs);clearTimeout(p.timer);this.pending=null;p.resolve(line);}
  }
  async refresh(){const line=await this.command('LT STATUS',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;return this.status;}
  async configure(pilots,{spectrum=false}={}){

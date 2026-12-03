@@ -244,3 +244,16 @@ Al arrancar se reconstruye explícitamente el contexto de la manga guardada. Un 
 ## Reconexión USB al recargar · 0.4.17
 
 La intención de conexión se conserva solo en la pestaña con sessionStorage y no forma parte del evento compartido. Se reutilizan puertos autorizados de identidad USB coincidente, sin abrir el selector ni elegir entre placas indistinguibles. Desconectar cancela la intención. Al recargar se libera el puerto anterior y se tolera una liberación tardía con reintentos breves. Pruebas de recarga, desconexión explícita, enumeración cancelada, permisos retirados, puertos ambiguos y almacenamiento no disponible.
+
+## Revisión de rendimiento · web 0.4.18 y firmware 0.3.1
+
+- Restauración selectiva: una señal completa ya presente no vuelve a descomprimirse; una señal pendiente sigue validando CRC, muestras y metadatos antes de aplicarse. Pruebas de referencias repetidas, archivos huérfanos y conservación de tiempos.
+- Prueba sintética en Node 24, 21 sesiones, cuatro pilotos y 100.800 muestras, 253.428 bytes comprimidos: mediana de cinco restauraciones de señales ya completas, 111,31 ms antes y 7,59 ms después. Con señales ausentes: 99,03 ms antes y 107,07 ms después, restaurando las 21. No es una medición de toda la carga ni una garantía para otros ordenadores.
+- Lecturas IndexedDB en paralelo, inicialización de vistas al abrirlas, menos sustituciones del reloj y ninguna simulación de espectro con el analizador oculto.
+- «Ver estado de conexión» abre un diagnóstico de solo lectura y ya no desconecta el USB. Memoria, cola, errores y velocidad proceden de telemetría existente; los contadores de la placa son acumulados desde su arranque.
+- Pausar o limpiar el analizador solicita SPEC 0; la lectura RSSI para cronometraje sigue activa.
+- Firmware 0.3.1 compilado con ESP-IDF 5.5.5 y pioarduino 55.03.312-1. Binario de aplicación: 701.232 bytes. La tabla de particiones es idéntica a 0.3.0.
+- Los eventos en directo ya persistidos se envían a la cola USB con espera cero; las lecturas explícitas del registro mantienen la entrega normal. No se suprime el guardado duradero de cada paso.
+- Bloques de evento anunciados de 192 bytes; la web sigue usando 96 con firmware antiguo. Pruebas de transferencia en ambos tamaños y mitad de comandos para los mismos datos, verificación CRC y límites.
+- Motor de cronometraje y almacén probados bajo AddressSanitizer y UndefinedBehaviorSanitizer.
+- Revisión local en Chrome de Carrera, Evento, Pilotos, Analizador RF, Calibración, Historial y Ajustes; diagnóstico en español e inglés, claro y oscuro, cierre con Escape. Consola sin errores.

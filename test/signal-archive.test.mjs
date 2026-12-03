@@ -75,3 +75,15 @@ test('native timing replay with an empty signal buffer can recover its full arch
  replayed.history[0].signalHistory={schema:1,source:'device',timing:'peak',intervalMs:20,series:snapshot.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,samples:[]}))};
  const restored=await hydrateSignalArchive(replayed);assert.equal(restored.restored,1);assert.equal(signalHistoryAvailable(replayed.history[0]),true);assert.deepEqual(replayed.history[0].signalHistory,snapshot.signalHistory);
 });
+
+test('complete local traces and orphan archives do not decompress during reload',async()=>{
+ const s=fixture(),packed=await archiveSignal(emptySignalArchive(),s),other=await archiveSignal(packed.archive,fixture('orphan'));
+ const local=state(s,other.archive),before=structuredClone(local),Original=globalThis.DecompressionStream;let decoded=0;
+ globalThis.DecompressionStream=class extends Original{constructor(...args){decoded++;super(...args);}};
+ try{assert.deepEqual(await hydrateSignalArchive(local),{restored:0,warnings:[]});assert.equal(decoded,0);assert.deepEqual(local,before);}finally{globalThis.DecompressionStream=Original;}
+});
+test('one compressed trace is decoded once for multiple matching saved results',async()=>{
+ const s=fixture(),packed=await archiveSignal(emptySignalArchive(),s),fresh=workspaceSnapshot(state(s,packed.archive));fresh.eventStore.events=[{practice:[{result:structuredClone(fresh.history[0])}]}];
+ const Original=globalThis.DecompressionStream;let decoded=0;globalThis.DecompressionStream=class extends Original{constructor(...args){decoded++;super(...args);}};
+ try{assert.equal((await hydrateSignalArchive(fresh)).restored,2);assert.equal(decoded,1);assert.deepEqual(fresh.history[0].signalHistory,s.signalHistory);assert.deepEqual(fresh.eventStore.events[0].practice[0].result.signalHistory,s.signalHistory);}finally{globalThis.DecompressionStream=Original;}
+});

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Laptimer ESP32-C5",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "chip": "ESP32-C5",
   "flashSize": 4194304,
   "parts": [
@@ -9,7 +9,7 @@
       "path": "firmware-c5-bootloader.bin",
       "offset": 8192,
       "size": 14720,
-      "sha256": "8ca857ca02a8f13061511076d7679a29e02b4788854d0001a97e4c67ffe149e6"
+      "sha256": "35e4aa3234edbf3d2d546e36d00391af84c9447f52cba3983e5848bf22d2f0f4"
     },
     {
       "path": "firmware-c5-partitions.bin",
@@ -20,8 +20,8 @@
     {
       "path": "firmware-c5-firmware.bin",
       "offset": 65536,
-      "size": 701104,
-      "sha256": "bdf6adf6ab80edbe53a852981bcf502db9208b78822ef43b5a2741af572ae412"
+      "size": 701232,
+      "sha256": "e0fcfb761c111febbe28dca6dc8474addd33fd201d6bb3f8e2c63fdf52189c90"
     }
   ]
 }

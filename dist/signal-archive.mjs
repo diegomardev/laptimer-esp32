@@ -56,18 +56,25 @@ export async function unpackSignal(entry){
  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));if(!validSignal(data))throw Error('Histórico de señal no válido.');return data;
 }
 export async function hydrateSignalArchive(state){
- const archive=readSignalArchive(state.signalArchive),decoded=new Map(),warnings=[];
- for(const entry of archive.entries)try{decoded.set(entry.id,await unpackSignal(entry));}catch{warnings.push(entry.id);}
- let restored=0;const seen=new WeakSet();
+ const archive=readSignalArchive(state.signalArchive),targets=new Map(),warnings=[],seen=new WeakSet();
  const visit=value=>{
   if(!value||typeof value!=='object'||seen.has(value))return;seen.add(value);
-  const data=decoded.get(value.sessionId??value.id);
-  if(data&&value.schema===1&&value.source===data.source&&value.elapsedMs===data.elapsedMs&&Array.isArray(value.pilots)&&value.pilots.length===data.pilots.length&&value.pilots.every(p=>data.pilots.some(d=>d.id===p.id&&d.frequency===p.frequency))){
-   if(!value.signalHistory||!signalHistoryAvailable(value)){value.signalHistory=structuredClone(data.signal);restored++;}
+  const id=value.sessionId??value.id;
+  if(id&&value.schema===1&&Array.isArray(value.pilots)&&!signalHistoryAvailable(value)){
+   if(!targets.has(id))targets.set(id,[]);targets.get(id).push(value);
   }
   for(const [key,item]of Object.entries(value))if(key!=='signalHistory'&&key!=='signalArchive'){if(Array.isArray(item))item.forEach(visit);else visit(item);}
  };
- visit(state);return {restored,warnings};
+ visit(state);let restored=0;
+ for(const entry of archive.entries){
+  const snapshots=targets.get(entry.id)?.filter(v=>v.source===entry.source&&v.elapsedMs===entry.elapsedMs);
+  if(!snapshots?.length)continue;
+  try{
+   const data=await unpackSignal(entry);
+   for(const value of snapshots)if(value.source===data.source&&value.elapsedMs===data.elapsedMs&&value.pilots.length===data.pilots.length&&value.pilots.every(p=>data.pilots.some(d=>d.id===p.id&&d.frequency===p.frequency))){value.signalHistory=structuredClone(data.signal);restored++;}
+  }catch{warnings.push(entry.id);}
+ }
+ return {restored,warnings};
 }
 
 // Older heats have no finish date. Their event/program order is a stable fallback;
