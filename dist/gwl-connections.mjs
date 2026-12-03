@@ -14,7 +14,8 @@ export function gwlConnections(event,stages){
    const planned=sources[seat];if(!planned||typeof planned==='number')return;
    const prior=all.filter(s=>s.stage<target.stage),nominal=prior.find(s=>s.heat.gwlCode===planned.code);
    // Manual substitutions/reordering must follow the actual pilot's latest heat.
-   const source=id?(nominal?.heat.pilotIds.includes(id)?nominal:[...prior].reverse().find(s=>s.heat.pilotIds.includes(id))):nominal;
+   const candidates=id?prior.filter(s=>s.heat.pilotIds.includes(id)):[],latest=candidates.at(-1);
+   const source=id?(nominal?.stage===latest?.stage&&nominal?.heat.pilotIds.includes(id)?nominal:latest):nominal;
    if(!source)return;
    const confirmed=Boolean(id&&source.heat.status==='complete'&&source.heat.officialOrder?.includes(id));
    routes.push({from:source.heat.id,to:target.heat.id,fromCode:source.heat.gwlCode,toCode:target.heat.gwlCode,fromStage:source.stage,toStage:target.stage,pilotId:id??null,fromPlace:planned.place??seat+1,fromSeat:planned.seat,toSeat:seat,confirmed,color:gwlPilotColor(event,id??`${planned.code}:${planned.place??seat}`)});

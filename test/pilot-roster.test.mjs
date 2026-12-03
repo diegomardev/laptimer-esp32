@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from '../dist/pilot-roster.mjs';
-import {createEvent,addHeat,saveHeatResult,createFinals} from '../dist/event.mjs';
+import {createEvent,addHeat,suggestHeatPilots,saveHeatResult,createFinals} from '../dist/event.mjs';
 import {defaultPilots} from '../dist/race.mjs';
 import {encodeWorkspace,decodeWorkspace,validateWorkspace} from '../dist/board-store.mjs';
 const setup=()=>{const catalog=defaultPilots(),event=createEvent({practiceHeats:0,qualifyingHeats:1},catalog,catalog,'e');return {catalog,event,store:{schema:1,activeId:'e',events:[event]}};};
@@ -44,4 +44,24 @@ test('additional practice/qualifying heats work after racing starts; protect fin
  h.status='running';assert.throws(()=>addHeat(event,'practice',['p1'],'during'));h.status='pending';
  saveHeatResult(event,h.id,{schema:1,source:'simulation',pilots:h.pilotIds.map((id,i)=>({id,name:id,laps:[6500+i*100]})),events:[]});
  createFinals(event);assert.throws(()=>addHeat(event,'qualifying',['p1'],'too-late'),/cerrada/);
+});
+
+test('new heat suggestions rotate across the phase program instead of always selecting its first pilots',()=>{
+ const roster=Array.from({length:12},(_,i)=>({id:`fair-${i}`,name:`Pilot ${i}`})),e=createEvent({practiceHeats:0,qualifyingHeats:1},roster,defaultPilots(),'fair');
+ assert.deepEqual(suggestHeatPilots(e,'qualifying'),roster.slice(4,8).map(p=>p.id));
+ addHeat(e,'qualifying',suggestHeatPilots(e,'qualifying'),'fair-q2');
+ assert.deepEqual(suggestHeatPilots(e,'qualifying'),roster.slice(8,12).map(p=>p.id));
+ addHeat(e,'qualifying',suggestHeatPilots(e,'qualifying'),'fair-q3');
+ assert.deepEqual(suggestHeatPilots(e,'qualifying'),roster.slice(0,4).map(p=>p.id));
+ assert.deepEqual(suggestHeatPilots(e,'practice'),roster.slice(0,4).map(p=>p.id));
+ // A new entrant has no assignments and comes before pilots already scheduled.
+ e.roster.push({id:'new-entrant',name:'New'});
+ assert.equal(suggestHeatPilots(e,'qualifying')[0],'new-entrant');
+ const before=JSON.stringify(e);suggestHeatPilots(e,'qualifying');assert.equal(JSON.stringify(e),before);
+});
+test('suggestions remain balanced across many extra heats and support small rosters',()=>{
+ const roster=Array.from({length:7},(_,i)=>({id:`rotation-${i}`,name:`Pilot ${i}`})),e=createEvent({practiceHeats:0,qualifyingHeats:1},roster,defaultPilots(),'rotation');
+ for(let i=0;i<30;i++)addHeat(e,'practice',suggestHeatPilots(e,'practice'),`extra-${i}`);
+ const counts=roster.map(p=>e.practice.filter(h=>h.pilotIds.includes(p.id)).length);assert.ok(Math.max(...counts)-Math.min(...counts)<=1);
+ e.roster=roster.slice(0,2);assert.equal(suggestHeatPilots(e,'practice').length,2);
 });

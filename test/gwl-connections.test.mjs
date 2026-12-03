@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEvent,saveHeatResult,createFinals,nextFinalStage,bracketPreview,updateProjectedHeat} from '../dist/event.mjs';
+import {createEvent,saveHeatResult,createFinals,nextFinalStage,bracketPreview,updateProjectedHeat,updateSingleHeat} from '../dist/event.mjs';
 import {gwlConnections,gwlPilotColor,gwlRoutePath} from '../dist/gwl-connections.mjs';
 import {defaultPilots} from '../dist/race.mjs';
 function fixture(capacity=4,advance=2){
@@ -53,4 +53,16 @@ test('grand final repeat routes keep pilot identity after rank sorting and disap
  assert.deepEqual(routes.map(r=>r.pilotId),f.pilotIds);
  nextFinalStage(e);finish(e,e.finals.at(-1).heats[0]);
  assert.ok(e.champion);assert.ok(!gwlConnections(e,bracketPreview(e)).some(r=>r.toCode==='F3'));
+});
+
+test('moving a Losers finalist into a Winners seat still routes from their most recent heat',()=>{
+ const e=fixture();
+ for(let i=0;i<5;i++){for(const h of e.finals.at(-1).heats)finish(e,h);nextFinalStage(e);}
+ const f=e.finals.at(-1).heats[0],[w1,w2,l1,l2]=f.pilotIds;
+ updateSingleHeat(e,f.id,[l1,w1,l2,w2]);
+ const routes=gwlConnections(e,bracketPreview(e)).filter(r=>r.toCode==='F1');
+ assert.equal(routes.find(r=>r.pilotId===l1).fromCode,'L6');
+ assert.equal(routes.find(r=>r.pilotId===l2).fromCode,'L6');
+ assert.equal(routes.find(r=>r.pilotId===w1).fromCode,'W3');
+ assert.equal(routes.find(r=>r.pilotId===w2).fromCode,'W3');
 });

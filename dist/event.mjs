@@ -91,6 +91,15 @@ export function updateHeatProgram(event,phase,draft,stageIndex=event.finals.leng
   return next;
 }
 
+// Balance proposed extra heats against the entire phase program, including
+// pending heats. Ties rotate toward the pilots whose last assignment is oldest.
+export function suggestHeatPilots(event,phase){
+ if(!['practice','qualifying'].includes(phase))throw Error('Solo se pueden añadir mangas de entrenamiento o clasificación.');
+ const assigned=new Map(event.roster.map((p,order)=>[p.id,{id:p.id,count:0,last:-1,order}]));
+ event[phase].forEach((heat,index)=>{for(const id of heat.pilotIds){const p=assigned.get(id);if(p){p.count++;p.last=index;}}});
+ return [...assigned.values()].sort((a,b)=>a.count-b.count||a.last-b.last||a.order-b.order).slice(0,event.rules.capacity).map(p=>p.id);
+}
+
 export function addHeat(event,phase,ids,id){
  if(!['practice','qualifying'].includes(phase))throw Error('Solo se pueden añadir mangas de entrenamiento o clasificación.');
  if(allHeats(event).some(h=>h.status==='running'))throw Error('Termina la sesión antes de editar el programa.');

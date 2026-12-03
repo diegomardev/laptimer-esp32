@@ -1,4 +1,5 @@
 const pairs = [
+ ['Se proponen los pilotos con menos mangas asignadas en esta fase. Puedes cambiar la selección antes de guardar.','Pilots with the fewest assigned heats in this phase are proposed. You can change the selection before saving.'],
  ['La lista de sesión libre no es válida.','The free-session pilot list is invalid.'],
  ["Ruta pendiente", "Pending route"],
  ["Piloto confirmado", "Confirmed pilot"],
