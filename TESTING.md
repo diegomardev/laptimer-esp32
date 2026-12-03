@@ -306,3 +306,23 @@ La conexión consulta versiones y recupera datos nuevos. Un STOP ya archivado
 no vuelve a cambiar savedAt, el histórico ni una revisión manual de vueltas.
 Las sesiones activas, ausentes o interrumpidas con registros nuevos siguen
 recuperándose. Pruebas de identidad nativa, STOP, cursor y correcciones manuales.
+
+
+## Guardado incremental · web 0.4.23 / firmware 0.3.3
+
+- Pruebas JavaScript: umbrales, perfiles y canales sin BEGIN completo; cierre de
+  una manga con resultado, histórico y señal comprimida sin reenviar anteriores;
+  recuperación en un cliente nuevo y comparación exacta de muestras; rotación
+  a copia completa al faltar espacio. Ganancia incluida en la copia general,
+  con hash de sincronización independiente.
+- Operaciones JSON sobre arrays por id, reordenación, borrado, límites y rechazo
+  de rutas inseguras. CRC y revisión verificadas al recuperar los cambios.
+- Almacén C con ASan/UBSan: asignación de 256 bytes, recuperación ordenada,
+  interrupción en cada byte, banco lleno y consolidación interrumpida. También
+  una base posterior a cambios en una posición no alineada a 4096 bytes.
+- Compilación con el mismo ESP-IDF 5.5.5 / pioarduino 55.03.312-1; particiones
+  conservadas. Las pruebas no equivalen a una nueva carrera física con drones.
+
+- Instalación física 0.3.3: aplicación de 704.128 bytes. Respaldo completo antes
+  de grabar y lectura completa posterior: los tres binarios coinciden con el
+  manifiesto; NVS, evento y registro de vueltas son idénticos byte a byte.

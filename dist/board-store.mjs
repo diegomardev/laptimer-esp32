@@ -3,7 +3,8 @@ import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
 import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
-import {validReceiverGain} from './receiver-gain.mjs?v=20261203-gain2';
+import {validReceiverGain} from './receiver-gain.mjs?v=20261203-delta1';
+import {encodeDelta,decodeDelta,applyWorkspaceChanges} from './workspace-delta.mjs?v=20261203-delta1';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){
@@ -20,13 +21,10 @@ function compact(value){
 }
 export function workspaceSnapshot(state){
  const snapshot=compact({schema:1,...Object.fromEntries(fields.map(k=>[k,k==='signalArchive'?readSignalArchive(state[k]):state[k]??null]))});
- // Receiver preferences have their own tiny durable record on the board.
- // Exclude them from event equality so one slider step never uploads waveforms.
- if(snapshot.settings)delete snapshot.settings.receiverGain;
  return snapshot;
 }
 export const workspaceText=state=>JSON.stringify(workspaceSnapshot(state));
-export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(state)));
+export const workspaceHash=state=>{const snapshot=workspaceSnapshot(state);if(snapshot.settings)delete snapshot.settings.receiverGain;return crc32(new TextEncoder().encode(JSON.stringify(snapshot)));};
 export function validateWorkspace(state){
  if(state?.schema!==1)throw Error('Formato de evento incompatible.');validatePilots(state.pilots);
  if(state.settings?.receiverGain!==undefined&&!validReceiverGain(state.settings.receiverGain))throw Error('La ganancia debe estar entre 30 y 45.');
@@ -44,7 +42,7 @@ export function validateWorkspace(state){
 }
 export async function encodeWorkspace(state){
  const text=workspaceText(state),raw=new TextEncoder().encode(text);if(raw.length>MAX_JSON_BYTES)throw Error('El evento supera el tamaño admitido. Exporta los eventos antiguos.');
- const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return {bytes,rawBytes:raw.length,crc:crc32(bytes),hash:crc32(raw)};
+ const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return {bytes,rawBytes:raw.length,crc:crc32(bytes),hash:workspaceHash(state)};
 }
 export async function decodeWorkspace(bytes){
  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),chunks=[];let total=0;
@@ -65,6 +63,7 @@ export function syncDecision(info,baseline,state){
  if(!info.revision)return 'push';
  const hash=workspaceHash(state);
  if(baseline?.board===info.board){
+  if(info.revision<baseline.revision)return 'conflict';
   if(baseline.revision===info.revision&&baseline.crc===info.crc)return baseline.hash===hash?'same':'push';
   if(baseline.hash===hash)return 'pull';
  }
@@ -74,25 +73,40 @@ export function syncDecision(info,baseline,state){
 export const transferChunkSize=info=>Number.isInteger(info?.chunk)&&info.chunk>0&&info.chunk<=192?info.chunk:96;
 export class BoardStore{
  constructor(device){this.device=device;this.info=null;}
- async refresh(){const line=await this.device.command('LT STORE INFO',l=>l.startsWith('LT STORE '));const info=JSON.parse(line.slice(9));if(info.schema!==1||!info.capacity||info.fault)throw Error('El almacenamiento de eventos de la placa no está disponible.');this.info=info;return info;}
+ async refresh(){const line=await this.device.command('LT STORE INFO',l=>l.startsWith('LT STORE '));const info=JSON.parse(line.slice(9));if(![1,2].includes(info.schema)||!info.capacity||info.fault||info.schema===2&&(!Number.isInteger(info.snapshot_revision)||!Number.isInteger(info.delta_count)||info.delta_count<0||info.snapshot_revision+info.delta_count!==info.revision))throw Error('El almacenamiento de eventos de la placa no está disponible.');this.info=info;return info;}
  async read(){
   const info=await this.refresh();if(!info.revision)return null;
-  const bytes=new Uint8Array(info.length),chunk=transferChunkSize(info);
-  for(let at=0;at<bytes.length;at+=chunk){const n=Math.min(chunk,bytes.length-at),prefix=`LT DATA ${info.revision} ${at} `,line=await this.device.command(`LT STORE GET ${info.revision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=line.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');bytes.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
+  const bytes=new Uint8Array(info.length),chunk=transferChunkSize(info),snapshotRevision=info.snapshot_revision??info.revision;
+  for(let at=0;at<bytes.length;at+=chunk){const n=Math.min(chunk,bytes.length-at),prefix=`LT DATA ${snapshotRevision} ${at} `,line=await this.device.command(`LT STORE GET ${snapshotRevision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=line.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');bytes.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
   if(crc32(bytes)!==info.crc)throw Error('La comprobación del evento ha fallado.');
-  return {state:await decodeWorkspace(bytes),info};
+  let state=await decodeWorkspace(bytes);
+  for(let revision=snapshotRevision+1;revision<=info.revision;revision++){
+   const line=await this.device.command(`LT STORE DELTA INFO ${info.revision} ${revision}`,l=>l.startsWith('LT DELTA ')),meta=JSON.parse(line.slice(9));
+   if(meta.revision!==revision||!Number.isInteger(meta.length)||meta.length<1||meta.length>info.capacity)throw Error('Lectura del evento incompleta.');
+   const delta=new Uint8Array(meta.length);
+   for(let at=0;at<delta.length;at+=chunk){const n=Math.min(chunk,delta.length-at),prefix=`LT DELTA DATA ${revision} ${at} `,part=await this.device.command(`LT STORE DELTA GET ${info.revision} ${revision} ${at} ${n}`,l=>l.startsWith(prefix)),hex=part.slice(prefix.length);if(!new RegExp(`^[a-f0-9]{${n*2}}$`).test(hex))throw Error('Lectura del evento incompleta.');delta.set(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),at);}
+   if(crc32(delta)!==meta.crc)throw Error('La comprobación del evento ha fallado.');
+   const packet=await decodeDelta(delta,revision-1);state=validateWorkspace(applyWorkspaceChanges(state,packet.ops));if(workspaceHash(state)!==packet.hash)throw Error('La comprobación del evento ha fallado.');
+  }
+  const latest=await this.refresh();if(latest.revision!==info.revision||latest.crc!==info.crc)throw Error('La copia de la placa ha cambiado. Revisa la sincronización.');
+  return {state,info};
  }
- async write(state,base=this.info?.revision){
+ async write(state,base=this.info?.revision,previous=null){
   if(this.device.status?.running)throw Error('El evento se guarda al terminar la manga.');
   if(!this.info)throw Error('Consulta primero el almacenamiento de la placa.');
-  const fitted=await fitWorkspace(state,this.info.capacity),encoded=fitted.encoded;
+  const current=workspaceSnapshot(state);let patch=null;
+  if(this.info.schema===2&&previous&&base&&this.info.delta_count<256){
+   let candidate;try{candidate=await encodeDelta(previous,current,base,workspaceHash(current));}catch(error){if(error.code!=='DELTA_LIMIT')throw error;}
+   if(candidate?.packet.ops.length&&candidate.bytes.length<=this.info.patch_capacity)patch=candidate;
+  }
+  const fitted=patch?{state:current,evicted:[],encoded:{...patch,hash:workspaceHash(current)}}:await fitWorkspace(current,this.info.capacity),encoded=fitted.encoded,prior={...this.info};
   try{
-   await this.device.command(`LT STORE BEGIN ${base} ${encoded.bytes.length} ${encoded.crc}`);
+   await this.device.command(`LT STORE ${patch?'PATCH':'BEGIN'} ${base} ${encoded.bytes.length} ${encoded.crc}`);
    const chunk=transferChunkSize(this.info);
    for(let at=0;at<encoded.bytes.length;at+=chunk){const hex=Array.from(encoded.bytes.subarray(at,at+chunk),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
    const line=await this.device.command('LT STORE COMMIT',l=>l.startsWith('LT STORE '));this.info=JSON.parse(line.slice(9));
-   if(this.info.revision!==base+1||this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)throw Error('La placa no confirmó el guardado.');
-   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted};
+   if(this.info.revision!==base+1||(patch?(this.info.snapshot_revision!==prior.snapshot_revision||this.info.delta_count!==prior.delta_count+1||this.info.length!==prior.length||this.info.crc!==prior.crc):(this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)))throw Error('La placa no confirmó el guardado.');
+   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted,snapshot:fitted.state,incremental:Boolean(patch),sentBytes:encoded.bytes.length};
   }catch(error){if(this.device.connected)await this.device.command('LT STORE ABORT').catch(()=>{});throw error;}
  }
 }

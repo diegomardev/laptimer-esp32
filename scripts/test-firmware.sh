@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 if [ ! -f firmware/src/laptimer/lt_engine.c ]; then
-  unzip -q firmware-source-0.3.2.zip -d firmware
+  unzip -q firmware-source-0.3.3.zip -d firmware
 fi
 lt_test_bin=$(mktemp /tmp/laptimer-engine.XXXXXX)
 trap 'rm -f "$lt_test_bin"' EXIT

@@ -5,21 +5,21 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.22 · firmware v0.3.2: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.23 · firmware v0.3.3: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.2.zip)
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.3.zip)
    (descomprime en `firmware/`; consulta su `README.md`).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.2, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.3, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -38,8 +38,11 @@ Antes de recuperar una copia se conserva un respaldo local descargable. Las pref
 puede incluir también un archivo limitado de señales, descrito más abajo.
 
 La zona de eventos ocupa 960 KiB (`0x110000..0x1fffff`), en dos bancos alternos.
-Cada copia comprimida admite hasta 491.456 bytes; se añaden versiones hasta llenar
-un banco y después se rota conservando la última copia válida. Durante una manga
+Cada base comprimida admite hasta 491.456 bytes. Con firmware 0.3.3 se añaden
+actualizaciones pequeñas: umbrales, canales o los resultados y la señal de una
+manga, sin reenviar las anteriores. Al recuperar se reconstruye la copia completa
+con la base y sus cambios confirmados. Al agotarse el espacio, o tras 256 cambios,
+se consolida una base nueva conservando la anterior hasta confirmar la escritura. Durante una manga
 no se permite un borrado de banco: si hace falta, el guardado queda pendiente hasta
 terminar. Los pasos siguen guardándose en el registro independiente de 2 MiB.
 Tras un reinicio, una sesión sin fin se recupera como interrumpida.

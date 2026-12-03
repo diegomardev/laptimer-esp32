@@ -1,4 +1,6 @@
 const pairs = [
+ ['Actualización incremental no válida.','Invalid incremental update.'],
+ ['La actualización supera el tamaño admitido.','The update exceeds the allowed size.'],
  ['Termina la manga antes de guardar la ganancia.','Finish the heat before saving the gain.'],
  ['Espera a que termine el ajuste de ganancia.','Wait for the gain adjustment to finish.'],
  ['Conecta el ESP32 para ajustar la ganancia.','Connect the ESP32 to adjust the gain.'],
