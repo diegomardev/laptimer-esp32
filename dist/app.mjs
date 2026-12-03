@@ -7,12 +7,12 @@ import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hyd
 import {BoardSyncView} from './board-sync-view.mjs?v=20261203-fixed1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261203-fixed1';
 import {FlasherView} from './flasher-view.mjs?v=20261202-store';
-import {UsbDevice} from './usb-device.mjs?v=20261203-perf1';
+import {UsbDevice} from './usb-device.mjs?v=20261203-rfmanual1';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
 import { localize, translate } from './i18n.mjs?v=20261203-fullscreen1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-fullscreen1';
+import { RfView } from './rf-view.mjs?v=20261203-rfmanual1';
 import { EventView } from './event-view.mjs?v=20261203-fullscreen1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
@@ -553,7 +553,7 @@ async function toggleDevice(port=null){
    }
   }
   if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
-  if(!status.running)await device.configure(race.pilots);else{rfView.pauseForRace();await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
+  if(!status.running)await device.configure(race.pilots,{spectrum:false});else{rfView.pauseForRace();await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
   toast('ESP32-C5 conectado. Señal RF real activa.');save();renderRace();
  }catch(error){recoveringDevice=false;toast(error.message);}finally{deviceBusy=false;renderDevice();}
 }
@@ -789,7 +789,7 @@ const calibrationView=new CalibrationView({root:$('#page-calibracion'),getPilots
   if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}
   save();renderRace();
 }});
-const rfView = new RfView({onDeviceScan:async channels=>{const status=await device.refresh();if(status.running)throw Error('La manga de la placa está en curso.');await device.configure(channels.filter(c=>c.frequency>=5345&&c.frequency<=5945).map(c=>({...c,enter:72,exit:56})));rfView.resetForDevice();},root:$('#page-analizador'),language:()=>language,getPilots:()=>timerMode==='event'&&selectedTimerEvent()?selectedTimerEvent().slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Puesto ${i+1}`,enabled:true})):scopedPilots(pilots,eventStore),busy:isBusy,notify:toast,applyPicks:picks=>{
+const rfView = new RfView({onDeviceScan:async channels=>{const status=await device.refresh();if(status.running)throw Error('La manga de la placa está en curso.');await device.configure(channels.filter(c=>c.frequency>=5345&&c.frequency<=5945).map(c=>({...c,enter:72,exit:56})),{spectrum:true});rfView.resetForDevice({running:true});},root:$('#page-analizador'),language:()=>language,getPilots:()=>timerMode==='event'&&selectedTimerEvent()?selectedTimerEvent().slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Puesto ${i+1}`,enabled:true})):scopedPilots(pilots,eventStore),busy:isBusy,notify:toast,applyPicks:picks=>{
   if(timerMode==='event'&&selectedTimerEvent()){
     const event=selectedTimerEvent(),slots=event.slots.map((p,i)=>selectBandChannel(p,picks[i].band,picks[i].channel));
     try{validatePilots(slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Seat ${i+1}`,enabled:true})));}catch(error){toast(error.message);return;}

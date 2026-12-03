@@ -44,3 +44,11 @@ test('a crashed persistence worker rejects pending and future requests rather th
  const worker={postMessage(){}},client=new PersistenceClient({worker}),pending=client.full('ok',{});
  worker.onerror({message:'worker failed'});await assert.rejects(pending,/worker failed/);await assert.rejects(client.flush(),/worker failed/);
 });
+
+test('connecting resets RF to stopped and only an explicit scan enables its feed',()=>{
+ const view=Object.create(RfView.prototype);let rendered=0;
+ Object.assign(view,{running:true,frame:{old:true},sweeps:17,panoramaApp:{},render:()=>rendered++});
+ view.resetForDevice();assert.equal(view.running,false);assert.equal(view.frame,null);assert.equal(view.sweeps,0);assert.equal(view.store.deviceMode,true);assert.equal(rendered,1);
+ view.deviceMode=true;view.ingestDevice({});assert.equal(view.sweeps,0);
+ view.resetForDevice({running:true});assert.equal(view.running,true);assert.equal(rendered,2);
+});

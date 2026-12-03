@@ -13,7 +13,7 @@ export class UsbDevice{
   try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
    const line=await this.waitForFirmware();this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
    if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');
-   await this.command('PROTOCOL MONITOR',line=>line==='OK');this.onState(true);return this.status;
+   await this.command('PROTOCOL MONITOR',line=>line==='OK');await this.command('SPEC 0 256 40000000 MAX',line=>line==='OK');this.onState(true);return this.status;
   }catch(error){await this.disconnect();throw error;}
  }
  async waitForFirmware(){
@@ -43,7 +43,7 @@ export class UsbDevice{
   if(p.match(line)){clearTimeout(p.timer);this.pending=null;p.resolve(line);}
  }
  async refresh(){const line=await this.command('LT STATUS',line=>line.startsWith('LT STATUS '));this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;return this.status;}
- async configure(pilots,{spectrum=true}={}){
+ async configure(pilots,{spectrum=false}={}){
   if(pilots.some(p=>!Number.isInteger(p.frequency)||p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
   this.channels=pilots.map(p=>({frequency:p.frequency}));
   await this.command('SCAN STOP',l=>l==='OK');

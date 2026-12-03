@@ -31,7 +31,7 @@ export class RfView {
   }
   pauseForRace(){this.racePaused=true;this.running=false;clearTimeout(this.renderTimer);this.renderTimer=null;this.render();this.root.querySelector('#rf-scan').disabled=true;}
   setDeviceMode(enabled){this.deviceMode=enabled;this.store.deviceMode=enabled;this.render();}
-  resetForDevice(){this.racePaused=false;this.frame=null;this.sweeps=0;this.running=true;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=true;this.panoramaApp.store=this.store;this.viewKey=null;this.render();}
+  resetForDevice({running=false}={}){clearTimeout(this.renderTimer);this.renderTimer=null;this.racePaused=false;this.frame=null;this.sweeps=0;this.running=running;this.store=new PanoramaFeed(()=>this.draw());this.store.deviceMode=true;this.panoramaApp.store=this.store;this.viewKey=null;this.render();}
   ingestDevice(spectrum){if(!this.deviceMode||!this.running)return;this.store.ingestDevice(spectrum);this.frame={source:'device',noiseDbfs:this.store.floorByLo.get(spectrum.loKhz),segments:[...this.store.segments.values()].map(s=>s.latest)};this.sweeps++;if(!this.root.hidden&&!this.renderTimer)this.renderTimer=setTimeout(()=>{this.renderTimer=null;this.render();},100);}
   tick(time){
     if(this.deviceMode||!this.running||time-this.lastSample<100)return;

@@ -232,3 +232,7 @@ Comprobado en Chrome con datos sintéticos: inscritos, selector, estado y botón
 La vista usa la API de pantalla completa del navegador, conserva el componente de evento al actualizar sus tarjetas y ofrece salida por botón o Esc. Se mantienen los controles de zoom y desplazamiento. Si el navegador bloquea la API nativa, se amplía dentro de la ventana y se restaura el desplazamiento de la página al cerrar.
 
 Comprobado en Chrome con datos sintéticos: apertura nativa con entrada real, alternativa dentro de la ventana cuando se bloquea la API, zoom, salida por botón y Escape, restauración del desplazamiento de la página, español/oscuro e inglés/claro. Consola sin errores en las pruebas finales.
+
+## Barrido RF manual · 0.4.15
+
+La conexión desactiva la emisión del espectro antes de sincronizar el evento y el analizador queda detenido. La configuración de canales no habilita el espectro por defecto; el inicio manual lo solicita explícitamente. Las pruebas USB verifican los comandos al conectar, configurar, iniciar el barrido y comenzar una manga. La vista ignora espectros hasta el inicio manual.

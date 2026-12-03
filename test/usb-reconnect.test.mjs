@@ -8,14 +8,14 @@ function portAfterBoot(silentProbes=0,reject=false){
  const port={readable:new ReadableStream({start(c){controller=c;}}),writable:new WritableStream({write(bytes){
   const command=new TextDecoder().decode(bytes).trim();commands.push(command);let reply='';
   if(command==='LT INFO'){probes++;if(probes>silentProbes)reply=reject?'LT ERR invalid_or_busy\n':'LT STATUS {"protocol":1,"now":100,"running":false}\n';}
-  else if(command==='PROTOCOL MONITOR')reply='OK\n';
+  else if(command==='PROTOCOL MONITOR'||command==='SPEC 0 256 40000000 MAX')reply='OK\n';
   if(reply)controller.enqueue(new TextEncoder().encode(reply));
  }}),async open(){},async close(){closed=true;}};
  return {port,commands,probes:()=>probes,closed:()=>closed};
 }
 test('post-flash connection waits for firmware startup before switching protocol',async()=>{
  const fixture=portAfterBoot(2),device=new UsbDevice();await device.connect(fixture.port);
- assert.equal(device.connected,true);assert.equal(fixture.probes(),3);assert.equal(fixture.commands.at(-1),'PROTOCOL MONITOR');assert.ok(fixture.commands.slice(0,-1).every(command=>command==='LT INFO'));
+ assert.equal(device.connected,true);assert.equal(fixture.probes(),3);assert.deepEqual(fixture.commands.slice(-2),['PROTOCOL MONITOR','SPEC 0 256 40000000 MAX']);assert.ok(fixture.commands.slice(0,-2).every(command=>command==='LT INFO'));
  await device.disconnect();assert.ok(fixture.closed());
 });
 test('explicit firmware errors are not retried as boot delays and release the port',async()=>{
