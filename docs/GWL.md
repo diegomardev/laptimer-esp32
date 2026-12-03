@@ -2,7 +2,7 @@
 
 En **Evento → Configuración → Formato de finales** se puede elegir eliminación simple o GWL. Al seleccionar GWL se cargan cuatro puestos, una vuelta para clasificar y dos avances por manga. Estos tres valores son editables; siguen accediendo los 16 mejores de la clasificación configurada. El número de vueltas de las finales sigue siendo configurable.
 
-El cuadro empieza al 85 % y permite ampliar/reducir con los botones o la rueda sobre el mapa. El zoom mantiene el punto bajo el cursor y las conexiones alineadas con los puestos; fuera del mapa la rueda desplaza la página. Las rutas pendientes también se resaltan al pasar el ratón directamente sobre sus líneas.
+El cuadro empieza al 85 % y permite ampliar/reducir con los botones o la rueda sobre el mapa. Mantener pulsado el botón izquierdo sobre el mapa permite arrastrarlo en cualquier dirección, sin activar los botones de las mangas. El zoom mantiene el punto bajo el cursor y las conexiones alineadas con los puestos; fuera del mapa la rueda desplaza la página. Las rutas pendientes también se resaltan al pasar el ratón directamente sobre sus líneas.
 
 El cuadro separa las columnas para dejar espacio a las rutas de cada puesto. Las líneas discontinuas muestran destinos pendientes; al confirmar el resultado se convierten en líneas continuas que conectan la fila del piloto con su puesto de destino, incluso al ordenar por llegada o corregir una parrilla. Cada piloto mantiene su color durante el cuadro. Al pasar el ratón sobre su fila se resaltan sus rutas. Las esquinas tienen un redondeo suave. Las conexiones que saltan rondas continúan rectas por el espacio libre y giran junto al destino; si encuentran un recuadro, usan el hueco libre más cercano. El comportamiento sirve también para eventos guardados anteriormente y cuadros personalizados.
 
@@ -74,3 +74,12 @@ Al elegir tres pilotos por manga o un número de avances distinto de dos, se mue
 Se mantiene una victoria necesaria desde Winners o dos desde Losers. Los puntos de liga corresponden a las posiciones 1–16 de la tabla habitual. En la variante personalizada, los eliminados se ordenan por ronda alcanzada; entre mangas paralelas, por puesto de llegada, vueltas, tiempo total y posición de clasificación. Esto es una adaptación del formato, no el cuadro oficial del documento.
 
 Los valores personalizados se guardan en el evento y se recuperan con él; no se sustituyen de nuevo por los valores predeterminados al guardar. Al seleccionar el formato en un evento nuevo se vuelve a cargar el preset 4/1/2.
+
+
+## Programa exacto de un evento
+
+En **Evento → Configuración → Orden de las mangas → Importar programa fijo** se puede cargar un archivo con las rondas, grupos y nombres ordenados. Se comprueba que cada ronda contiene a todos los inscritos una vez y que los grupos caben en los puestos configurados. Solo se aplica antes de disputar el evento.
+
+El programa conserva la cantidad de mangas ya creadas y sus identificadores, actualizando sus parrillas al prefijo importado. **Añadir manga** continúa con la siguiente entrada y se detiene al terminar el documento. Los canales mantienen el orden configurado en los puestos. La asignación manual sigue disponible. El programa y su copia anterior viajan con el evento en el almacenamiento del navegador, la exportación y la copia del ESP32. **Restaurar programa anterior** recupera las parrillas previas; se puede alternar entre ambos programas mientras no haya salidas disputadas.
+
+El archivo tiene `schema: 1`, `kind: "laptimer-fixed-program"`, `name`, `practice` y `qualifying`. Cada fase es una lista de rondas; cada ronda contiene grupos, y cada grupo contiene los nombres de sus pilotos en orden de puesto. El archivo debe coincidir con los inscritos del evento. Los programas concretos de cada organizador son datos del evento y no se incluyen en el código público.

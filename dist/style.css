@@ -168,3 +168,7 @@ html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:
 .bracket-zoom-buttons output{min-width:45px;text-align:center;font-variant-numeric:tabular-nums;color:var(--text)}
 .bracket-scroll{max-height:72vh;overscroll-behavior:contain}
 .gwl-arena .gwl-route-hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:default}
+
+.bracket-scroll{cursor:grab;user-select:none;touch-action:none}
+.bracket-scroll.is-panning,.bracket-scroll.is-panning *{cursor:grabbing!important}
+.gwl-arena .gwl-route-hit{cursor:grab}

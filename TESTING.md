@@ -192,3 +192,12 @@ Comprobación local con datos sintéticos: esquinas de ocho píxeles, limitadas 
 ## Zoom y resaltado · 0.4.7
 
 Comprobado en Chrome local con datos sintéticos: vista inicial al 85 %, botones y rueda bajando/subiendo entre 95 % y 79 %, conexiones alineadas con sus filas tras cambiar la escala, y resaltado de una línea pendiente mediante su área de interacción. Consola sin errores. Se retira el bloque para crear carreras demo de Pilotos y canales.
+
+
+## Programas fijos por evento · 0.4.8
+
+`test/fixed-program.test.mjs` comprueba ocho casos con pilotos sintéticos: parrillas y puestos exactos, continuación y límite del documento, referencias archivadas, validación atómica de nombres/rondas, protección de tiempos, recuperación del programa anterior, portabilidad del workspace comprimido y extensión desde configuración. Los documentos reales y sus listas de participantes quedan fuera del repositorio.
+
+Prueba de interfaz en Chrome con un programa sintético: importación, propuesta y guardado de la octava manga en el orden esperado, y recuperación del programa anterior. Consola sin errores.
+
+Arrastre probado con entrada nativa de Chrome: desplazamiento horizontal y vertical del mapa, liberación del gesto al soltar, rueda manteniendo el zoom y apertura normal del botón de editar una manga. Consola sin errores.
