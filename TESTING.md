@@ -240,3 +240,7 @@ La conexión desactiva la emisión del espectro antes de sincronizar el evento y
 ## Restauración de la manga seleccionada · 0.4.16
 
 Al arrancar se reconstruye explícitamente el contexto de la manga guardada. Un cursor de evento restaurado no implica que la instancia inicial del cronómetro ya contenga sus pilotos. Las sesiones interrumpidas siguen restaurándose antes de sincronizar el contexto y los resultados guardados no se sustituyen por una manga vacía.
+
+## Reconexión USB al recargar · 0.4.17
+
+La intención de conexión se conserva solo en la pestaña con sessionStorage y no forma parte del evento compartido. Se reutilizan puertos autorizados de identidad USB coincidente, sin abrir el selector ni elegir entre placas indistinguibles. Desconectar cancela la intención. Al recargar se libera el puerto anterior y se tolera una liberación tardía con reintentos breves. Pruebas de recarga, desconexión explícita, enumeración cancelada, permisos retirados, puertos ambiguos y almacenamiento no disponible.

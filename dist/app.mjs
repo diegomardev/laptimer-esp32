@@ -1,3 +1,4 @@
+import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
@@ -73,6 +74,7 @@ let race = new Race(scopedPilots(pilots,eventStore), settings);
 let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
 let hardwareMode=Boolean(saved.hardwareMode),deviceBusy=false,flashing=false;
+const usbReconnect=new UsbReconnect();
 const nativeRecords=new Map(),nativeLevels=new Map();
 let recoveringDevice=false,deviceLastSave=0,lastHeartbeat=0;
 let raceStartedWall = null;
@@ -530,14 +532,14 @@ function renderDevice(){
   $('#recover-device').hidden=!connected;$('#recover-device').disabled=deviceBusy||isBusy();
   if(typeof rfView!=='undefined')rfView.setDeviceMode(hardwareMode);
 }
-async function toggleDevice(port=null){
+async function toggleDevice(port=null,{automatic=false}={}){
  if(deviceBusy||flashing||boardSync?.busy)return;
- if(device.connected){await device.disconnect();boardSync?.disconnect();renderDevice();return;}
+ if(device.connected){usbReconnect.clear();await device.disconnect();boardSync?.disconnect();renderDevice();return;}
  if(isBusy()&&race.source!=='device'){toast('Termina la simulación antes de conectar el ESP32.');return;}
  deviceBusy=true;renderDevice();
  try{
   await backfillSignalArchive();
-  const status=await device.connect(port);hardwareMode=true;nativeLevels.clear();rfView.resetForDevice();
+  const status=await device.connect(port);usbReconnect.remember(device.port);hardwareMode=true;nativeLevels.clear();rfView.resetForDevice();
   if(!await boardSync.connect()){renderRace();return;}
   if(deviceBinding){
    recoveringDevice=true;nativeRecords.clear();await device.journal(deviceBinding.firstSeq??1);recoveringDevice=false;
@@ -555,7 +557,17 @@ async function toggleDevice(port=null){
   if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
   if(!status.running)await device.configure(race.pilots,{spectrum:false});else{rfView.pauseForRace();await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
   toast('ESP32-C5 conectado. Señal RF real activa.');save();renderRace();
- }catch(error){recoveringDevice=false;toast(error.message);}finally{deviceBusy=false;renderDevice();}
+ }catch(error){recoveringDevice=false;if(!automatic)toast(error.message);return error;}finally{deviceBusy=false;renderDevice();}
+}
+async function reconnectDeviceAfterReload(){
+ const port=await usbReconnect.authorizedPort(navigator.serial);if(!port)return;
+ for(const delay of [0,300,800]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  if(!usbReconnect.read()||device.connected||deviceBusy||flashing||boardSync?.busy||isBusy()&&race.source!=='device')return;
+  await toggleDevice(port,{automatic:true});
+  if(device.connected)return;
+ }
+ if(usbReconnect.read())toast(language==='en'?'Automatic USB connection failed. Use Connect ESP32.':'No se pudo reconectar automáticamente. Pulsa Conectar ESP32.');
 }
 async function beginDeviceRace(){
  if(!device.connected){toast('Conecta el ESP32 para iniciar o terminar la manga.');return;}
@@ -848,7 +860,8 @@ applyPreferences();renderDevice();boardSync?.render();
 if(signalRestore.warnings.length)toast(language==='en'?'Some archived waveforms could not be read.':'Algunas señales archivadas no se pudieron leer.');
 if(advancementMigrated&&!recovered)save();
 if(recovered){save();toast('Sesión recuperada como interrumpida. Revisa los tiempos en Evento.');}
-window.addEventListener('pagehide',()=>{if(race.status==='running')save();});
+window.addEventListener('pagehide',()=>{if(race.status==='running')save();if(device.connected)device.disconnect().catch(()=>{});});
+reconnectDeviceAfterReload();
 setInterval(tick,100);
 let lastDrawAt=0;
 function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}liveThresholdView.update();}requestAnimationFrame(animate);}

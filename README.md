@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.16 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.17 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -283,3 +283,5 @@ Seleccionar Galicia Whoop League carga siempre 4 pilotos por manga, 1 vuelta par
 Con 4 pilotos y 2 avances se conserva el cuadro oficial A–D/Winners/Losers, aunque se modifique la puntuación de clasificación. Si se cambia el reparto o el avance se genera una **repesca personalizada**, con mangas de 3 o 4 puestos, grupos incompletos y avances limitados al número de participantes menos uno para asegurar la progresión. La gran final conserva la ventaja de Winners y los puntos de liga se asignan por posición final. El reparto queda cerrado tras la primera salida; clasificación y avances GWL quedan cerrados al crear las finales.
 
 Al conectar el ESP32, el analizador RF queda detenido. Pulsa **Iniciar barrido** en Analizador RF para activarlo manualmente; al comenzar una manga vuelve a pausarse. La recepción de señal para cronometraje sigue disponible.
+
+Si el ESP32 estaba conectado, al recargar la misma pestaña la web intenta reconectarlo usando el puerto previamente autorizado. **Desconectar ESP32** cancela esa reconexión. Si hay varias placas indistinguibles o el permiso se ha revocado, se usa **Conectar ESP32** para elegir el puerto. El barrido RF continúa siendo manual.
