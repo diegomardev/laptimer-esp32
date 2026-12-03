@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.1 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.2 · firmware v0.3.0: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -265,3 +265,10 @@ Durante una manga real, el ESP32 registra los pasos en su diario y la web mantie
 Al iniciar se pausa el analizador RF y se desactiva la salida de espectro USB con `SPEC 0`; continúa la medida RSSI necesaria para cronometrar. El analizador se puede reanudar manualmente después. Las minigráficas conservan sus canvas entre vueltas y el dibujo se coordina con la animación del navegador; no se traduce todo el documento en cada refresco. La escritura completa de la copia local se realiza en IndexedDB mediante un worker.
 
 Si se cierra la web durante una manga real, las vueltas se recuperan del diario del ESP32 al reconectar. La señal de esa manga permanece en RAM hasta finalizar y puede quedar parcial o perderse si se cierra la página antes de guardarla.
+
+
+### Edición rápida en sesión libre
+
+En Carrera → Sesión libre, cada tarjeta tiene un lápiz junto al nombre para elegir cualquier piloto inscrito y otro junto al canal para seleccionar banda/canal o MHz manuales. Elegir otro piloto conserva el canal del puesto; si ya está activo, se intercambian ambos pilotos manteniendo los canales de los puestos. Un canal ocupado por otro piloto activo se rechaza. Los cambios preparan una nueva sesión y conservan los resultados terminados en el historial.
+
+Durante una sesión en curso o una operación USB pendiente, los lápices se desactivan. En modo Evento se utilizan los editores de mangas. Si el ESP32 está conectado, los canales se configuran también en la placa antes de confirmar el cambio.

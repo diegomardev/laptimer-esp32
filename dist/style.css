@@ -122,3 +122,16 @@ html[data-theme=light] .pilot-times .current-lap.empty{color:#a1b394}
 .gwl-lane.winners{grid-row:1}
 .gwl-lane.losers{grid-row:2}
 .gwl-lane.final{grid-row:1 / span 2;align-self:center}
+
+.pilot-identity,.pilot-channel-tools{display:flex;align-items:center;gap:5px;min-width:0}
+.pilot-identity{flex:1}.pilot-channel-tools{flex-shrink:0}.pilot-identity .pilot-name{min-width:0}
+.pilot-quick-edit{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:30px;padding:5px;border:0;border-radius:5px;background:transparent;color:var(--muted)}
+.pilot-quick-edit:hover:not(:disabled){background:var(--raised);color:var(--lime)}
+.pilot-quick-edit svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.free-pilot-dialog{width:min(480px,calc(100vw - 28px));max-height:90vh;padding:24px;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px}
+.free-pilot-dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+.free-edit-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.free-edit-heading h2{font-size:21px}
+.free-pilot-dialog label{display:flex;flex-direction:column;gap:8px;margin-top:20px;font-size:14px}.free-pilot-dialog input,.free-pilot-dialog select{width:100%;min-width:0}
+.free-pilot-dialog .form-row{gap:16px}.free-pilot-dialog .event-note{margin-top:16px;font-size:13px;color:var(--muted)}
+.free-edit-footer{display:flex;justify-content:flex-end;margin-top:24px}
+@media(max-width:600px){.pilot-quick-edit{flex-basis:26px;width:26px;height:30px;padding:4px}.pilot-identity,.pilot-channel-tools{gap:2px}.free-pilot-dialog{padding:18px}}

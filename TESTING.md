@@ -153,3 +153,10 @@ Con el mismo historial artificial de 100.000 muestras y una sesión de 18 segund
 La prueba corregida recibió 3.564 muestras nuevas y 272 eventos de paso, conservó la edición de umbrales y confirmó una nueva copia al finalizar. La versión anterior reprodujo pausas aun sin transferencias grandes durante esa sesión concreta: el guardado local y la actualización de la interfaz bastaban para bloquear el hilo. Se probaron por separado los guardas que impiden transferencias grandes durante la carrera.
 
 La medición utiliza una fuente USB sintética ejecutada en el navegador; no mide pérdidas de radio ni precisión física. El navegador puede espaciar animaciones por ventanas ocluidas, por lo que estos resultados no se presentan como una garantía de FPS. La prueba prolongada previa de la versión corregida verificó 18.204 muestras, 1.496 eventos y ninguna escritura de evento durante la manga. Queda pendiente repetir con placa y drones reales.
+
+
+## Edición rápida de sesión libre · 0.4.2
+
+`test/free-pilots.test.mjs` comprueba sustitución por un inscrito inactivo, intercambio de pilotos activos conservando los canales de los puestos, selección por banda/canal y MHz manuales, perfiles de calibración por piloto/frecuencia y rechazo atómico de frecuencias ocupadas o selecciones caducadas.
+
+Interfaz local: dos lápices por tarjeta en sesión libre, intercambio de pilotos, MHz actualizados en el desplegable, mensaje de frecuencia duplicada sin cerrar el editor, traducción al inglés, bloqueo durante la sesión y conservación de la sesión terminada en el historial tras preparar otra con un canal diferente.

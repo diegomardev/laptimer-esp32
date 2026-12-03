@@ -3,7 +3,7 @@ import { theme,invalidateTheme } from './widscan-canvas.mjs?v=20261202-usb';
 import { PanoramaFeed } from './panorama-feed.mjs?v=20261202-usb';
 import { BANDS,channelLabel } from './bands.mjs?v=20261202-usb';
 import { simulatedSpectrum, analyzeChannels, recommendChannels } from './analyzer.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261203-perf1';
+import { localize } from './i18n.mjs?v=20261203-free1';
 
 export class RfView {
   constructor(options){

@@ -1,4 +1,11 @@
 const pairs = [
+ ['Espera a que termine la conexión o el guardado.','Wait for the connection or save to finish.'],
+ ['Cambiar piloto','Change pilot'],['Cambiar canal','Change channel'],['Guardar cambios','Save changes'],
+ ['Se conserva el canal del puesto. Si eliges otro piloto activo, se intercambian los puestos.','The seat channel is retained. Choosing another active pilot swaps their seats.'],
+ ['Termina la sesión antes de cambiar pilotos o canales.','Finish the session before changing pilots or channels.'],
+ ['La selección de pilotos ha cambiado. Abre de nuevo el editor.','The pilot selection has changed. Open the editor again.'],
+ ['Sesión libre preparada con los cambios.','Free session prepared with the changes.'],
+
  ['Analizador RF pausado durante la manga.','RF analyzer is paused during the heat.'],['RF · PAUSADO DURANTE LA MANGA','RF · PAUSED DURING HEAT'],['El evento se guarda al terminar la manga.','The event is saved after the heat.'],
  ['Los ajustes de esta fase de finales quedan fijos después de su primera salida.','This finals stage is locked after its first start.'],
  ["Formato de finales", "Finals format"],
@@ -279,6 +286,8 @@ export function translate(text, language) {
     .replace(/^Histórico completo de señal de (.*)$/, 'Complete signal history for $1')
     .replace(/^Señal y umbrales simulados de (.*)$/, 'Simulated signal and thresholds for $1')
     .replace(/^Señal simulada de (.*)$/, 'Simulated signal for $1')
+    .replace(/^Cambiar piloto: (.+)$/, 'Change pilot: $1')
+    .replace(/^Cambiar canal: (.+)$/, 'Change channel: $1')
     .replace(/^Evento · (.+)$/,(_,phase)=>`Event · ${translate(phase,language)}`)
     .replace(/^Mangas en la papelera · (\d+)$/, 'Heats in trash · $1')
     .replace(/^Editar manga ([A-D]|[WLF]\d+|\d+)$/, 'Edit heat $1')
