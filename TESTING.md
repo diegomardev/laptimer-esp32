@@ -270,3 +270,11 @@ La intención de conexión se conserva solo en la pestaña con sessionStorage y 
 - Revisión local en Chrome: español e inglés, estado desconectado, límites y paso,
   conservación del control al pausar gráficas y ausencia en el popup de umbrales.
   Consola sin errores. Veinte archivos de pruebas web y comprobación de sintaxis.
+
+
+## Paneles de Calibración · web 0.4.20
+
+Calibración por piloto a la izquierda y ganancia a la derecha, en una misma fila
+con altura común. En pantallas de hasta 1100 px se apilan. Comprobados en Chrome
+los bordes superiores y alturas iguales, con los controles conservados y sin
+errores de consola. Cambio de presentación; sin cambios de firmware ni de datos.

@@ -20,7 +20,7 @@ import { EventView } from './event-view.mjs?v=20261203-gain1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-gain1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-calrow1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
 import { ReviewView } from './review-view.mjs?v=20261203-gain1';
 
