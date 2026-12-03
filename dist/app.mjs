@@ -12,7 +12,7 @@ import { Race, CHANNELS, defaultPilots, demoPilots, validatePilots, formatTime, 
 import { localize, translate } from './i18n.mjs?v=20261203-rounds1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
 import { RfView } from './rf-view.mjs?v=20261203-rounds1';
-import { EventView } from './event-view.mjs?v=20261203-rounds1';
+import { EventView } from './event-view.mjs?v=20261203-corners1';
 import { findHeat,saveHeatResult,createEvent,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-rounds1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';

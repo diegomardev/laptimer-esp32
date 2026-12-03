@@ -182,3 +182,8 @@ Se prueban la conservación de capacidad, vueltas de clasificación y avances el
 - El firmware permanece en 0.3.0; esta actualización no requiere flashear.
 
 - Chrome local: evento GWL de 21 inscritos, dos rondas completas, tarjetas con ronda/grupo, y manga adicional de ronda 3. Se conservaron R2/R3/R5/R7 en su orden configurado, con consola sin errores y etiquetas en español e inglés.
+
+
+## Conexiones del cuadro · 0.4.6
+
+Comprobación local con datos sintéticos: esquinas de ocho píxeles, limitadas por los segmentos cortos, y conexiones que saltan rondas continuando a la altura del piloto cuando hay espacio libre. Las cuatro rutas desde W3 no suben sobre su fila de origen; giran junto a L6/F1. Se elimina el corredor y el margen superior reservado. Las conexiones evitan recuadros intermedios usando el hueco más cercano. Consola del navegador sin errores.

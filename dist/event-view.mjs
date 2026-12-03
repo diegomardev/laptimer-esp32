@@ -1,5 +1,5 @@
 import {gwlHeatPosition} from './gwl-schedule.mjs?v=20261203-rounds1';
-import {gwlConnections,gwlPilotColor,gwlRoutePath} from './gwl-connections.mjs?v=20261203-ui2';
+import {gwlConnections,gwlPilotColor,gwlRoutePath,roundedRoutePath} from './gwl-connections.mjs?v=20261203-corners1';
 import {isCustomGwl} from './gwl-custom.mjs?v=20261203-ui1';
 import {GWL_DEFAULTS,isGwl,gwlConfirmOrder,gwlStandings,gwlFinalSummary} from './gwl.mjs?v=20261203-ui1';
 import { DEFAULT_EVENT_RULES,createEvent,addHeat,suggestHeatPilots,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261203-rounds1';
@@ -231,7 +231,8 @@ export class EventView {
     const event=this.event(),stages=bracketPreview(event),paths=[];
     if(isGwl(event)){
       const nodes=new Map([...arena.querySelectorAll('[data-bracket-node]')].map(n=>[n.dataset.bracketNode,n]));
-      const routes=gwlConnections(event,stages),tracks=new Map();let rail=0;
+      const routes=gwlConnections(event,stages),tracks=new Map();
+      const obstacles=[...arena.querySelectorAll('[data-bracket-node],.bracket-stage h3,.gwl-lane h4')].map(node=>{const r=node.getBoundingClientRect();return {id:node.dataset.bracketNode,left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
       for(const route of routes){
         const source=nodes.get(route.from),target=nodes.get(route.to);if(!source||!target)continue;
         const sourceRows=[...source.querySelectorAll('[data-bracket-seat]')],targetRows=[...target.querySelectorAll('[data-bracket-seat]')];
@@ -240,7 +241,7 @@ export class EventView {
         const from=fromRow.getBoundingClientRect(),to=toRow.getBoundingClientRect(),fromCard=source.getBoundingClientRect(),toCard=target.getBoundingClientRect();
         const x1=fromCard.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=toCard.left-bounds.left,y2=to.top+to.height/2-bounds.top;
         const key=route.fromStage,track=tracks.get(key)??0;tracks.set(key,track+1);
-        const long=route.toStage-route.fromStage>1,d=gwlRoutePath({x1,y1,x2,y2,track,long,rail:14+rail*9,gap:170});if(long)rail++;
+        const long=route.toStage-route.fromStage>1,d=gwlRoutePath({x1,y1,x2,y2,track,long,gap:170,obstacles:obstacles.filter(r=>r.id!==route.from&&r.id!==route.to)});
         const name=event.roster.find(p=>p.id===route.pilotId)?.name,label=route.confirmed?'Piloto confirmado':'Ruta pendiente';
         paths.push(`<g class="gwl-route ${route.confirmed?'confirmed':'pending'}" style="--route-color:${route.color}" data-route-pilot="${esc(route.pilotId??'')}" data-route-from="${esc(route.from)}" data-route-to="${esc(route.to)}"><title>${esc(name??`${route.fromPlace}.º ${route.fromCode}`)} · ${route.fromCode} → ${route.toCode} · ${this.language()==='en'?(route.confirmed?'Confirmed pilot':'Pending route'):label}</title><path class="gwl-link" d="${d}"/><circle cx="${x1}" cy="${y1}" r="3"/><circle cx="${x2}" cy="${y2}" r="3"/></g>`);
       }
@@ -253,7 +254,7 @@ export class EventView {
         let targetIndices=[];
         if(stages[index+1].actual)stages[index+1].heats.forEach((target,j)=>{if(heat.advancers?.some(id=>target.pilotIds.includes(id)))targetIndices.push(j);});
         else stages[index+1].heats.forEach((target,j)=>{if(target.sourceHeatIds?.includes(heat.id))targetIndices.push(j);});
-        for(const j of targetIndices){const to=targets[j].getBoundingClientRect(),x1=from.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=to.left-bounds.left,y2=to.top+to.height/2-bounds.top,mid=(x1+x2)/2;paths.push(`<path d="M${x1} ${y1} H${mid} V${y2} H${x2}"/>`);}
+        for(const j of targetIndices){const to=targets[j].getBoundingClientRect(),x1=from.right-bounds.left,y1=from.top+from.height/2-bounds.top,x2=to.left-bounds.left,y2=to.top+to.height/2-bounds.top,mid=(x1+x2)/2;paths.push(`<path d="${roundedRoutePath([[x1,y1],[mid,y1],[mid,y2],[x2,y2]])}"/>`);}
       });
     });
     svg.innerHTML=paths.join('');

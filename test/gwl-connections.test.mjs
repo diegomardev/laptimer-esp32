@@ -40,7 +40,7 @@ test('custom three-seat/one-advance brackets resolve actual row destinations as 
   for(const r of routes.filter(r=>r.confirmed)){assert.ok(byId.get(r.from).officialOrder.includes(r.pilotId));assert.equal(byId.get(r.to).pilotIds[r.toSeat],r.pilotId);}
   nextFinalStage(e);
  }
- assert.match(gwlRoutePath({x1:0,y1:30,x2:500,y2:60,long:true,rail:10}),/V10/);
+ assert.match(gwlRoutePath({x1:0,y1:30,x2:500,y2:60,long:true,rail:10}),/Q[^Q]* 10/);
 });
 
 test('grand final repeat routes keep pilot identity after rank sorting and disappear at championship',()=>{

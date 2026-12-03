@@ -135,8 +135,8 @@ html[data-theme=light] .pilot-times .current-lap.empty{color:#a1b394}
 .free-pilot-dialog .form-row{gap:16px}.free-pilot-dialog .event-note{margin-top:16px;font-size:13px;color:var(--muted)}
 .free-edit-footer{display:flex;justify-content:flex-end;margin-top:24px}
 @media(max-width:600px){.pilot-quick-edit{flex-basis:26px;width:26px;height:30px;padding:4px}.pilot-identity,.pilot-channel-tools{gap:2px}.free-pilot-dialog{padding:18px}}
-/* Individual GWL routes, with a separate corridor for skipped rounds. */
-.gwl-arena{gap:170px;padding-top:104px;--route-0:#c6f76b;--route-1:#75b9ff;--route-2:#ffa668;--route-3:#c39bff;--route-4:#58d9be;--route-5:#ff88b2;--route-6:#f1d25e;--route-7:#8fd284;--route-8:#64d5f0;--route-9:#ed97ed;--route-10:#f3be9c;--route-11:#9daaff;--route-12:#d4de91;--route-13:#f68080;--route-14:#a9d6d3;--route-15:#dfb971}
+/* Individual GWL routes continue through the free space between rounds. */
+.gwl-arena{gap:170px;padding-top:12px;--route-0:#c6f76b;--route-1:#75b9ff;--route-2:#ffa668;--route-3:#c39bff;--route-4:#58d9be;--route-5:#ff88b2;--route-6:#f1d25e;--route-7:#8fd284;--route-8:#64d5f0;--route-9:#ed97ed;--route-10:#f3be9c;--route-11:#9daaff;--route-12:#d4de91;--route-13:#f68080;--route-14:#a9d6d3;--route-15:#dfb971}
 html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:#b25816;--route-3:#8150bb;--route-4:#157e6b;--route-5:#b03369;--route-6:#987600;--route-7:#3c8130;--route-8:#077a98;--route-9:#a342a3;--route-10:#9c5935;--route-11:#5655b5;--route-12:#707c25;--route-13:#b43b3b;--route-14:#387f78;--route-15:#956220}
 .gwl-arena .bracket-lines{z-index:0}
 .gwl-arena .gwl-link{stroke:var(--route-color);stroke-width:1.6;stroke-linejoin:round;opacity:.65}
