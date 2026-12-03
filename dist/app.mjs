@@ -1,6 +1,7 @@
+import {heatRoundPage} from './heat-rounds.mjs?v=20261203-groups1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-fixed1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-groups1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-fixed1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261203-fixed1';
@@ -9,16 +10,16 @@ import {FlasherView} from './flasher-view.mjs?v=20261202-store';
 import {UsbDevice} from './usb-device.mjs?v=20261203-perf1';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-fixed1';
+import { localize, translate } from './i18n.mjs?v=20261203-groups1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-fixed1';
-import { EventView } from './event-view.mjs?v=20261203-fixed1';
+import { RfView } from './rf-view.mjs?v=20261203-groups1';
+import { EventView } from './event-view.mjs?v=20261203-groups1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-fixed1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-groups1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261203-fixed1';
+import { ReviewView } from './review-view.mjs?v=20261203-groups1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -170,7 +171,7 @@ function selectedTimerEvent(){return eventStore.events.find(e=>e.id===eventStore
 function phaseName(phase){return phase==='practice'?'Entrenamiento':phase==='qualifying'?'Clasificación':'Finales';}
 function showEventProgram(){
   const linked=currentHeat();eventView.tab=linked?.heat?.phase==='practice'?'practice':linked?.heat?.phase==='qualifying'?'qualifying':'finals';
-  if(linked?.heat){const list=linked.heat.phase==='practice'?linked.event.practice:linked.heat.phase==='qualifying'?linked.event.qualifying:[];eventView.page=Math.max(0,Math.floor(list.findIndex(h=>h.id===linked.heat.id)/10));if(linked.heat.status==='interrupted')eventView.details=linked.heat.id;}
+  if(linked?.heat){eventView.page=['practice','qualifying'].includes(linked.heat.phase)?heatRoundPage(linked.event,linked.heat.phase,linked.heat.id):0;if(linked.heat.status==='interrupted')eventView.details=linked.heat.id;}
   eventView.render();location.hash='evento';
 }
 function syncTimerContext(force=false){

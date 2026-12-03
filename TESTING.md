@@ -201,3 +201,10 @@ Comprobado en Chrome local con datos sintéticos: vista inicial al 85 %, botones
 Prueba de interfaz en Chrome con un programa sintético: importación, propuesta y guardado de la octava manga en el orden esperado, y recuperación del programa anterior. Consola sin errores.
 
 Arrastre probado con entrada nativa de Chrome: desplazamiento horizontal y vertical del mapa, liberación del gesto al soltar, rueda manteniendo el zoom y apertura normal del botón de editar una manga. Consola sin errores.
+
+
+## Mangas agrupadas por ronda · 0.4.9
+
+`test/heat-rounds.test.mjs` comprueba que las rondas completas no se dividen en los antiguos límites de diez mangas, navegación a la ronda de una manga, diez rondas de clasificación, rondas parciales, programas antiguos, eliminaciones y conservación de las parrillas/tiempos sin mutar el evento. Al añadir una manga o abrir Ver mangas desde Carrera se selecciona su ronda.
+
+Comprobado en Chrome con 22 pilotos sintéticos: seis grupos juntos en entrenamiento, salto a la segunda ronda, selector hasta la décima ronda de clasificación, modo claro e inglés, y navegación a una quinta ronda al añadir la manga 25. Consola sin errores.

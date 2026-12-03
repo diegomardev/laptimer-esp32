@@ -1,3 +1,4 @@
+import {phaseRounds,heatRoundPage} from './heat-rounds.mjs?v=20261203-groups1';
 import {readFixedProgram,applyFixedProgram,restoreProgram,canApplyFixedProgram,canAddFixedHeat} from './fixed-program.mjs?v=20261203-fixed1';
 import {gwlHeatPosition} from './gwl-schedule.mjs?v=20261203-rounds1';
 import {gwlConnections,gwlPilotColor,gwlRoutePath,roundedRoutePath} from './gwl-connections.mjs?v=20261203-corners1';
@@ -6,7 +7,7 @@ import {GWL_DEFAULTS,isGwl,gwlConfirmOrder,gwlStandings,gwlFinalSummary} from '.
 import { DEFAULT_EVENT_RULES,createEvent,addHeat,suggestHeatPilots,qualifyingRanking,findHeat,reopenHeat,createFinals,confirmAdvancers,nextFinalStage,advanceCount,bracketPreview,moveTiedPilot,programHeats,canEditProgram,updateHeatProgram,deleteHeat,restoreHeat,syncAutomaticAdvancers,useAutomaticAdvancers,setFinalLapTarget,canEditHeat,updateSingleHeat,updateEventRules,eventConfigLocks,finalistSelection,heatResultOrder,updateProjectedHeat,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { formatTime,csvCell } from './race.mjs?v=20261203-perf1';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize } from './i18n.mjs?v=20261203-fixed1';
+import { localize } from './i18n.mjs?v=20261203-groups1';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statuses={pending:'Pendiente',running:'En pista',complete:'Completada',interrupted:'Interrumpida'};
 
@@ -58,6 +59,7 @@ export class EventView {
       if(event.target.name==='capacity'){const advance=event.target.form.elements.advance;advance.max=Number(event.target.value)-1;advance.value=Math.min(Number(advance.value),Number(advance.max));}
       if(['capacity','advance'].includes(event.target.name)){const f=event.target.form.elements;if(f.finalFormat.value==='gwl16'){f.seeding.querySelector('[value=snake]').textContent=Number(f.capacity.value)===4&&Number(f.advance.value)===2?'Según cuadro GWL · A: 1, 16, 8, 9':'Reparto adaptado con repesca';localize(event.target.form,this.language());}}
       if(event.target.name==='allFinalists'){const input=event.target.form.elements.finalists;input.disabled=event.target.checked||event.target.disabled;}
+      if(event.target.id==='heat-round-select'){this.page=Number(event.target.value);this.render();return;}
       if(event.target.id==='event-select'){
         if(this.busy()){this.notify('Termina la sesión antes de cambiar de evento.');return;}
         this.getStore().activeId=event.target.value;this.tab='qualifying';this.page=0;this.changed();this.render();
@@ -97,7 +99,7 @@ export class EventView {
       try{
         if(this.busy())throw new Error('Termina la sesión antes de editar el programa.');
         const draft=this.programDraft,selected=this.event();
-        if(draft.adding){addHeat(selected,draft.phase,draft.heats[0].pilotIds,crypto.randomUUID());this.page=Math.floor((selected[draft.phase].length-1)/10);}else if(draft.projected)updateProjectedHeat(selected,draft.stageIndex,draft.heatIndex,draft.heats[0].pilotIds);else if(draft.single)updateSingleHeat(selected,draft.heats[0].id,draft.heats[0].pilotIds);else updateHeatProgram(selected,draft.phase,draft.heats,draft.stageIndex);
+        if(draft.adding){addHeat(selected,draft.phase,draft.heats[0].pilotIds,crypto.randomUUID());this.page=heatRoundPage(selected,draft.phase,selected[draft.phase].at(-1).id);}else if(draft.projected)updateProjectedHeat(selected,draft.stageIndex,draft.heatIndex,draft.heats[0].pilotIds);else if(draft.single)updateSingleHeat(selected,draft.heats[0].id,draft.heats[0].pilotIds);else updateHeatProgram(selected,draft.phase,draft.heats,draft.stageIndex);
         this.programDraft=null;this.onProgramChange?.(selected);this.changed();this.render();this.notify('Programa guardado. Los puestos determinan el canal de cada piloto.');
       }catch(error){const box=this.root.querySelector('#program-error');if(box){box.hidden=false;box.textContent=error.message;localize(box,this.language());}else this.notify(error.message);}
       return;
@@ -221,7 +223,7 @@ export class EventView {
   heatCard(event,heat,finalStage=null,actual=true){
     const order=heatResultOrder(event,heat),people=order.map(row=>event.roster.find(p=>p.id===row.id));
     const channels=order.map(row=>{const recorded=heat.result?.pilots.find(p=>p.id===row.id);return Number.isInteger(recorded?.frequency)?recorded:event.slots[row.seat];});
-    const position=isGwl(event)&&['practice','qualifying'].includes(heat.phase)?gwlHeatPosition(event,heat.phase,event[heat.phase].findIndex(h=>h.id===heat.id)):null;
+    const position=['practice','qualifying'].includes(heat.phase)?gwlHeatPosition(event,heat.phase,event[heat.phase].findIndex(h=>h.id===heat.id)):null;
     const locked=heat.phase==='qualifying'&&event.finals.length;
     const stageLocked=finalStage&&finalStage.index!==event.finals.at(-1)?.index;
     const count=actual&&heat.phase==='finals'?advanceCount(event,heat):0;
@@ -243,9 +245,12 @@ export class EventView {
     return `<div class="heat-advancement-status"><p>${note}</p></div>`;
   }
   heats(event,phase){
-    const heats=phase==='practice'?event.practice:event.qualifying;
-    const count=Math.ceil(heats.length/10);this.page=Math.max(0,Math.min(this.page,count-1));
-    return `<div class="event-section-heading"><div><h2>${phase==='practice'?'Entrenamientos':'Mangas de clasificación'}</h2><p class="subtle">${heats.filter(h=>h.status==='complete').length} / ${heats.length} completadas</p></div><div class="event-heat-tools">${this.editProgramButton(event,phase)}<button class="button secondary small" data-add-heat="${phase}" ${this.busy()||!canAddFixedHeat(event,phase)||phase==='qualifying'&&event.finals.length||heats.length>=(phase==='practice'?200:400)?'disabled':''}>+ Añadir manga</button>${count>1?`<div class="event-pagination"><button class="button secondary small" data-event-page="-1" ${this.page<=0?'disabled':''}>Anterior</button><span>${this.page+1} / ${count}</span><button class="button secondary small" data-event-page="1" ${this.page>=count-1?'disabled':''}>Siguiente</button></div>`:''}</div></div><div class="event-heat-grid">${heats.slice(this.page*10,this.page*10+10).map(h=>this.heatCard(event,h)).join('')||'<p class="subtle">No hay mangas de entrenamiento programadas.</p>'}</div>`;
+    const heats=event[phase],rounds=phaseRounds(event,phase),count=rounds.length;
+    this.page=Math.max(0,Math.min(this.page,count-1));
+    const selected=rounds[this.page],en=this.language()==='en',roundWord=en?'Round':'Ronda',groups=n=>en?(n===1?'group':'groups'):(n===1?'grupo':'grupos');
+    const pager=count>1?`<div class="event-pagination"><button class="button secondary small" data-event-page="-1" aria-label="Ronda anterior" ${this.page<=0?'disabled':''}>Anterior</button><label class="heat-round-picker"><span>${roundWord}</span><select id="heat-round-select" aria-label="Seleccionar ronda">${rounds.map((r,i)=>`<option value="${i}" ${i===this.page?'selected':''}>${r.round} · ${r.heats.length} ${groups(r.heats.length)}</option>`).join('')}</select></label><span>/ ${count}</span><button class="button secondary small" data-event-page="1" aria-label="Ronda siguiente" ${this.page>=count-1?'disabled':''}>Siguiente</button></div>`:'';
+    const content=selected?`<section class="event-round-group" data-heat-round="${selected.round}" aria-labelledby="round-title-${phase}"><header class="event-round-heading"><h3 id="round-title-${phase}">${roundWord} ${selected.round}</h3><span>${selected.heats.length} ${groups(selected.heats.length)} · ${selected.heats.filter(h=>h.status==='complete').length} / ${selected.heats.length} ${en?'completed':'completadas'}</span></header><div class="event-heat-grid">${selected.heats.map(h=>this.heatCard(event,h)).join('')}</div></section>`:'<p class="subtle">No hay mangas de entrenamiento programadas.</p>';
+    return `<div class="event-section-heading"><div><h2>${phase==='practice'?'Entrenamientos':'Mangas de clasificación'}</h2><p class="subtle">${heats.filter(h=>h.status==='complete').length} / ${heats.length} completadas</p></div><div class="event-heat-tools">${this.editProgramButton(event,phase)}<button class="button secondary small" data-add-heat="${phase}" ${this.busy()||!canAddFixedHeat(event,phase)||phase==='qualifying'&&event.finals.length||heats.length>=(phase==='practice'?200:400)?'disabled':''}>+ Añadir manga</button>${pager}</div></div>${content}`;
   }
   ranking(event){
     const ranking=qualifyingRanking(event),selection=finalistSelection(event),selected=new Set(selection.selected.map(p=>p.id));
