@@ -3,26 +3,26 @@ import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261203-gain1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261203-gain2';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261203-gain1';
-import {workspaceSnapshot} from './board-store.mjs?v=20261203-gain1';
-import {FlasherView} from './flasher-view.mjs?v=20261203-audit1';
-import {UsbDevice} from './usb-device.mjs?v=20261203-gain1';
-import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261203-gain1';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261203-gain2';
+import {workspaceSnapshot} from './board-store.mjs?v=20261203-gain2';
+import {FlasherView} from './flasher-view.mjs?v=20261203-gain2';
+import {UsbDevice} from './usb-device.mjs?v=20261203-gain2';
+import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261203-gain2';
 import {deviceRace} from './device-session.mjs?v=20261202-usb-r2';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261203-gain1';
+import { localize, translate } from './i18n.mjs?v=20261203-gain2';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261203-gain1';
-import { EventView } from './event-view.mjs?v=20261203-gain1';
+import { RfView } from './rf-view.mjs?v=20261203-gain2';
+import { EventView } from './event-view.mjs?v=20261203-gain2';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-calrow1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261203-gain2';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261203-gain1';
+import { ReviewView } from './review-view.mjs?v=20261203-gain2';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -525,8 +525,8 @@ function renderDevice(){
   receiverGainView?.update();
   for(const button of document.querySelectorAll('[data-free-edit]'))button.disabled=quickEditBlocked();
   const en=language==='en',connected=device.connected;
-  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.1');
-  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.1');
+  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.2');
+  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.2');
   $('.hardware-panel h2').textContent=connected?(en?'ESP32-C5 connected by USB.':'ESP32-C5 conectado por USB.'):(en?'ESP32-C5 USB connection.':'Conexión USB con el ESP32-C5.');
   $('#usb-open').textContent=connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
   $('#usb-flash').disabled=isBusy()||deviceBusy||Boolean(boardSync?.busy);
@@ -627,7 +627,7 @@ function acceptDeviceFrame(type,data){
  }
 }
 const device=new UsbDevice({onFrame:acceptDeviceFrame,onEvent:acceptDeviceEvent,onState:connected=>{if(!connected){receiverGain?.disconnect();if(boardSync?.connected)boardSync.disconnect();}renderDevice();},onFault:message=>toast(message)});
-receiverGain=new ReceiverGain({device,getSaved:()=>savedReceiverGain(settings),onSaved:value=>{settings.receiverGain=value;save();},onChange:()=>receiverGainView?.update(),blocked:()=>deviceBusy||flashing||Boolean(boardSync?.blocked||boardSync?.busy)});
+receiverGain=new ReceiverGain({device,getSaved:()=>savedReceiverGain(settings),onSaved:value=>{settings.receiverGain=value;save();},onChange:()=>receiverGainView?.update(),blocked:()=>deviceBusy||flashing||Boolean(boardSync?.blocked)});
 receiverGainView=new ReceiverGainView({control:receiverGain,language:()=>language});
 const pagePerformance=new PagePerformance();
 const deviceStatusView=new DeviceStatusView({device,performance:pagePerformance,language:()=>language});

@@ -3,7 +3,7 @@ import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
 import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
-import {validReceiverGain} from './receiver-gain.mjs?v=20261203-gain1';
+import {validReceiverGain} from './receiver-gain.mjs?v=20261203-gain2';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){
@@ -18,7 +18,13 @@ function compact(value){
   }return out;
  }return value;
 }
-export function workspaceSnapshot(state){return compact({schema:1,...Object.fromEntries(fields.map(k=>[k,k==='signalArchive'?readSignalArchive(state[k]):state[k]??null]))});}
+export function workspaceSnapshot(state){
+ const snapshot=compact({schema:1,...Object.fromEntries(fields.map(k=>[k,k==='signalArchive'?readSignalArchive(state[k]):state[k]??null]))});
+ // Receiver preferences have their own tiny durable record on the board.
+ // Exclude them from event equality so one slider step never uploads waveforms.
+ if(snapshot.settings)delete snapshot.settings.receiverGain;
+ return snapshot;
+}
 export const workspaceText=state=>JSON.stringify(workspaceSnapshot(state));
 export const workspaceHash=state=>crc32(new TextEncoder().encode(workspaceText(state)));
 export function validateWorkspace(state){

@@ -42,3 +42,25 @@ test('reconnect reapplies saved gain after a power cycle; hardware automatic mod
  f.device.command=async(text,match)=>{f.commands.push(text);const response=text==='GAIN?'?`GAIN MANUAL ${f.commands.includes('GAIN MANUAL 37')?37:40} 0 83`:'OK';assert.ok(match(response));return response;};
  await f.control.connect();assert.ok(f.commands.includes('GAIN MANUAL 37'));
 });
+
+
+test('native gain preference uses only its small record and survives a new browser connection',async()=>{
+ const f=fixture(40);f.device.status={gain_store:1,running:false};let saved={schema:1,value:35,revision:0,saved:false,fault:false},current=40;
+ f.device.command=async(text,match)=>{
+  f.commands.push(text);let response;
+  if(text==='LT GAIN?')response='LT GAIN '+JSON.stringify(saved);
+  else if(text.startsWith('LT GAIN ')){current=Number(text.slice(8));saved={...saved,value:current,revision:saved.revision+1,saved:true};response='LT GAIN '+JSON.stringify(saved);}
+  else if(text==='GAIN?')response=`GAIN MANUAL ${current} 0 83`;
+  else{current=Number(text.split(' ').at(-1));response='OK';}
+  assert.ok(match(response));return response;
+ };
+ await f.control.connect();assert.equal(f.control.persisted,true);assert.equal(saved.value,35);
+ f.commands.length=0;await f.control.set(36);assert.deepEqual(f.commands,['LT GAIN 36','GAIN?']);assert.equal(saved.value,36);assert.equal(f.saved.at(-1),36);
+ // New computer: its default 35 must never replace the board's saved 36.
+ const other=new ReceiverGain({device:f.device,getSaved:()=>35,onSaved:value=>assert.equal(value,36)});f.commands.length=0;await other.connect();assert.equal(other.actual.value,36);assert.deepEqual(f.commands,['GAIN?','LT GAIN?']);
+ f.device.status.running=true;f.commands.length=0;await assert.rejects(other.set(35),/manga/);assert.deepEqual(f.commands,[]);
+});
+test('native storage failure does not fall back to a full event write or remember an unconfirmed value',async()=>{
+ const f=fixture();await f.control.connect({apply:false});f.device.status={gain_store:1,running:false};f.commands.length=0;f.device.command=async text=>{f.commands.push(text);throw Error('LT ERR gain_storage');};
+ await assert.rejects(f.control.set(35),/gain_storage/);assert.deepEqual(f.saved,[]);assert.deepEqual(f.commands,['LT GAIN 35']);assert.equal(f.control.persisted,false);
+});

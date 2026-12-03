@@ -1,4 +1,5 @@
 const pairs = [
+ ['Termina la manga antes de guardar la ganancia.','Finish the heat before saving the gain.'],
  ['Espera a que termine el ajuste de ganancia.','Wait for the gain adjustment to finish.'],
  ['Conecta el ESP32 para ajustar la ganancia.','Connect the ESP32 to adjust the gain.'],
  ['La placa no admite esta ganancia.','The board does not support this gain.'],

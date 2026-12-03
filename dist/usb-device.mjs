@@ -51,6 +51,12 @@ export class UsbDevice{
   if(result.min>result.max||result.max>255||result.value<result.min||result.value>result.max)throw Error('Respuesta de ganancia no válida.');
   return result;
  }
+ async savedGain(value){
+  if(value!==undefined&&(!Number.isInteger(value)||value<30||value>45))throw Error('La ganancia debe estar entre 30 y 45.');
+  const line=await this.command(value===undefined?'LT GAIN?':`LT GAIN ${value}`,line=>line.startsWith('LT GAIN ')),result=JSON.parse(line.slice(8));
+  if(result.schema!==1||!Number.isInteger(result.value)||result.value<30||result.value>45||!Number.isInteger(result.revision)||result.revision<0||typeof result.saved!=='boolean'||result.fault||value!==undefined&&(!result.saved||result.value!==value))throw Error('El ESP32 no ha confirmado la ganancia solicitada.');
+  return result;
+ }
  async setGain(value){
   if(!Number.isInteger(value)||value<0||value>255)throw Error('Ganancia no válida.');
   await this.command(`GAIN MANUAL ${value}`,line=>line==='OK');

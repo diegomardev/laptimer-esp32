@@ -278,3 +278,23 @@ Calibración por piloto a la izquierda y ganancia a la derecha, en una misma fil
 con altura común. En pantallas de hasta 1100 px se apilan. Comprobados en Chrome
 los bordes superiores y alturas iguales, con los controles conservados y sin
 errores de consola. Cambio de presentación; sin cambios de firmware ni de datos.
+
+
+## Ganancia independiente · web 0.4.21 / firmware 0.3.2
+
+- Blob NVS lógico de 12 bytes, con revisión propia. Pruebas C bajo ASan/UBSan:
+  límites, rechazo durante manga, fallo de almacenamiento, lectura corrupta,
+  recuperación tras reinicializar y ausencia de escrituras al repetir el valor.
+- Pruebas web: confirmación de persistencia, prioridad de la placa al conectar
+  otro navegador y hash del evento invariable al modificar solo la ganancia.
+  Firmware antiguo identificado explícitamente como aplicación sin persistencia.
+- En la placa física, sin manga y con SCAN STOP: LT GAIN 35, 36 y 35 confirmados
+  en 1,96, 2,43 y 2,26 ms, respectivamente. Misma revisión, CRC, tamaño y uso del
+  evento antes y después; la ganancia tiene revisiones independientes 1, 2 y 3.
+  Son medidas de estos tres comandos por USB, no una garantía de latencia en
+  cualquier ordenador o condición de carga.
+- SDK y particiones conservados. Aplicación de 702.320 bytes; lectura de respaldo
+  completa antes de instalar y verificación de hash de los binarios por esptool.
+- Lectura tras instalar: los tres binarios coinciden y las regiones de evento y
+  registro de vueltas son idénticas byte a byte al respaldo previo. Después de
+  reiniciar, LT GAIN? conserva valor 35 / revisión 3 y el modo monitor usa 35.

@@ -5,21 +5,21 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.20 · firmware v0.3.1: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.21 · firmware v0.3.2: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.1.zip)
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.2.zip)
    (descomprime en `firmware/`; consulta su `README.md`).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.1, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.2, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -44,7 +44,7 @@ no se permite un borrado de banco: si hace falta, el guardado queda pendiente ha
 terminar. Los pasos siguen guardándose en el registro independiente de 2 MiB.
 Tras un reinicio, una sesión sin fin se recupera como interrumpida.
 
-[Descargar firmware compilado](firmware-c5-0.3.1.zip) · [Informe de pruebas](TESTING.md).
+[Descargar firmware compilado](firmware-c5-0.3.2.zip) · [Informe de pruebas](TESTING.md).
 Se ha probado un ESP32-C5HF4 rev. 1.2 con flash de 4 MB. Se conserva la configuración
 NVS original. No se utiliza `erase-flash` ni se modifican eFuses.
 
@@ -289,16 +289,24 @@ Si el ESP32 estaba conectado, al recargar la misma pestaña la web intenta recon
 La versión web 0.4.18 evita restaurar señales que ya están completas y abre un diagnóstico en **Ajustes → Ver estado de conexión**, sin cortar el USB. El firmware 0.3.1 mejora la salida en directo de vueltas ante saturación del USB y anuncia bloques de transferencia del evento de 192 bytes. Conserva las particiones, el formato de los registros y el SDK de 0.3.0.
 
 
-### Ganancia del receptor · web 0.4.19
+### Ganancia del receptor · web 0.4.21 / firmware 0.3.2
 
-En **Calibración** hay un deslizador de ganancia de **30 a 45**, con pasos de uno
-y valor predeterminado **35**. Afecta a todos los canales. Un valor menor reduce
-la sensibilidad; revisa los umbrales de cada piloto después de cambiarlo.
+En **Calibración** hay un deslizador de **30 a 45**, con pasos de uno y valor
+predeterminado **35**. Afecta a todos los canales: revisa los umbrales de cada
+piloto después de cambiarlo.
 
-Al soltar el control se envía el ajuste por USB y se consulta el valor aplicado.
-Solo tras confirmarlo se conserva en la configuración compartida entre navegador
-y placa, con el guardado habitual del evento. Al reconectar sin manga activa se
-aplica el valor guardado (35 si no existe uno). Al recuperar una manga en curso se
-consulta y conserva la ganancia que ya está usando la placa. El control queda
-inhabilitado sin conexión USB. No requiere flashear; con este firmware la web
-aplica la preferencia al conectar, no modifica los valores de arranque de NVS.
+La ganancia se guarda por separado en NVS, en un registro lógico de **12 bytes**
+(con la sobrecarga interna de NVS). La web envía `LT GAIN <valor>` y consulta el
+valor aplicado. No comprime, transfiere ni vuelve a escribir el evento ni las
+señales por mover el deslizador. La copia local conserva también la preferencia.
+La ganancia guardada en la placa tiene prioridad al conectar desde otro ordenador.
+Se recupera al reiniciar y entrar en el modo de cronometraje de la web. Ajustarla
+no requiere flashear, pero esta forma de guardado requiere instalar una vez el
+firmware 0.3.2. Con firmware anterior el ajuste se aplica en RAM y se avisa de que
+falta actualizar para conservarlo en la placa.
+
+Durante una manga se conserva la sensibilidad existente y se inhabilita este
+ajuste para evitar escrituras NVS en carrera. No afecta a los umbrales individuales
+que se pueden modificar en directo. Una actualización desde la versión anterior
+puede sincronizar una vez la copia completa para retirar la ganancia de su formato
+antiguo; los cambios siguientes del deslizador solo usan su registro independiente.
