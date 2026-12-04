@@ -3,8 +3,8 @@ import {crc32} from './usb-parser.mjs?v=20261202-usb';
 import {validatePilots} from './race.mjs?v=20261203-perf1';
 import {readSignalArchive} from './signal-archive.mjs?v=20261203-audit1';
 import {readProfiles} from './calibration.mjs?v=20261202-usb';
-import {validReceiverGain} from './receiver-gain.mjs?v=20261203-delta3';
-import {encodeDelta,decodeDelta,applyWorkspaceChanges} from './workspace-delta.mjs?v=20261203-delta3';
+import {validReceiverGain} from './receiver-gain.mjs?v=20261204-save-time1';
+import {encodeDelta,decodeDelta,applyWorkspaceChanges} from './workspace-delta.mjs?v=20261204-save-time1';
 const fields=['pilots','settings','eventStore','calibrationProfiles','deviceBinding','timerContext','history','signalArchive'];
 export const MAX_JSON_BYTES=8*1024*1024;
 function compact(value){
@@ -92,6 +92,7 @@ export class BoardStore{
   return {state,info};
  }
  async write(state,base=this.info?.revision,previous=null){
+  const started=performance.now();
   if(this.device.status?.running)throw Error('El evento se guarda al terminar la manga.');
   if(!this.info)throw Error('Consulta primero el almacenamiento de la placa.');
   const current=workspaceSnapshot(state);let patch=null;
@@ -106,7 +107,7 @@ export class BoardStore{
    for(let at=0;at<encoded.bytes.length;at+=chunk){const hex=Array.from(encoded.bytes.subarray(at,at+chunk),b=>b.toString(16).padStart(2,'0')).join('');await this.device.command(`LT STORE PUT ${at} ${hex}`);}
    const line=await this.device.command('LT STORE COMMIT',l=>l.startsWith('LT STORE '));this.info=JSON.parse(line.slice(9));
    if(this.info.revision!==base+1||(patch?(this.info.snapshot_revision!==prior.snapshot_revision||this.info.delta_count!==prior.delta_count+1||this.info.length!==prior.length||this.info.crc!==prior.crc):(this.info.length!==encoded.bytes.length||this.info.crc!==encoded.crc)))throw Error('La placa no confirmó el guardado.');
-   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted,snapshot:fitted.state,incremental:Boolean(patch),sentBytes:encoded.bytes.length};
+   return {board:this.info.board,revision:this.info.revision,crc:this.info.crc,hash:encoded.hash,rawBytes:encoded.rawBytes,signalArchive:fitted.state.signalArchive,evicted:fitted.evicted,snapshot:fitted.state,incremental:Boolean(patch),sentBytes:encoded.bytes.length,durationMs:performance.now()-started};
   }catch(error){if(this.device.connected)await this.device.command('LT STORE ABORT').catch(()=>{});throw error;}
  }
 }

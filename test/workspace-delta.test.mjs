@@ -47,7 +47,7 @@ test('thresholds, channels, one finished heat and one history entry round trip t
  const result={...race.snapshot(),id:'new-heat',sessionId:'new-heat',source:'device'};
  result.signalHistory={schema:1,source:'device',timing:'peak',intervalMs:20,series:result.pilots.map(p=>({pilotId:p.id,frequency:p.frequency,initialThresholds:{enter:p.enter,exit:p.exit},samples:Array.from({length:350},(_,i)=>[i*20,i===50||i===200?90:20+i%4])}))};
  saveHeatResult(event,event.practice[0].id,result);current.history.unshift(result);current.signalArchive=(await archiveSignal(emptySignalArchive(),result)).archive;assert.equal(current.signalArchive.entries.length,1);
- token=await store.write(current,store.info.revision,previous);assert.equal(token.incremental,true);assert.ok(token.sentBytes<fullBytes/10);assert.ok(token.sentBytes<3000);
+ token=await store.write(current,store.info.revision,previous);assert.equal(token.incremental,true);assert.ok(Number.isFinite(token.durationMs)&&token.durationMs>=0);assert.ok(token.sentBytes<fullBytes/10);assert.ok(token.sentBytes<3000);
  const packet=await decodeDelta(transport.patches.get(store.info.revision),store.info.revision-1);assert.ok(!JSON.stringify(packet.ops).includes('untouched'));assert.equal(packet.ops.filter(op=>op[0]==='splice'&&op[1][0]==='history').length,1);
  const otherComputer=new BoardStore(transport),restored=(await otherComputer.read()).state;assert.deepEqual(restored,workspaceSnapshot(current));assert.equal(store.info.snapshot_revision,1);assert.equal(store.info.delta_count,3);
  await hydrateSignalArchive(restored);assert.deepEqual(restored.history.find(h=>h.id==='new-heat').signalHistory,result.signalHistory);
