@@ -6,5 +6,25 @@
     "video_cvbs_dsp.h": "79fbd5cc0f2a69cedbe56d449db906d6e2476f71764dc39fe94293097c8ceb20",
     "video_frame_usb.h": "36fc82fbf86fc6710fc482d6e03c4d6c34defbf057f742e02d1dbdbc6fba793d",
     "video_bs_rx.h": "1ef70a8a846bb022422cefa93cd9f983c66e5da64c09c0c690e6b9793326ef06"
+  },
+  "capture_functions": {
+    "pc_map_window": "07d5a7d1dc37dd448a62e7e0b94aa1b65f7000f3a62978ba34ca1231333ec897",
+    "pc_route": "0e900f363b018d6c0753a83b4c1b0b172928b9afbc0f60d6d988ddbaf6fcd877",
+    "pc_unroute": "1b1f8a604fc6529fd71d59681d483b4d6980f5e28151c7c19fd206cbad3be2b6",
+    "pc_modem_start": "01323aec5f6378177ec02af78ac83d6261add8c0e3ce6ddd97534d82363cc119",
+    "pc_modem_stop": "fc15587205cb081f607d577d575dc7c57c709ac70edaab0476b73e43f7a3fe8a",
+    "pc_on_partial": "eb76971ac0858518b77c82c8581de16740d63e1fcc3d9ca3e5e6f4b7bfa79180",
+    "pc_on_done": "da0ac8eb6076f59711703e4f1d838a571ea34eac0f8b3db68d6f7d53a72fe54d",
+    "pc_open_mode": "22b720728ac91e5e37dca1b46bad30f68e0d67ffb8a41393c25206ec7cb6e362",
+    "pc_receive": "ec2290a011f6977a510ab4cc23a15c80d8bf5ca6aa08a8f046a6cad1ee41754c",
+    "pc_close": "c390f3e8cb89d4aa178d56333fc47257fb2c44229117aec40b021e83f207c8d8",
+    "pc_snap": "20bb31f66615a77aeeda76b75f307fd87e3c4c4e81a39f6a1736fa34d86e07aa",
+    "pc_level": "b190ae15f1da295c39a43e32084e69780baf44867435f7f130b1f5719d6dfe85",
+    "pc_use_bank1": "59cedfee2817123f20dfad02c9f00575802c1248c50d613642053f9f649525e9",
+    "pe_quiet_wifi": "e7b0173e12bed975bdd87e1081bf44a949ec23f680acd2032217c3224b099013",
+    "pe_start_mode": "caf19f81ab954982aedf9c3d17409e13d54e2b96f5f5e7afe26b6cd9d1d38677",
+    "pe_next": "a07eeb3584fc26503e637c094e52ce74fa83d99924e58b8a2f18a18132283fbe",
+    "pe_done": "037921418176de7f750366ee5cacfe5f3a4f30de84d35a03833f374f7f904724",
+    "pe_stop": "e9d0d1c93eb905e52def038b54755ba29cece14ff91629f6e936f301c671e9a0"
   }
 }

@@ -76,6 +76,12 @@ void app_main(void) {
     gpio_out_init();
     BOOT_CHECK(esp_event_loop_create_default());
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    /* Match the independent video receiver: NULL-mode radio has no WiFi
+     * settings to persist. Application/event NVS is managed separately. */
+    cfg.nvs_enable = 0;
+#if CONFIG_IDF_TARGET_ESP32C5
+    cfg.static_rx_buf_num = 4;
+#endif
     BOOT_CHECK(esp_wifi_init(&cfg));
     BOOT_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     BOOT_CHECK(esp_wifi_set_mode(WIFI_MODE_NULL));

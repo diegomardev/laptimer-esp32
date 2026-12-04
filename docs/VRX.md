@@ -85,3 +85,41 @@ calibración. El diagnóstico incluye la identidad del firmware y el último
 a iniciar vídeo durante una manga. El firmware no borra el evento al cambiar
 de modo. SDK fijado de la integración: ESP-IDF 5.5.5; la validación RF necesita
 comparación física y no queda probada únicamente por igualdad del código DSP.
+
+
+## Diagnóstico ampliado (web 0.5.5 / firmware 0.3.9)
+
+Después de una prueba breve, detener el vídeo y pulsar **Leer diagnóstico** y
+**Copiar diagnóstico**. El VTX puede estar apagado al leer: se consultan los
+últimos intentos conservados en RAM. Mantener VRX conectado hasta copiar el
+informe. `VRUN 0` es el más reciente, los siguientes permiten ver los intentos
+anteriores a una readquisición. `WEB_TRACE` muestra cuándo se enviaron FREQ,
+GAIN, VFM y STOP y qué contestó el ESP. No contiene fotogramas ni eventos.
+
+El último intento de un solo bloque puede ser la parada durante una
+readquisición, no el intento que agotó la espera sin imagen. No atribuir el
+fallo a RF, RAM, sincronismo o USB solo a partir de ese contador. La corrección
+web de `OK`+`END` simultáneos evita presentar como activa una captura terminada.
+La causa de la falta de imagen necesita confirmación con los nuevos contadores.
+
+
+Para aproximar el entorno al independiente, 0.3.9 desactiva únicamente la
+persistencia interna de WiFi/PHY y calibra al arrancar, con cuatro buffers RX.
+La NVS de la aplicación sigue activa: pilotos, ganancia, perfiles, eventos y
+vueltas se conservan. Se prueban las huellas de 18 funciones de captura continua
+contra el independiente 0.3.0. Esto reduce diferencias, pero no sustituye la
+prueba de vídeo real en la placa remota.
+
+La interfaz VRX reutiliza el componente del visor independiente (DOM, estilos,
+controles, selección de captura IQ/D32 y sintonía fina, saturación, reducción de
+rastros, entrelazado, métricas y renderizado). Sus módulos se copian con las mismas
+huellas; solo se inyecta la sesión que reserva/libera el radio del cronómetro.
+Los estilos se aíslan para que el CSS del laptimer no altere el visor.
+
+
+Diferencias conservadas: el unificado se compila con ESP-IDF 5.5.5 y el
+independiente 0.3.0 con su 6.2 fijado; la biblioteca PHY coincide, el SDK completo
+no. El unificado mantiene la corrección de adquisición PAL/NTSC de 0.3.7 en
+`demod_dsp.h`, validada con señal sintética, y añade el control de entrada/salida
+y diagnóstico. No se afirma que ambos binarios sean iguales ni que esta
+comparación confirme ya recepción real con el unificado.

@@ -125,3 +125,15 @@ Fuente: https://github.com/emn178/js-md5
 `dist/flash-verification.mjs` es un adaptador GPL-3.0-or-later del proyecto para
 el protocolo público del stub Espressif. Consume el digest final de READ_FLASH
 igual que esptool.py. No modifica el bundle esptool-js 0.7.1 distribuido.
+
+
+### Visor compartido · web 0.5.5
+
+La pestaña VRX utiliza el componente del repositorio independiente
+[diegomardev/esp32-c5-video-usb](https://github.com/diegomardev/esp32-c5-video-usb),
+web 0.5.2: `web/src/viewer.mjs` y `viewer-template.mjs`, GPL-3.0-only.
+DOM, CSS aislado, controles, protocolo, receptor, renderer y demostración se
+sirven localmente con las mismas huellas. `test/vrx-viewer-reference.json`
+identifica todos los módulos de esa copia. El laptimer inyecta únicamente la
+sesión de entrada/salida y su diagnóstico. No se carga un segundo visor remoto
+ni se instala el firmware independiente al abrir VRX.

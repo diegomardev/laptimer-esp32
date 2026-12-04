@@ -1,9 +1,11 @@
+import {VrxDiagnostics,extendedVrxReport} from './vrx-diagnostics.mjs?v=20261204-trace1';
 // SPDX-License-Identifier: GPL-3.0-only
 // One firmware / one USB owner. Never flash or change event data to enter VRX.
-import {VideoReceiver} from './vrx/receiver.98ca5133f64d872b.mjs';
+import {VideoReceiver} from './vrx/receiver.7da82390de822ea0.mjs';
 export class UnifiedVrxSession {
  constructor({transport,canEnter=()=>true,prepare=async()=>{},onState=()=>{}}){
   Object.assign(this,{transport,canEnter,prepare,onState});this.entered=false;this.transition=false;this.generation=0;
+  this.trace=new VrxDiagnostics(transport);
   this.receiver=new VideoReceiver({transport,canStart:()=>this.entered&&!this.transition, onState:value=>this.onState(value)});
   transport.subscribe(message=>{if(message.kind==='closed'||message.kind==='fault')this.entered=false;});
  }
@@ -19,7 +21,7 @@ export class UnifiedVrxSession {
    if(!this.canEnter())throw Error('El cronometraje sigue activo.');
    await this.transport.open(port);check();
    try{await this.transport.command('VRX ENTER',line=>line==='OK VRX ENTER',8000);}
-   catch(error){throw Error('VRX necesita el firmware unificado 0.3.8. Usa Flashear ESP32. '+error.message);}
+   catch(error){throw Error('VRX necesita el firmware unificado 0.3.9. Usa Flashear ESP32. '+error.message);}
    this.entered=true;check();
    await this.receiver.identify();check();
    if(!this.receiver.capabilities.has('UNIFIED'))throw Error('Instala el firmware unificado desde Flashear ESP32.');
@@ -29,6 +31,7 @@ export class UnifiedVrxSession {
   }finally{if(!this.closing)this.transition=false;this.onState({state:this.receiver.state});}})();
   try{return await this.opening;}finally{this.opening=null;}
  }
+ async diagnostics(){return extendedVrxReport(this.receiver,this.transport,this.trace);}
  async disconnect(){
   if(this.closing)return this.closing;
   this.generation++;
@@ -46,10 +49,10 @@ export class UnifiedVrxSession {
 export function vrxErrorMessage(error,language='es'){
  const message=String(error?.message??error??'');
  if(/\bERR vrx_tune\b/.test(message))return language==='en'
-  ?'The receiver could not verify the selected frequency. Stop video and read Diagnostics (PCFG). Install unified firmware 0.3.8 if needed. ('+message+')'
-  :'El receptor no pudo verificar la frecuencia seleccionada. Detén el vídeo y lee Diagnóstico (PCFG). Instala el firmware unificado 0.3.8 si es necesario. ('+message+')';
+  ?'The receiver could not verify the selected frequency. Stop video and read Diagnostics (PCFG). Install unified firmware 0.3.9 if needed. ('+message+')'
+  :'El receptor no pudo verificar la frecuencia seleccionada. Detén el vídeo y lee Diagnóstico (PCFG). Instala el firmware unificado 0.3.9 si es necesario. ('+message+')';
  if(/\bERR (?:vframe_memory|vfm_memory)\b/.test(message))return language==='en'
-  ?'VRX could not reserve video memory. Install unified firmware 0.3.8 from Flash ESP32 and reconnect. ('+message+')'
-  :'VRX no pudo reservar la memoria del vídeo. Instala el firmware unificado 0.3.8 desde Flashear ESP32 y vuelve a conectar. ('+message+')';
+  ?'VRX could not reserve video memory. Install unified firmware 0.3.9 from Flash ESP32 and reconnect. ('+message+')'
+  :'VRX no pudo reservar la memoria del vídeo. Instala el firmware unificado 0.3.9 desde Flashear ESP32 y vuelve a conectar. ('+message+')';
  return message;
 }

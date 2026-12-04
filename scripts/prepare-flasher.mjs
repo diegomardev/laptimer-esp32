@@ -11,4 +11,4 @@ const parts=[['bootloader.bin',0x2000],['partitions.bin',0x8000],['firmware.bin'
  const path='firmware-c5-'+name,data=readFileSync((process.argv[3]??'firmware/.pio/build/esp32c5')+'/'+name);writeFileSync('dist/'+path,data);
  return {path,offset,size:data.length,sha256:createHash('sha256').update(data).digest('hex')};
 });
-writeFileSync('dist/firmware-manifest.json',JSON.stringify({schema:1,name:'Laptimer ESP32-C5 + VRX',version:'0.3.8',chip:'ESP32-C5',flashSize:4194304,parts},null,2)+'\n');
+writeFileSync('dist/firmware-manifest.json',JSON.stringify({schema:1,name:'Laptimer ESP32-C5 + VRX',version:'0.3.9',chip:'ESP32-C5',flashSize:4194304,parts},null,2)+'\n');

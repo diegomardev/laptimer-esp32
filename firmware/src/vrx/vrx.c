@@ -74,11 +74,13 @@ static const char *fast_capture(unsigned n,unsigned div,uint32_t *elapsed) {
 #define VFP_ATTR IRAM_ATTR
 #define DM_CYC() esp_cpu_get_cycle_count()
 #include "demod_dsp.h"
-typedef struct { vf_t last; vc_t config,color_last; } vrx_stats_t;
+#include "video_run_trace.h"
+typedef struct { vf_t last; vc_t config,color_last; video_run_history_t runs; } vrx_stats_t;
 static vrx_stats_t *vrx_stats;
 #define vf_last (vrx_stats->last)
 #define vc_cfg (vrx_stats->config)
 #define vc_last (vrx_stats->color_last)
+#define video_runs (vrx_stats->runs)
 static bool vf_have,vc_have;
 #include "video_memory.h"
 /* RX uses the standalone lower-bank address. Image and work buffers use
@@ -155,8 +157,8 @@ bool vrx_command(const char *line) {
      * Switching during VFM first requires STOP (the run loop owns input). */
     if(!strcmp(line,"LT INFO")){if(leave()!=ESP_OK){reply("ERR vrx_exit\n");return true;}return false;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.8 VRX\n");return true;}
-    if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.9 VRX\n");return true;}
+    if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED VRXTRACE\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}
     else if(sscanf(line,"GAIN MANUAL %u %c",&n,&x)==1&&n>=30&&n<=45){phy_pbus_workmode();dc_forced=false;gain_code=n;gain_apply();reply("OK\n");}
@@ -166,6 +168,7 @@ bool vrx_command(const char *line) {
     else if(sscanf(line,"PVFRAME %u %c",&n,&x)==1&&n<=1){video_frame_mode=n;reply("OK\n");}
     else if(!strcmp(line,"PVBS?"))reply(video_bs_selected?"PVBS 1 D32-RX-CVBS6\n":"PVBS 0 IQ-CPU\n");
     else if(!strcmp(line,"PVFRAME?")){char h[128];snprintf(h,sizeof(h),"PVFRAME %u complete %u dropped %u ny %u nc %u bytes %u\n",video_frame_mode,video_picture.complete,video_picture.dropped,video_picture.ny,video_picture.nc,video_picture.bytes);reply(h);}
+    else if(!strncmp(line,"VRUN? ",6)){unsigned back;char extra;char h[700];if(sscanf(line+6,"%u %c",&back,&extra)!=1||back>=VIDEO_TRACE_RUNS)reply("ERR vrun_args\n");else {video_run_report(&video_runs,back,h,sizeof(h));reply(h);}}
     else if(!strcmp(line,"DSTAT?"))stats();
     else if(!strcmp(line,"DCCAL?"))dc_report();
     else if(!strcmp(line,"PCFG?")){char h[256];snprintf(h,sizeof(h),"PCFG UNIFIED rx_addr 40820000 ring 57344 picture_addr 40830000 scratch 24576 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error));reply(h);}

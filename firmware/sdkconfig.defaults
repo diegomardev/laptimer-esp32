@@ -44,3 +44,9 @@ CONFIG_HEAP_PLACE_FUNCTION_INTO_FLASH=y
 CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 
 CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+
+# Match the independent VRX: fresh volatile PHY calibration at boot.
+# This disables only WiFi/PHY persistence, not application NVS or event storage.
+# CONFIG_ESP_WIFI_NVS_ENABLED is not set
+# CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE is not set
+# CONFIG_ESP_PHY_INIT_DATA_IN_PARTITION is not set

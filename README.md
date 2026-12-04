@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.5.4 · firmware único v0.3.8: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
+**Web v0.5.5 · firmware único v0.3.9: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -13,13 +13,13 @@ validación en pista.
 ## Usar el ESP32-C5
 
 1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware/README.md)
-   El fuente también está disponible como [ZIP 0.3.8](firmware-source-0.3.8.zip).
+   El fuente también está disponible como [ZIP 0.3.9](firmware-source-0.3.9.zip).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.8, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.9, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -470,3 +470,46 @@ se mantienen. Se comprueba por pruebas de límites/restauración y compilación;
 la recepción física integrada sigue pendiente en la placa del otro PC.
 
 El analizador muestra el identificador S1/S2… y el tipo estimado en una sola línea en la zona inferior del espectro. Los tipos ambiguos conservan la incertidumbre (por ejemplo, DJI/WiFi), sin afirmar un protocolo no decodificado.
+
+### Diagnóstico VRX entre ordenadores · web 0.5.5 / firmware 0.3.9
+
+Tras detener el vídeo, **VRX → Diagnóstico → Leer diagnóstico** conserva los
+últimos cuatro intentos (`VRUN 0` es el más reciente), no solo el último
+reintento automático. Incluye duración, productor DMA, nodos/EOF, pérdidas,
+líneas/sincronismos verticales, imágenes completas y la orden exacta que lo
+paró en hexadecimal (`53544f50` es STOP). Se observan 64 bloques como máximo,
+64 códigos por bloque; no se guarda una imagen ni se escribe flash. El muestreo
+es acotado y no añade esperas al bucle. Es información del principio de cada
+intento, no una medición RF de toda la sesión.
+
+La web añade el historial de órdenes, respuestas y totales de imágenes/latidos,
+con un límite de 80 entradas. **Copiar diagnóstico** copia el informe completo.
+Las lecturas son compatibles con 0.3.8, que no ofrece el historial `VRUN`.
+La versión 0.3.9 conserva las particiones y datos del evento.
+
+Se corrige una carrera del visor compartido: `OK VFM` y `END VFM` recibidos en
+un mismo bloque USB ya no dejan el estado Recibiendo después de una parada.
+Una línea USB vacía tampoco termina una captura. Son fallos reproducibles del
+control de la captura; no prueban por sí solos la causa de la ausencia de vídeo
+en la placa remota. No se modifica la demodulación ni el programa D32.
+
+Comparación con el independiente que sí recibe vídeo: los cinco módulos DSP,
+color/fotogramas y D32 de referencia mantienen sus huellas; `libphy.a` de los
+SDK locales 5.5.5 y 6.2 fijado tiene la misma huella SHA-256
+`dbf33c418c8d408d4005c849d12a1432deea82e2e5e57de3c8ddf914d104fffb`.
+Esto no demuestra igualdad de todo el entorno: inicialización previa, control
+USB y versión del resto del SDK siguen siendo diferencias a investigar con RF.
+
+
+Para aproximar el entorno al independiente, 0.3.9 desactiva únicamente la
+persistencia interna de WiFi/PHY y calibra al arrancar, con cuatro buffers RX.
+La NVS de la aplicación sigue activa: pilotos, ganancia, perfiles, eventos y
+vueltas se conservan. Se prueban las huellas de 18 funciones de captura continua
+contra el independiente 0.3.0. Esto reduce diferencias, pero no sustituye la
+prueba de vídeo real en la placa remota.
+
+La interfaz VRX reutiliza el componente del visor independiente (DOM, estilos,
+controles, selección de captura IQ/D32 y sintonía fina, saturación, reducción de
+rastros, entrelazado, métricas y renderizado). Sus módulos se copian con las mismas
+huellas; solo se inyecta la sesión que reserva/libera el radio del cronómetro.
+Los estilos se aíslan para que el CSS del laptimer no altere el visor.

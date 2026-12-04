@@ -1,0 +1,17 @@
+{
+  "reference": "esp32-c5-video-usb web 0.5.2",
+  "entry": "viewer.173043c0eea483ee.mjs",
+  "files": {
+    "demo.4cbc7bd4ed6cfcff.mjs": "4cbc7bd4ed6cfcff74c2a848b56faa8baa8245f7f6fc48e83a28e2691b3ff008",
+    "frame.b158b6f6e700ad5f.mjs": "b158b6f6e700ad5ffef96f43333232a4717807fd7697b084bc026b78130735a5",
+    "line-coherence.614ef51a05a0f80b.mjs": "614ef51a05a0f80b01e00d56c80ce6712b10258b19c93622bb8d8197c912ed29",
+    "protocol.e2c281ec9265b92b.mjs": "e2c281ec9265b92b8199c2816bb601397b6f46eafb7788add5aeed3019c1fbe0",
+    "receiver.7da82390de822ea0.mjs": "7da82390de822ea04f0aaf1e810abda62004186c84364140037d59c3f7d72b63",
+    "renderer.78ca0297fb81d8a8.mjs": "78ca0297fb81d8a823eaa74f74d8f06fb4afd597e50a2e50d5ca5cda15aba1aa",
+    "transport.287b3c817d3cd8cc.mjs": "287b3c817d3cd8ccfafe21e4cd453c64df66403aec7dfd0cdeef893259fa1b14",
+    "usb-port.d717f7eea80b0b85.mjs": "d717f7eea80b0b85c1e3abd5d027c05d85efc74f498836bd74ec495592634c3a",
+    "video-preferences.3fe547ebc548f2db.mjs": "3fe547ebc548f2dbfa7d1b761aa7c2940a961a5ef7a4bf923f3f1a7eea7d227a",
+    "viewer-template.b238a063727e1fa9.mjs": "b238a063727e1fa94d9161b5e82ef0e29430b6b6f331b8029c7f009c7af987ef",
+    "viewer.173043c0eea483ee.mjs": "173043c0eea483ee64d10a209592b21779a4fb87b91e2b1ab7ae32f124aca2fd"
+  }
+}

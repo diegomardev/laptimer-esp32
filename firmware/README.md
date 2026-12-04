@@ -240,3 +240,28 @@ imagen no necesita reservarse en el heap. Los módulos de color, reconstrucción
 segmentación y protocolo son idénticos a esa referencia y se comprueban por
 SHA-256 en las pruebas. No se afirma recepción integrada física sin repetirla
 en la placa. Ver docs/VRX.md y las notas de la versión.
+
+
+### 0.3.9: diagnóstico de los intentos VRX
+
+`CAPS` anuncia `VRXTRACE`; `VRUN? 0` a `VRUN? 3` leen los cuatro últimos intentos
+terminados. Se conservan en RAM únicamente mientras VRX está activo. El informe
+no arranca una captura ni cambia el canal. Campos: duración en microsegundos,
+bytes producidos y nodos/EOF de DMA, pérdida/late, líneas y VSYNC, imágenes,
+códigos D32 muestreados al principio y orden de parada en hexadecimal. No es
+una confirmación de recepción analógica ni un cálculo de calidad RF. No se
+escribe nada en NVS ni en el evento. Una línea vacía no detiene `VFM`.
+
+
+Para aproximar el entorno al independiente, 0.3.9 desactiva únicamente la
+persistencia interna de WiFi/PHY y calibra al arrancar, con cuatro buffers RX.
+La NVS de la aplicación sigue activa: pilotos, ganancia, perfiles, eventos y
+vueltas se conservan. Se prueban las huellas de 18 funciones de captura continua
+contra el independiente 0.3.0. Esto reduce diferencias, pero no sustituye la
+prueba de vídeo real en la placa remota.
+
+La interfaz VRX reutiliza el componente del visor independiente (DOM, estilos,
+controles, selección de captura IQ/D32 y sintonía fina, saturación, reducción de
+rastros, entrelazado, métricas y renderizado). Sus módulos se copian con las mismas
+huellas; solo se inyecta la sesión que reserva/libera el radio del cronómetro.
+Los estilos se aíslan para que el CSS del laptimer no altere el visor.

@@ -74,12 +74,15 @@ static bool vfm_run_p8(vf_t *s) {
     reply(h);
     uint32_t seq = 0, overruns = 0, pend_gap = 0, idle = 0; unsigned fnl = 0, fb = 0; int64_t ft_us = 0;
     const char *why = "stop";
+    video_run_trace_t *trace=video_run_begin(&video_runs);
+    trace->owner=REG_READ(SRAM_OWNER_REG);trace->dump_mode=REG_READ(DUMP_MODE);
     int64_t last_progress = esp_timer_get_time(); unsigned last_tail = 0;
     for (;;) {
         uint32_t gap; int64_t t16;
         const uint8_t *x = pe_next(&e, &gap, &t16);
         if (!x) { why = "capture_error"; break; }
         uint32_t c1 = esp_cpu_get_cycle_count();
+        video_run_observe(trace,x,PE_BLK);
         if (!fb) ft_us = t16 / 16;
         pend_gap += gap;
         unsigned before_nl = fnl, before_nc = vc ? vc->n : 0;
@@ -138,11 +141,17 @@ static bool vfm_run_p8(vf_t *s) {
             c_drop_seen = dr;
         }
         e.work_cyc += wc;
-        char l[48]; if (burst_serial_poll_run_line(l, sizeof(l))) break;
+        char l[48]; if (burst_serial_poll_run_line(l, sizeof(l)) && video_run_command(trace,l)) {
+            break;
+        }
         if (st_tail != last_tail || !ring_used()) { last_tail = st_tail; last_progress = esp_timer_get_time(); }
         if (esp_timer_get_time() - last_progress > 2000000) { why = "stalled"; break; }
     }
+    trace->produced=pc_rx.prod;trace->nodes=pc_rx.nodes;trace->eofs=pc_rx.eofs;
     pe_stop(&e);
+    trace->elapsed_us=(uint32_t)(e.t_end-e.t_start);trace->blocks=e.blocks;trace->lost=e.lost;trace->late=e.late;
+    trace->lines=s->lines;trace->vsyncs=s->vsyncs;trace->pictures=video_picture.complete;
+    snprintf(trace->reason,sizeof(trace->reason),"%s",why);
     if (video_frame_mode) {
         int64_t flush_limit=esp_timer_get_time()+1000000;
         while(video_picture.pending && esp_timer_get_time()<flush_limit) video_picture_pump(&seq);

@@ -16,3 +16,15 @@ class SyntheticCapture(unittest.TestCase):
   reference=json.loads((ROOT/'test/test_vrx/fixtures/standalone-0.3.0.json').read_text())
   for name,expected in reference['files'].items():
    self.assertEqual(hashlib.sha256((ROOT/'src/vrx'/name).read_bytes()).hexdigest(),expected,name)
+
+ def test_continuous_capture_functions_match_working_independent_source(self):
+  import json,hashlib,re
+  reference=json.loads((ROOT/'test/test_vrx/fixtures/standalone-0.3.0.json').read_text())
+  text=(ROOT/'src/vrx/capture.h').read_text()
+  for name,expected in reference['capture_functions'].items():
+   match=re.search(r'^static [^\n]*\b'+name+r'\([^\n]*\) \{',text,re.M)
+   self.assertIsNotNone(match,name)
+   start=match.start();end=text.index('{',start)+1;depth=1
+   while depth:
+    depth+=(text[end]=='{')-(text[end]=='}');end+=1
+   self.assertEqual(hashlib.sha256(text[start:end].encode()).hexdigest(),expected,name)
