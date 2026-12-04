@@ -12,7 +12,6 @@
 #include <math.h>
 #include "esp_attr.h"
 #include "esp_cpu.h"
-#include "esp_private/esp_clk.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "esp_rom_crc.h"
@@ -76,47 +75,22 @@ static const char *fast_capture(unsigned n,unsigned div,uint32_t *elapsed) {
 #define DM_CYC() esp_cpu_get_cycle_count()
 #include "demod_dsp.h"
 #include "video_run_trace.h"
-#include "video_stream_stats.h"
-typedef struct {
-    size_t dma_bytes,rf_bytes;
-    uintptr_t tab,out,cout,bins,runs;
-} dm_layout_t;
-typedef struct { vf_t last; vc_t config,color_last; video_run_history_t runs; dm_layout_t memory; } vrx_stats_t;
+typedef struct { vf_t last; vc_t config,color_last; video_run_history_t runs; } vrx_stats_t;
 static vrx_stats_t *vrx_stats;
 #define vf_last (vrx_stats->last)
 #define vc_cfg (vrx_stats->config)
 #define vc_last (vrx_stats->color_last)
 #define video_runs (vrx_stats->runs)
-#define dm_layout (vrx_stats->memory)
 static bool vf_have,vc_have;
 #include "video_memory.h"
-/* Keep the frequently accessed DSP buffers in normal DMA-capable SRAM as
- * the independent receiver does. The reserved RF scratch is a bounded
- * fallback; image storage remains separate from the incoming DMA ring. */
+/* RX uses the standalone lower-bank address. Image and work buffers use
+ * the upper half, with identical DSP/output capacities and no heap churn. */
 static size_t dm_used;
-static bool dm_is_rf_pointer(const void *p) {
-    uintptr_t address=(uintptr_t)p;
-    return address>=VIDEO_RF_BASE && address<VIDEO_RF_BASE+0x20000u;
-}
 static void *dm_fast_alloc(size_t n) {
-    void *result=heap_caps_malloc(n,MALLOC_CAP_DMA|MALLOC_CAP_8BIT);
-    if(result){dm_layout.dma_bytes+=n;return result;}
-    result=video_scratch_take((uint8_t *)(VIDEO_RF_BASE+VIDEO_SCRATCH_OFFSET),&dm_used,n);
-    if(result)dm_layout.rf_bytes=dm_used;
-    return result;
+    return video_scratch_take((uint8_t *)(VIDEO_RF_BASE+VIDEO_SCRATCH_OFFSET),&dm_used,n);
 }
-static void dm_fast_free(void *p) {
-    if(p&&!dm_is_rf_pointer(p))free(p);
-}
-static void dm_release(void) {
-    dm_used=0;memset(&dm_layout,0,sizeof(dm_layout));
-}
-static void dm_memory_report(char *out,size_t size) {
-    snprintf(out,size,"hot_dma %zu hot_rf %zu hot_tab %08"PRIxPTR" hot_out %08"PRIxPTR
-        " hot_cout %08"PRIxPTR" hot_bins %08"PRIxPTR" hot_runs %08"PRIxPTR,
-        dm_layout.dma_bytes,dm_layout.rf_bytes,dm_layout.tab,dm_layout.out,
-        dm_layout.cout,dm_layout.bins,dm_layout.runs);
-}
+static void dm_fast_free(void *p) { (void)p; }
+static void dm_release(void) { dm_used=0; }
 static uint8_t *video_frame_buffer(unsigned pixels,unsigned segments) {
     return video_picture_bytes(pixels,segments)?(uint8_t *)(VIDEO_RF_BASE+VIDEO_PICTURE_OFFSET):NULL;
 }
@@ -150,34 +124,26 @@ static esp_err_t leave(void) {
     free(vrx_stats);vrx_stats=NULL;vf_have=vc_have=false;return ESP_OK;
 }
 static void stats(void) {
-    char h[768],memory[192];dm_memory_report(memory,sizeof(memory));
-    snprintf(h,sizeof(h),"DSTAT vfm blocks %u lines %u out %u relocks %u std %d frames %u dropped %u heap_free %u largest %u picture_reserved %u scratch %u usb_ring %u state_addr %08"PRIxPTR" vc_addr %08"PRIxPTR" %s\n",
-             (unsigned)(vf_have?vf_last.blocks:0),(unsigned)(vf_have?vf_last.lines:0),(unsigned)(vf_have?vf_last.l_out:0),(unsigned)(vf_have?vf_last.relocks:0),vf_have?vf_last.std:0,video_picture.complete,video_picture.dropped,(unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),(unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),VIDEO_PICTURE_BYTES,VIDEO_SCRATCH_BYTES,video_usb_bytes,(uintptr_t)vrx_stats,(uintptr_t)&vc_cfg,memory);reply(h);
+    char h[384];
+    snprintf(h,sizeof(h),"DSTAT vfm blocks %u lines %u out %u relocks %u std %d frames %u dropped %u heap_free %u largest %u picture_reserved %u scratch %u usb_ring %u\n",
+             vf_have?vf_last.blocks:0,vf_have?vf_last.lines:0,vf_have?vf_last.l_out:0,vf_have?vf_last.relocks:0,vf_have?vf_last.std:0,video_picture.complete,video_picture.dropped,(unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),(unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),VIDEO_PICTURE_BYTES,VIDEO_SCRATCH_BYTES,video_usb_bytes);reply(h);
 }
 bool vrx_command(const char *line) {
     if(!strcmp(line,"VRX ENTER")) {
         bool pins_free=true;
         for(unsigned k=0;k<8;k++)if(gpio_out_get(pc_pins[k],false)!=GPIO_OUT_NONE)pins_free=false;
         bool was_active=mode.active;
+        if(!was_active){
+            vrx_stats=calloc(1,sizeof(*vrx_stats));
+            if(!vrx_stats){link_text("ERR vrx_memory\n");return true;}
+        }
         vrx_mode_result_t result=vrx_mode_enter(&mode,lt_device_running(),pins_free,&mode_ops);
         if(result!=VRX_MODE_OK){
+            if(!was_active){free(vrx_stats);vrx_stats=NULL;}
             const char *why=result==VRX_MODE_TIMING?"ERR vrx_timing_running\n":result==VRX_MODE_PINS?"ERR vrx_gpio_in_use\n":result==VRX_MODE_RADIO?"ERR vrx_radio_busy\n":"ERR vrx_usb_busy\n";
             link_text(why);return true;
         }
-        /* The normal USB queue has now been released. Allocate active DSP
-         * state only in main DMA-capable SRAM: generic calloc could place VC
-         * configuration in slow LP SRAM before the queue was released. */
-        bool fresh_stats=vrx_stats==NULL;
-        if(fresh_stats){
-            vrx_stats=heap_caps_calloc(1,sizeof(*vrx_stats),MALLOC_CAP_DMA|MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
-            if(!vrx_stats){
-                esp_err_t rollback=leave();
-                if(rollback==ESP_OK)link_text("ERR vrx_memory\n");
-                else link_printf("ERR vrx_memory rollback %s\n",esp_err_to_name(rollback));
-                return true;
-            }
-        }
-        if(!was_active||fresh_stats){rx_ready=false;video_frame_mode=true;video_bs_selected=1;}
+        if(!was_active){rx_ready=false;video_frame_mode=true;video_bs_selected=1;}
         reply("OK VRX ENTER\n");return true;
     }
     if(!strcmp(line,"VRX EXIT")) {
@@ -190,12 +156,9 @@ bool vrx_command(const char *line) {
     /* A fresh Laptimer browser can recover ownership after another tab closed.
      * Switching during VFM first requires STOP (the run loop owns input). */
     if(!strcmp(line,"LT INFO")){if(leave()!=ESP_OK){reply("ERR vrx_exit\n");return true;}return false;}
-    /* If allocation failed and USB rollback could not finish, keep EXIT /
-     * ENTER / LT INFO recoverable without dereferencing absent DSP state. */
-    if(!vrx_stats){reply("ERR vrx_memory\n");return true;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.12 VRX\n");return true;}
-    if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED VRXTRACE LIVEVFS\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.9 VRX\n");return true;}
+    if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED VRXTRACE\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}
     else if(sscanf(line,"GAIN MANUAL %u %c",&n,&x)==1&&n>=30&&n<=45){phy_pbus_workmode();dc_forced=false;gain_code=n;gain_apply();reply("OK\n");}
@@ -205,11 +168,11 @@ bool vrx_command(const char *line) {
     else if(sscanf(line,"PVFRAME %u %c",&n,&x)==1&&n<=1){video_frame_mode=n;reply("OK\n");}
     else if(!strcmp(line,"PVBS?"))reply(video_bs_selected?"PVBS 1 D32-RX-CVBS6\n":"PVBS 0 IQ-CPU\n");
     else if(!strcmp(line,"PVFRAME?")){char h[128];snprintf(h,sizeof(h),"PVFRAME %u complete %u dropped %u ny %u nc %u bytes %u\n",video_frame_mode,video_picture.complete,video_picture.dropped,video_picture.ny,video_picture.nc,video_picture.bytes);reply(h);}
-    else if(!strncmp(line,"VRUN? ",6)){unsigned back;char extra;char h[896];if(sscanf(line+6,"%u %c",&back,&extra)!=1||back>=VIDEO_TRACE_RUNS)reply("ERR vrun_args\n");else {video_run_report(&video_runs,back,h,sizeof(h));reply(h);}}
+    else if(!strncmp(line,"VRUN? ",6)){unsigned back;char extra;char h[700];if(sscanf(line+6,"%u %c",&back,&extra)!=1||back>=VIDEO_TRACE_RUNS)reply("ERR vrun_args\n");else {video_run_report(&video_runs,back,h,sizeof(h));reply(h);}}
     else if(!strcmp(line,"DSTAT?"))stats();
     else if(!strcmp(line,"DCCAL?"))dc_report();
-    else if(!strcmp(line,"PCFG?")){char h[512],memory[192];dm_memory_report(memory,sizeof(memory));snprintf(h,sizeof(h),"PCFG UNIFIED rx_addr 40820000 ring 57344 picture_addr 40830000 scratch 24576 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s state_addr %08"PRIxPTR" vc_addr %08"PRIxPTR" %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error),(uintptr_t)vrx_stats,(uintptr_t)&vc_cfg,memory);reply(h);}
-    else if(!strcmp(line,"PSTAT?")){char h[160];snprintf(h,sizeof(h),"PSTAT blocks %u lost %llu overruns %u late %u lsb %u peak %u\n",(unsigned)(pe_have?pe_last.blocks:0),(unsigned long long)(pe_have?pe_last.lost:0),(unsigned)(pe_have?pe_last.overruns:0),(unsigned)(pe_have?pe_last.late:0),pc_last_lsb,pc_last_peak);reply(h);}
+    else if(!strcmp(line,"PCFG?")){char h[256];snprintf(h,sizeof(h),"PCFG UNIFIED rx_addr 40820000 ring 57344 picture_addr 40830000 scratch 24576 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error));reply(h);}
+    else if(!strcmp(line,"PSTAT?")){char h[160];snprintf(h,sizeof(h),"PSTAT blocks %u lost %llu overruns %u late %u lsb %u peak %u\n",pe_have?pe_last.blocks:0,(unsigned long long)(pe_have?pe_last.lost:0),pe_have?pe_last.overruns:0,pe_have?pe_last.late:0,pc_last_lsb,pc_last_peak);reply(h);}
     else if(!strncmp(line,"VFM ",4)){
         unsigned div;int nn=0;vf_t s;
         if(sscanf(line+4,"%u%n",&div,&nn)!=1||(div!=2&&div!=3)||!vf_parse(line+4+nn,&s)||s.D!=2||!(s.px==64||s.px==128||s.px==256))reply("ERR vfm_args\n");

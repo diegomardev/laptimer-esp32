@@ -14,8 +14,7 @@ typedef struct {
     uint32_t id, elapsed_us, blocks, produced, nodes, eofs, late;
     uint64_t lost, codes;
     uint32_t lines, vsyncs, pictures, sampled, pairs[2], equal[2];
-    uint32_t owner, dump_mode, stack_addr;
-    uint32_t cpu_mhz,work_cpb_x100,disc_cpb_x100,sync_cpb_x100,slice_cpb_x100,color_cpb_x100,max_block_us;
+    uint32_t owner, dump_mode;
     uint8_t min, max, raw[16];
     char reason[16], command[24];
 } video_run_trace_t;
@@ -57,8 +56,7 @@ static void video_run_report(const video_run_history_t *history,unsigned back,ch
     snprintf(out,size,"VRUN %u id %"PRIu32" us %"PRIu32" blocks %"PRIu32" produced %"PRIu32" nodes %"PRIu32" eofs %"PRIu32
         " lost %"PRIu64" late %"PRIu32" lines %"PRIu32" vsyncs %"PRIu32" pictures %"PRIu32
         " sampled %"PRIu32" codes %u min %u max %u pairs %"PRIu32"/%"PRIu32",%"PRIu32"/%"PRIu32
-        " raw %s owner %08"PRIx32" dump_mode %08"PRIx32" end %s command_hex %s"
-        " stack_addr %08"PRIx32" cpu_mhz %"PRIu32" work_cpb_x100 %"PRIu32" disc %"PRIu32" sync %"PRIu32" slice %"PRIu32" color %"PRIu32" max_block_us %"PRIu32"\n",
+        " raw %s owner %08"PRIx32" dump_mode %08"PRIx32" end %s command_hex %s\n",
         back,r->id,r->elapsed_us,r->blocks,r->produced,r->nodes,r->eofs,r->lost,r->late,r->lines,r->vsyncs,r->pictures,
-        r->sampled,codes,r->sampled?r->min:0,r->max,r->equal[0],r->pairs[0],r->equal[1],r->pairs[1],raw,r->owner,r->dump_mode,r->reason,command,r->stack_addr,r->cpu_mhz,r->work_cpb_x100,r->disc_cpb_x100,r->sync_cpb_x100,r->slice_cpb_x100,r->color_cpb_x100,r->max_block_us);
+        r->sampled,codes,r->sampled?r->min:0,r->max,r->equal[0],r->pairs[0],r->equal[1],r->pairs[1],raw,r->owner,r->dump_mode,r->reason,command);
 }

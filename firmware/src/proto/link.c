@@ -72,9 +72,7 @@ static void link_task(void *arg) {
     }
 }
 
-void link_transport_init(void) {
-    static bool ready;
-    if (ready) return;
+void link_init(void) {
     usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = LINK_USB_TX_BYTES, .rx_buffer_size = LINK_RX_BYTES};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
     /* 8N1, no TX ring (the queue is the buffer), no event queue. */
@@ -82,14 +80,8 @@ void link_transport_init(void) {
                        .stop_bits = UART_STOP_BITS_1, .flow_ctrl = UART_HW_FLOWCTRL_DISABLE, .source_clk = UART_SCLK_DEFAULT};
     ESP_ERROR_CHECK(uart_driver_install(HOST_UART, LINK_RX_BYTES, 0, 0, NULL, 0));
     ESP_ERROR_CHECK(uart_param_config(HOST_UART, &u));
-    ready = true;
-}
-
-void link_init(void) {
-    link_transport_init();
     queue = xRingbufferCreate(LINK_QUEUE_BYTES, RINGBUF_TYPE_NOSPLIT);
-    ESP_ERROR_CHECK(queue ? ESP_OK : ESP_ERR_NO_MEM);
-    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(link_task, "link", 4096, NULL, 5, &tx_task, portNUM_PROCESSORS - 1) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    xTaskCreatePinnedToCore(link_task, "link", 4096, NULL, 5, &tx_task, portNUM_PROCESSORS - 1);
 }
 
 size_t link_capacity(void) { return queue ? xRingbufferGetMaxItemSize(queue) : 0; }

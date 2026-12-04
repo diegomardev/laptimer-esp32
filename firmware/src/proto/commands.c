@@ -19,13 +19,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_app_desc.h"
-#include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "freertos/idf_additions.h"
 #include "nvs.h"
 #include "commands.h"
 #include "lt_device.h"
@@ -324,6 +322,7 @@ static bool parse_channels(char *args, const profile_t *p, scan_config_t *c) {
 }
 
 static void handle(char *line) {
+    if (vrx_command(line)) return;
     if (lt_device_command(line)) return;
     if (proto == PROTO_RH && !rh_allowed(line)) {
         link_text("ERR rh_mode\n");
@@ -620,10 +619,7 @@ static void line_byte(uint8_t b) {
         if (overflow) link_text("ERR command_length\n");
         else if (used) {
             line[used] = 0;
-            /* Dispatch before entering the large monitor-command frame.
-             * VRX runs synchronously here; retaining handle() used 1296
-             * unnecessary stack bytes throughout video capture. */
-            if(!vrx_command(line))handle(line);
+            handle(line);
         }
         used = 0;
         overflow = false;
@@ -694,52 +690,10 @@ static void commands_task(void *arg) {
     }
 }
 
-#define COMMAND_STACK_BYTES 6144u
-static TaskHandle_t command_task_handle;
-#if CONFIG_IDF_TARGET_ESP32C5
-static StackType_t *command_task_stack;
-static StaticTask_t *command_task_tcb;
-
-static void command_reservation_release(void) {
-    heap_caps_free(command_task_stack);
-    heap_caps_free(command_task_tcb);
-    command_task_stack = NULL;
-    command_task_tcb = NULL;
-}
-#endif
-
-esp_err_t commands_task_prepare(void) {
-#if CONFIG_IDF_TARGET_ESP32C5
-    if (command_task_stack && command_task_tcb) return ESP_OK;
-    /* MALLOC_CAP_INTERNAL alone also accepts the much slower LP SRAM.
-     * DMA capability excludes it. The command task also runs VRX DSP and
-     * holds its active vf_t on this stack, like the standalone app_main. */
-    command_task_stack = heap_caps_calloc(1, COMMAND_STACK_BYTES,
-                                         MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT | MALLOC_CAP_DMA);
-    command_task_tcb = heap_caps_calloc(1, sizeof(*command_task_tcb),
-                                       MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!command_task_stack || !command_task_tcb) {
-        command_reservation_release();
-        return ESP_ERR_NO_MEM;
-    }
-#endif
-    return ESP_OK;
-}
-
-esp_err_t commands_task_start(void) {
-    if (command_task_handle) return ESP_OK;
-    esp_err_t prepared = commands_task_prepare();
-    if (prepared != ESP_OK) return prepared;
+void commands_task_start(void) {
     line = malloc(LINE_BYTES);
     reply = malloc(REPLY_BYTES);
-    if (!line || !reply) {
-        free(line); free(reply); line = reply = NULL;
-#if CONFIG_IDF_TARGET_ESP32C5
-        command_reservation_release();
-#endif
-        return ESP_ERR_NO_MEM;
-    }
-    reply[0] = 0;
+    if (reply) reply[0] = 0;
     /* Boot in RotorHazard mode (rh_init has run); monitor mode starts from the defaults. */
     scan_config_t c;
     scanner_get_config(&c);
@@ -753,17 +707,5 @@ esp_err_t commands_task_start(void) {
     timer_saved_apply(&c, &timer_saved);
     scanner_set_config(&c);
     link_set_streaming(false);
-#if CONFIG_IDF_TARGET_ESP32C5
-    command_task_handle = xTaskCreateStaticPinnedToCore(commands_task, "cmd", COMMAND_STACK_BYTES, NULL, 6,
-                                                       command_task_stack, command_task_tcb, portNUM_PROCESSORS - 1);
-    if (!command_task_handle) {
-        command_reservation_release();
-#else
-    if (xTaskCreatePinnedToCore(commands_task, "cmd", COMMAND_STACK_BYTES, NULL, 6,
-                                &command_task_handle, portNUM_PROCESSORS - 1) != pdPASS) {
-#endif
-        free(line); free(reply); line = reply = NULL;
-        return ESP_ERR_NO_MEM;
-    }
-    return ESP_OK;
+    xTaskCreatePinnedToCore(commands_task, "cmd", 6144, NULL, 6, NULL, portNUM_PROCESSORS - 1);
 }

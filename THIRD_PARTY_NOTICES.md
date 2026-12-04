@@ -137,30 +137,3 @@ sirven localmente con las mismas huellas. `test/vrx-viewer-reference.json`
 identifica todos los módulos de esa copia. El laptimer inyecta únicamente la
 sesión de entrada/salida y su diagnóstico. No se carga un segundo visor remoto
 ni se instala el firmware independiente al abrir VRX.
-
-
-## Entorno del independiente y visor compartido · web 0.5.7 / firmware 0.3.11
-
-El C5 unificado usa ESP-IDF 6.2 fijado a
-`25fe69f946311abdaf9ad56591f25fedbc20ac98`, junto con el toolchain oficial
-GCC 16.1 (`esp-16.1.0_20260609`), como el receptor independiente. Las licencias
-y avisos propios de Espressif y del toolchain se conservan en sus respectivos
-paquetes; no se atribuye al proyecto la autoría de esos componentes.
-
-ESP-DSP oficial 1.6.4 se fija a `eedf2a50811195224f07f941250a99bf1368d69e`,
-Apache-2.0, Copyright Espressif Systems. El script
-`firmware/tools/build_c5_idf.py` materializa ese fuente y añade solamente
-`#include <string.h>`, `#include <cstring>` y `#include <cmath>` a `ekf.h` para
-compilar con el toolchain común. Se conservan las licencias y avisos originales.
-
-Los módulos web compartidos corresponden al visor independiente 0.5.3 de
-[diegomardev/esp32-c5-video-usb](https://github.com/diegomardev/esp32-c5-video-usb),
-GPL-3.0-only. La referencia de archivos y huellas se mantiene en
-`test/vrx-viewer-reference.json`. La telemetría VFS, las asignaciones de memoria
-rápida y los controles de integración son ampliaciones de Laptimer; no cambian
-la procedencia de D32, VFM ni el montaje de fotogramas. El programa D32 continúa
-sin modificar y con el crédito C5VRX indicado arriba.
-
-El fuente preferido completo de esta versión, las herramientas de compilación
-y pruebas se entregan en `firmware-source-0.3.11.zip`. Las referencias anteriores
-se conservan como historial y no afirman que el SDK de 0.3.11 sea IDF 5.5.5.

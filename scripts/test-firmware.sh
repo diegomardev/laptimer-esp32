@@ -4,12 +4,12 @@ set -eu
 python3 - <<'CHECK_SOURCE'
 from pathlib import Path
 from zipfile import ZipFile
-with ZipFile('firmware-source-0.3.12.zip') as archive:
+with ZipFile('firmware-source-0.3.9.zip') as archive:
     for name in archive.namelist():
         assert archive.read(name) == (Path('firmware')/name).read_bytes(), name
 CHECK_SOURCE
 lt_source_dir=$(mktemp -d /tmp/laptimer-source.XXXXXX)
-unzip -q firmware-source-0.3.12.zip -d "$lt_source_dir"
+unzip -q firmware-source-0.3.9.zip -d "$lt_source_dir"
 cd "$lt_source_dir"
 lt_test_bin=$(mktemp /tmp/laptimer-engine.XXXXXX)
 trap 'rm -f "$lt_test_bin"; rm -rf "$lt_source_dir"' EXIT
