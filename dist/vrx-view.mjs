@@ -8,7 +8,7 @@ import {BANDS} from './bands.mjs?v=20261202-usb';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class VrxView {
  constructor({root,language,canEnter,prepare,onState,notify,onReturn}){
-  Object.assign(this,{root,language,canEnter,notify});this.options=readVideoPreferences(localStorage);this.state='disconnected';
+  Object.assign(this,{root,language,canEnter,notify});this.storage={getItem:key=>localStorage.getItem('laptimer.vrx.'+key),setItem:(key,value)=>localStorage.setItem('laptimer.vrx.'+key,value)};this.options=readVideoPreferences(this.storage);this.state='disconnected';
   this.session=new UnifiedVrxSession({transport:new WebSerialTransport(),canEnter,prepare,onState:value=>{this.state=value.state;this.update();onState?.();if(value.error)this.error(value.error);}});
   root.innerHTML=`<div class="vrx-heading"><div><h2>VRX</h2><p data-vrx="intro"></p></div><button class="button secondary small" data-vrx="fullscreen"></button></div>
   <div class="vrx-layout"><section class="panel vrx-screen"><div class="vrx-status"><span data-vrx="status" role="status"></span><span>PAL / NTSC · USB</span><button type="button" class="button secondary small vrx-exit-fullscreen" data-vrx="exit-fullscreen" aria-label="Cerrar pantalla completa">×</button></div><div class="vrx-picture"><canvas width="128" height="120" aria-label="Vídeo VRX"></canvas><span data-vrx="empty"></span></div><div class="vrx-metrics" data-vrx="metrics"></div></section>
@@ -53,7 +53,7 @@ export class VrxView {
  readOptions(){
   const o={...this.options,frequency:Number(this.q('frequency').value),gain:Number(this.q('gain').value),standard:Number(this.q('standard').value),pixels:Number(this.q('pixels').value),color:this.q('color').checked,capture:'d32',loOffset:0};
   // Validation belongs to the same module as receiver.start.
-  if(!saveVideoPreferences(localStorage,o))this.notify(this.language()==='en'?'Could not save video settings.':'No se pudieron guardar los ajustes de vídeo.');
+  if(!saveVideoPreferences(this.storage,o))this.notify(this.language()==='en'?'Could not save video settings.':'No se pudieron guardar los ajustes de vídeo.');
   this.options=o;this.q('channel').value=String(o.frequency);
  }
  writeOptions(){for(const key of ['frequency','gain','standard','pixels'])this.q(key).value=this.options[key];this.q('color').checked=this.options.color;this.q('channel').value=String(this.options.frequency);}

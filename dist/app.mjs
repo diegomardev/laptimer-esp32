@@ -1,4 +1,4 @@
-import {VrxView} from './vrx-view.mjs?v=20261204-unified1';
+import {VrxView} from './vrx-view.mjs?v=20261204-unified2';
 import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
@@ -538,7 +538,7 @@ function renderDevice(){
   $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.5');
   $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.5');
   $('.hardware-panel h2').textContent=connected?(en?'ESP32-C5 connected by USB.':'ESP32-C5 conectado por USB.'):(en?'ESP32-C5 USB connection.':'Conexión USB con el ESP32-C5.');
-  $('#usb-open').textContent=vrxBusy()?(en?'Return to Laptimer':'Volver a Laptimer'):connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
+  $('#usb-open').textContent=vrxBusy()?(en?'Return to Laptimer':'Volver a Laptimer'):currentPage==='vrx'&&connected?(en?'Connect VRX':'Conectar VRX'):connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
   $('#usb-flash').disabled=isBusy()||vrxBusy()||deviceBusy||Boolean(boardSync?.busy);
   $('.connection').textContent=vrxView?.session.transport.connected?(en?'Connected ESP32 C5 · VRX':'Conectado ESP32 C5 · VRX'):(hardwareMode||currentPage==='vrx')?(connected?(en?'Connected ESP32 C5':'Conectado ESP32 C5'):en?'ESP32 disconnected':'ESP32 desconectado'):en?'Simulator active':'Simulador activo';
   $('.connection').dataset.state=(connected||vrxView?.session.transport.connected)?'connected':(hardwareMode||currentPage==='vrx')?'disconnected':'simulation';
