@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Unified Laptimer/VRX receive-only mode. ESPsoup VFM/PARLIO by Peter
+ * Holzhauser and contributors; D32 by Twotoz/C5VRX contributors.
+ * See THIRD_PARTY.md. No event or NVS writes in this subsystem.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "esp_attr.h"
+#include "esp_cpu.h"
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "esp_rom_crc.h"
+#include "esp_rom_sys.h"
+#include "esp_wifi.h"
+#include "soc/soc.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "burst_serial.h"
+#include "scanner.h"
+#include "lt_device.h"
+#include "gpio_out.h"
+#include "link.h"
+#include "vrx.h"
+#include "vrx_mode.h"
+#define SRAM_OWNER_REG 0x60095004u
+#define send_bytes burst_serial_send
+static void reply(const char *text) { (void)send_bytes(text,strlen(text)); }
+extern void phy_chip_set_chan(unsigned,unsigned);
+extern void phy_stop_tx_tone(unsigned);
+extern void phy_pbus_workmode(void);
+extern void phy_pbus_xpd_tx_off(void);
+extern void phy_pbus_xpd_rx_on(unsigned);
+extern void phy_set_rxclk_en(unsigned);
+extern unsigned phy_chip_i2c_readReg(unsigned,unsigned,unsigned);
+extern void phy_i2c_writeReg(unsigned,unsigned,unsigned,unsigned);
+extern void force_rx_gain(unsigned,unsigned,unsigned);
+typedef enum {GAIN_MANUAL,GAIN_HARDWARE} video_gain_mode_t;
+static video_gain_mode_t gain_mode=GAIN_MANUAL;
+static unsigned gain_code=34,frequency_mhz=5843;
+static vrx_mode_t mode;
+static bool rx_ready;
+static unsigned gain_max(void) { unsigned n=(REG_READ(0x600a702c)>>8)&127;return n<90?n:0; }
+static void gain_apply(void) { if(gain_code>gain_max())gain_code=gain_max();force_rx_gain(gain_mode==GAIN_MANUAL,gain_code,0); }
+static void prepare_rx(void) {
+    if(rx_ready)return;
+    phy_chip_set_chan(frequency_mhz,0);
+    phy_stop_tx_tone(1);phy_pbus_workmode();phy_pbus_xpd_tx_off();phy_pbus_xpd_rx_on(1);phy_set_rxclk_en(1);
+    gain_apply();rx_ready=true;
+}
+static void rx_analog_apply(unsigned saved[2]) { for(unsigned j=0;j<2;j++)saved[j]=phy_chip_i2c_readReg(0x67,1,6+j); }
+static void rx_analog_restore(const unsigned saved[2]) { (void)saved; }
+#include "dump.h"
+/* DC calibration snapshots cannot overwrite LT's lower-bank tables. */
+static const char *fast_capture(unsigned n,unsigned div,uint32_t *elapsed) {
+    if(n>16380)return "ERR capture_size\n";
+    uint32_t owner;dump_arm(div,n,true,&owner);
+    int64_t start=esp_timer_get_time();dump_go();
+    while(!(REG_READ(DUMP_CTRL)&(1u<<18))&&esp_timer_get_time()-start<20000){}
+    bool done=(REG_READ(DUMP_CTRL)&(1u<<18))!=0;
+    *elapsed=(uint32_t)(esp_timer_get_time()-start);dump_halt(owner);
+    return done?NULL:"ERR capture_timeout\n";
+}
+#include "dc_cal.h"
+#include "usb_ring.h"
+#define VFP_ATTR IRAM_ATTR
+#define DM_CYC() esp_cpu_get_cycle_count()
+#include "demod_dsp.h"
+typedef struct { vf_t last; vc_t config,color_last; } vrx_stats_t;
+static vrx_stats_t *vrx_stats;
+#define vf_last (vrx_stats->last)
+#define vc_cfg (vrx_stats->config)
+#define vc_last (vrx_stats->color_last)
+static bool vf_have,vc_have;
+/* The scanner is held. Reuse its diagnostic scratch after the permanent
+ * 29 KiB FFT tables, before the calibration cache at +0xa000. No heap churn. */
+#define VRX_SCRATCH_BYTES (0xa000u-29u*1024u)
+static unsigned dm_used;
+static void *dm_fast_alloc(size_t n) {
+    n=(n+15u)&~15u;
+    if(n>VRX_SCRATCH_BYTES-dm_used)return NULL;
+    void *p=(void *)(0x40820000u+29u*1024u+dm_used);dm_used+=(unsigned)n;return p;
+}
+static void dm_fast_free(void *p) { (void)p; }
+static void dm_release(void) { dm_used=0; }
+static int32_t vf_khz(const vf_t *s,int32_t z16) {
+    if(s->src==2)return (int32_t)(-((int64_t)s->pol*z16*32+17*16)*s->fin/(16ll*21*1024*1000));
+    return (int32_t)(-(int64_t)s->pol*z16*s->fin/(16ll*1024*1000));
+}
+static unsigned vf_state(const vf_t *s) { return(s->locked?1u:0)|(s->vlocked?2u:0)|(s->std==2?4u:0)|(s->pol>0?8u:0); }
+#include "capture.h"
+#include "run.h"
+
+bool vrx_active(void) { return mode.active; }
+static bool acquire_radio(void) { return scanner_radio_acquire(2000); }
+static const vrx_mode_ops_t mode_ops={acquire_radio,link_video_enter,link_video_exit,scanner_radio_release};
+static bool leave(void) {
+    if(!mode.active)return true;
+    phy_pbus_workmode();rx_ready=false;dc_forced=false;
+    if(!vrx_mode_exit(&mode,&mode_ops))return false;
+    free(vrx_stats);vrx_stats=NULL;vf_have=vc_have=false;return true;
+}
+static void stats(void) {
+    char h[320];
+    snprintf(h,sizeof(h),"DSTAT vfm blocks %u lines %u out %u relocks %u std %d frames %u dropped %u\n",
+             vf_have?vf_last.blocks:0,vf_have?vf_last.lines:0,vf_have?vf_last.l_out:0,vf_have?vf_last.relocks:0,vf_have?vf_last.std:0,video_picture.complete,video_picture.dropped);reply(h);
+}
+bool vrx_command(const char *line) {
+    if(!strcmp(line,"VRX ENTER")) {
+        bool pins_free=true;
+        for(unsigned k=0;k<8;k++)if(gpio_out_get(pc_pins[k],false)!=GPIO_OUT_NONE)pins_free=false;
+        bool was_active=mode.active;
+        if(!was_active){
+            vrx_stats=calloc(1,sizeof(*vrx_stats));
+            if(!vrx_stats){link_text("ERR vrx_memory\n");return true;}
+        }
+        vrx_mode_result_t result=vrx_mode_enter(&mode,lt_device_running(),pins_free,&mode_ops);
+        if(result!=VRX_MODE_OK){
+            if(!was_active){free(vrx_stats);vrx_stats=NULL;}
+            const char *why=result==VRX_MODE_TIMING?"ERR vrx_timing_running\n":result==VRX_MODE_PINS?"ERR vrx_gpio_in_use\n":result==VRX_MODE_RADIO?"ERR vrx_radio_busy\n":"ERR vrx_usb_busy\n";
+            link_text(why);return true;
+        }
+        if(!was_active){rx_ready=false;video_frame_mode=true;video_bs_selected=1;}
+        reply("OK VRX ENTER\n");return true;
+    }
+    if(!strcmp(line,"VRX EXIT")) {
+        bool ok=leave();link_text(ok?"OK VRX EXIT\n":"ERR vrx_exit_memory\n");return true;
+    }
+    if(!mode.active)return false;
+    /* A fresh Laptimer browser can recover ownership after another tab closed.
+     * Switching during VFM first requires STOP (the run loop owns input). */
+    if(!strcmp(line,"LT INFO")){if(!leave()){reply("ERR vrx_exit_memory\n");return true;}return false;}
+    if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.5 VRX\n");return true;}
+    if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED\n");return true;}
+    unsigned n;char x;
+    if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;prepare_rx();reply("OK\n");}
+    else if(sscanf(line,"GAIN MANUAL %u %c",&n,&x)==1&&n>=30&&n<=45){phy_pbus_workmode();dc_forced=false;gain_code=n;gain_apply();reply("OK\n");}
+    else if(!strcmp(line,"GAIN?")){char h[80];snprintf(h,sizeof(h),"GAIN MANUAL %u max %u\n",gain_code,gain_max());reply(h);}
+    else if(!strcmp(line,"VFMSRC 1")||!strcmp(line,"PLSB AUTO")){pc_lsb=-1;reply("OK\n");}
+    else if(sscanf(line,"PVBS %u %c",&n,&x)==1&&n<=1){video_bs_selected=n;reply("OK\n");}
+    else if(sscanf(line,"PVFRAME %u %c",&n,&x)==1&&n<=1){video_frame_mode=n;reply("OK\n");}
+    else if(!strcmp(line,"PVBS?"))reply(video_bs_selected?"PVBS 1 D32-RX-CVBS6\n":"PVBS 0 IQ-CPU\n");
+    else if(!strcmp(line,"PVFRAME?")){char h[128];snprintf(h,sizeof(h),"PVFRAME %u complete %u dropped %u ny %u nc %u bytes %u\n",video_frame_mode,video_picture.complete,video_picture.dropped,video_picture.ny,video_picture.nc,video_picture.bytes);reply(h);}
+    else if(!strcmp(line,"DSTAT?"))stats();
+    else if(!strcmp(line,"DCCAL?"))dc_report();
+    else if(!strcmp(line,"PCFG?"))reply("PCFG UNIFIED upper-bank 65536 ring 57344\n");
+    else if(!strcmp(line,"PSTAT?")){char h[160];snprintf(h,sizeof(h),"PSTAT blocks %u lost %llu overruns %u late %u lsb %u peak %u\n",pe_have?pe_last.blocks:0,(unsigned long long)(pe_have?pe_last.lost:0),pe_have?pe_last.overruns:0,pe_have?pe_last.late:0,pc_last_lsb,pc_last_peak);reply(h);}
+    else if(!strncmp(line,"VFM ",4)){
+        unsigned div;int nn=0;vf_t s;
+        if(sscanf(line+4,"%u%n",&div,&nn)!=1||(div!=2&&div!=3)||!vf_parse(line+4+nn,&s)||s.D!=2||!(s.px==64||s.px==128||s.px==256))reply("ERR vfm_args\n");
+        else vfm_run_p8(&s);
+    }
+    else if(!strcmp(line,"STOP"))reply("OK STOP\n");
+    else reply("ERR vrx_command\n");
+    return true;
+}

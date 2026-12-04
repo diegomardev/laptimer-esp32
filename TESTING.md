@@ -481,3 +481,13 @@ se completan sin fallos.
   las pruebas del motor, almacén incremental y ganancia persistente.
 - Interfaz: búsqueda explícita, nombres por banda, notas de simulación, cambio
   español/inglés y limpieza. No hay asociación WiFi ni persistencia de SSID.
+
+
+## Integración VRX · 0.5.0 / 0.3.5
+
+- Firmware compilado con ESP-IDF 5.5.5 / pioarduino 55.03.312-1. Binario dentro de 1 MiB; guard de SRAM intacto.
+- Tests de exclusión C: manga activa, pines ocupados, radio/USB rechazado, rollback, salida fallida y 1000 cambios de propietario.
+- Tests C del DSP: códigos D32 y estado, fase de color, límites y CRC por bloques, campos incompletos/mezclados, envoltura sin V-sync, duración máxima, comparación del slicer con oráculo en 4096 configuraciones.
+- Tests JS: transferencia única, rechazo en carrera, cambio de estado durante conexión, cierre tras errores, dos conexiones simultáneas, VFR completo/CRC/retención del último válido.
+- Chrome local: pestaña VRX, canal/defaults, español/inglés, claro/oscuro, instalador 0.3.5 y bloqueo durante sesión simulada.
+- Sin placa conectada: no se ha verificado físicamente el firmware unificado ni su calidad de recepción.

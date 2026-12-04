@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// One firmware / one USB owner. Never flash or change event data to enter VRX.
+import {VideoReceiver} from './vrx/receiver.8394ae91726f230b.mjs';
+export class UnifiedVrxSession {
+ constructor({transport,canEnter=()=>true,prepare=async()=>{},onState=()=>{}}){
+  Object.assign(this,{transport,canEnter,prepare,onState});this.entered=false;this.transition=false;this.generation=0;
+  this.receiver=new VideoReceiver({transport,canStart:()=>this.entered&&!this.transition, onState:value=>this.onState(value)});
+  transport.subscribe(message=>{if(message.kind==='closed'||message.kind==='fault')this.entered=false;});
+ }
+ get active(){return this.transition||Boolean(this.closing)||this.entered||this.transport.connected;}
+ async connect(port){
+  if(this.active||!this.canEnter())throw Error('Termina la manga o la operación USB antes de entrar en VRX.');
+  const generation=++this.generation;
+  const check=()=>{if(generation!==this.generation)throw Error('Conexión VRX cancelada.');};
+  this.transition=true;this.onState({state:'connecting'});
+  this.opening=(async()=>{try{
+   await this.prepare();check();
+   // Recheck after pending writes/USB handover, before changing the board mode.
+   if(!this.canEnter())throw Error('El cronometraje sigue activo.');
+   await this.transport.open(port);check();
+   try{await this.transport.command('VRX ENTER',line=>line==='OK VRX ENTER',8000);}
+   catch(error){throw Error('VRX necesita el firmware unificado 0.3.5. Usa Flashear ESP32. '+error.message);}
+   this.entered=true;check();
+   await this.receiver.identify();check();
+   if(!this.receiver.capabilities.has('UNIFIED'))throw Error('Instala el firmware unificado desde Flashear ESP32.');
+  }catch(error){
+   if(this.entered&&this.transport.connected)await this.transport.command('VRX EXIT',line=>line==='OK VRX EXIT',4000).catch(()=>{});
+   this.entered=false;await this.transport.close();throw error;
+  }finally{if(!this.closing)this.transition=false;this.onState({state:this.receiver.state});}})();
+  try{return await this.opening;}finally{this.opening=null;}
+ }
+ async disconnect(){
+  if(this.closing)return this.closing;
+  this.generation++;
+  this.closing=(async()=>{
+   this.transition=true;this.onState({state:'stopping'});
+   try{
+    await this.opening?.catch(()=>{});
+    await this.receiver.stop();
+    if(this.entered&&this.transport.connected)await this.transport.command('VRX EXIT',line=>line==='OK VRX EXIT',4000);
+   }finally{this.entered=false;await this.transport.close();this.transition=false;this.onState({state:'disconnected'});}
+  })();try{return await this.closing;}finally{this.closing=null;}
+ }
+}

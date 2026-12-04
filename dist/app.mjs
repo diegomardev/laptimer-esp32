@@ -1,3 +1,4 @@
+import {VrxView} from './vrx-view.mjs?v=20261204-unified1';
 import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
@@ -9,7 +10,7 @@ import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persis
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261204-wifinames1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-wifinames1';
+import {FlasherView} from './flasher-view.mjs?v=20261204-unified1';
 import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
 import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-wifinames1';
 import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-wifinames1';
@@ -65,7 +66,7 @@ function applyPreferences() {
   const label=language==='en'?(theme==='dark'?'Switch to light mode':'Switch to dark mode'):(theme==='dark'?'Cambiar a modo claro':'Cambiar a modo oscuro');
   $('#theme-toggle').setAttribute('aria-label',label);$('#theme-toggle').title=label;
   localize(document.body,language);
-  boardSync?.render();calibrationView?.draw();
+  boardSync?.render();calibrationView?.draw();vrxView?.refreshLanguage();
 }
 let pilots = defaultPilots();
 try { validatePilots(saved.pilots); pilots = saved.pilots; } catch { /* use initial configuration */ }
@@ -78,6 +79,8 @@ let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
 let hardwareMode=Boolean(saved.hardwareMode),deviceBusy=false,flashing=false;
 let receiverGain=null,receiverGainView=null;
+let vrxView=null,vrxLeaving=null;
+const vrxBusy=()=>Boolean(vrxView?.active)||Boolean(vrxLeaving);
 const usbReconnect=new UsbReconnect();
 const nativeRecords=new Map(),nativeLevels=new Map();
 let recoveringDevice=false,deviceLastSave=0,lastHeartbeat=0;
@@ -274,6 +277,7 @@ function recordRaceSignals(t,finish=false){
   return race.nextSeq!==before;
 }
 async function begin() {
+  if(vrxBusy()){toast(language==='en'?'Return from VRX before starting timing.':'Vuelve de VRX antes de iniciar el cronometraje.');return;}
   if(deviceBusy||flashing)return;
   if(hardwareMode){await beginDeviceRace();return;}
   if (isBusy()) {
@@ -347,13 +351,13 @@ function commitPass(id,at,source){
 }
 
 const pencilIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-5-5L4 14z"/></svg>';
-function quickEditReason(){if(timerMode!=='free'||isBusy()||device.status?.running)return 'Termina la sesión antes de cambiar pilotos o canales.';if(deviceBusy||boardSync?.busy)return 'Espera a que termine la conexión o el guardado.';return null;}
+function quickEditReason(){if(timerMode!=='free'||isBusy()||vrxBusy()||device.status?.running)return 'Termina la sesión antes de cambiar pilotos o canales.';if(deviceBusy||boardSync?.busy)return 'Espera a que termine la conexión o el guardado.';return null;}
 function quickEditBlocked(){return Boolean(quickEditReason());}
 function quickEditButton(p,mode){const label=translate(mode==='pilot'?'Cambiar piloto':'Cambiar canal',language)+': '+p.name;return `<button type="button" class="pilot-quick-edit" data-free-edit="${mode}" data-free-pilot="${esc(p.id)}" aria-label="${esc(label)}" title="${esc(label)}" ${quickEditBlocked()?'disabled':''}>${pencilIcon}</button>`;}
 let cardLayout=null;
 function renderRace() {
-  $('#usb-flash').disabled=isBusy()||deviceBusy||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
-  $('#start-race').disabled=flashing;
+  $('#usb-flash').disabled=isBusy()||vrxBusy()||deviceBusy||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
+  $('#start-race').disabled=flashing||vrxBusy()||deviceBusy;
   const standings = race.standings();
   $('#active-count').textContent = `${race.pilots.length} pilotos`;
   $('#pilot-caption').textContent = `${race.pilots.length} pilotos activos`;
@@ -425,7 +429,7 @@ function updateCurrentLaps(t) {
 }
 function editorEvent(){return eventStore.events.find(e=>e.id===pilotScope);}
 function editorPilots(){return scopedPilots(pilots,eventStore,pilotScope);}
-function pilotEditBlocked(){return isBusy()||deviceBusy||Boolean(boardSync?.busy)||Boolean(device.status?.running);}
+function pilotEditBlocked(){return isBusy()||vrxBusy()||deviceBusy||Boolean(boardSync?.busy)||Boolean(device.status?.running);}
 function applyPilotList(next){
  if(pilotEditBlocked())throw Error('Termina la sesión antes de cambiar pilotos o canales.');
  pilots=setScopedPilots(pilots,eventStore,pilotScope,next);save();renderPilots();eventView.render();
@@ -469,6 +473,7 @@ function renderSettings() {
   f.elements.voice.checked = settings.voice;
 }
 const pages = {
+  vrx:['VRX'],
   evento: ['Evento','Toda la carrera, de un vistazo.','Entrenamientos, clasificación y eliminatorias hasta la final.'],
   carrera: ['Carrera','Tu sesión de vuelo.','Cada paso cuenta. Cada vuelta, un poco más rápido.'],
   pilotos: ['Pilotos y canales','Tu equipo, en frecuencia.','Prepara la parrilla antes de la siguiente salida.'],
@@ -479,6 +484,7 @@ const pages = {
   ajustes: ['Ajustes','A tu manera de volar.','Define las reglas y prepara tu siguiente sesión.'],
 };
 function navigate() {
+  const previous=currentPage;
   currentPage = location.hash.slice(1) in pages ? location.hash.slice(1) : 'carrera';
   document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== `page-${currentPage}`; });
   document.querySelectorAll('nav a').forEach(a => { a.classList.toggle('active',a.dataset.page === currentPage); if(a.dataset.page===currentPage)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current'); });
@@ -486,10 +492,12 @@ function navigate() {
   $('#breadcrumb').textContent=label;$('#page-title').textContent=label;
   if(currentPage==='carrera'){syncTimerContext();renderRace();}
   if(currentPage==='pilotos')renderPilots();if(currentPage==='calibracion')renderCalibration();if(currentPage==='historial')renderHistory();if(currentPage==='ajustes')renderSettings();
+  if(currentPage==='vrx')vrxView?.refreshLanguage();
+  if(previous==='vrx'&&currentPage!=='vrx'&&vrxView?.active)leaveVrx({reconnect:true}).catch(error=>toast(error.message));
   if(currentPage==='analizador')rfView.render();
   if(currentPage==='evento')eventView.render();
   if(currentPage==='revision')reviewView.open(reviewSelection);
-  drawCharts();localize(document.body,language);
+  drawCharts();renderDevice();localize(document.body,language);
 }
 function pilotSignalSource(id){
   const pilot=race.pilots.find(p=>p.id===id);if(!pilot)return null;
@@ -527,14 +535,14 @@ function renderDevice(){
   receiverGainView?.update();
   for(const button of document.querySelectorAll('[data-free-edit]'))button.disabled=quickEditBlocked();
   const en=language==='en',connected=device.connected;
-  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.4');
-  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.4');
+  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.5');
+  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.5');
   $('.hardware-panel h2').textContent=connected?(en?'ESP32-C5 connected by USB.':'ESP32-C5 conectado por USB.'):(en?'ESP32-C5 USB connection.':'Conexión USB con el ESP32-C5.');
-  $('#usb-open').textContent=connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
-  $('#usb-flash').disabled=isBusy()||deviceBusy||Boolean(boardSync?.busy);
-  $('.connection').textContent=hardwareMode?(connected?(en?'Connected ESP32 C5':'Conectado ESP32 C5'):en?'ESP32 disconnected':'ESP32 desconectado'):en?'Simulator active':'Simulador activo';
-  $('.connection').dataset.state=connected?'connected':hardwareMode?'disconnected':'simulation';
-  $('.demo-banner').hidden=hardwareMode;
+  $('#usb-open').textContent=vrxBusy()?(en?'Return to Laptimer':'Volver a Laptimer'):connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
+  $('#usb-flash').disabled=isBusy()||vrxBusy()||deviceBusy||Boolean(boardSync?.busy);
+  $('.connection').textContent=vrxView?.session.transport.connected?(en?'Connected ESP32 C5 · VRX':'Conectado ESP32 C5 · VRX'):(hardwareMode||currentPage==='vrx')?(connected?(en?'Connected ESP32 C5':'Conectado ESP32 C5'):en?'ESP32 disconnected':'ESP32 desconectado'):en?'Simulator active':'Simulador activo';
+  $('.connection').dataset.state=(connected||vrxView?.session.transport.connected)?'connected':(hardwareMode||currentPage==='vrx')?'disconnected':'simulation';
+  $('.demo-banner').hidden=hardwareMode||currentPage==='vrx';
   $('#use-simulator').hidden=!hardwareMode;
   $('.demo-banner strong').textContent=hardwareMode?(connected?'ESP32-C5 · USB':en?'USB disconnected':'USB desconectado'):en?'Simulator mode':'Estás en modo simulador';
   $('.demo-banner div>span').textContent=hardwareMode?(en?'Timing and RF from the board. Passes are saved in flash.':'Cronometraje y señal RF desde la placa. Los pasos se guardan en la flash.'):(en?'Fictitious signals and times. Connect the ESP32 for real data.':'Señales y tiempos ficticios. Conecta el ESP32 para usar datos reales.');
@@ -543,6 +551,7 @@ function renderDevice(){
   if(typeof rfView!=='undefined')rfView.setDeviceMode(hardwareMode);
 }
 async function toggleDevice(port=null,{automatic=false}={}){
+ if(vrxBusy()){if(automatic)return;await leaveVrx();}
  if(deviceBusy||flashing||boardSync?.busy)return;
  if(device.connected){usbReconnect.clear();await device.disconnect();boardSync?.disconnect();renderDevice();return;}
  if(isBusy()&&race.source!=='device'){toast('Termina la simulación antes de conectar el ESP32.');return;}
@@ -573,6 +582,7 @@ async function toggleDevice(port=null,{automatic=false}={}){
  }catch(error){recoveringDevice=false;if(!automatic)toast(error.message);return error;}finally{deviceBusy=false;renderDevice();}
 }
 async function reconnectDeviceAfterReload(){
+ if(currentPage==='vrx'||vrxBusy())return;
  const port=await usbReconnect.authorizedPort(navigator.serial);if(!port)return;
  for(const delay of [0,300,800]){
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
@@ -583,6 +593,7 @@ async function reconnectDeviceAfterReload(){
  if(usbReconnect.read())toast(language==='en'?'Automatic USB connection failed. Use Connect ESP32.':'No se pudo reconectar automáticamente. Pulsa Conectar ESP32.');
 }
 async function beginDeviceRace(){
+ if(vrxBusy())throw Error('Sal de VRX antes de iniciar el cronometraje.');
  if(!device.connected){toast('Conecta el ESP32 para iniciar o terminar la manga.');return;}
  if(timerMode==='event'&&!isBusy()&&(!currentHeat()?.heat||currentHeat().heat.status!=='pending')){nextEventAction();return;}
  deviceBusy=true;renderDevice();
@@ -637,7 +648,7 @@ receiverGain=new ReceiverGain({device,getSaved:()=>savedReceiverGain(settings),o
 receiverGainView=new ReceiverGainView({control:receiverGain,language:()=>language});
 const pagePerformance=new PagePerformance();
 const deviceStatusView=new DeviceStatusView({device,performance:pagePerformance,language:()=>language});
-const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||deviceBusy||boardSync?.busy||signalArchiveJobs>0,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
+const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||vrxBusy()||deviceBusy||boardSync?.busy||signalArchiveJobs>0,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
 $('#recover-device').addEventListener('click',async()=>{
  if(isBusy()||deviceBusy||device.status?.running)return;deviceBusy=true;renderDevice();
  try{
@@ -677,10 +688,10 @@ $('#race-context-event').addEventListener('change',e=>{
   eventStore.activeId=e.target.value;lastSelectedEventId=e.target.value;eventCursor=null;linkedHeat=null;syncTimerContext(true);save();renderRace();
 });
 $('#edit-pilots').addEventListener('click',()=>{pilotScope=timerMode==='event'?(eventStore.activeId??'free'):'free';renderPilots();location.hash='pilotos';});
-$('#usb-open').addEventListener('click',()=>toggleDevice());
+$('#usb-open').addEventListener('click',()=>vrxBusy()?(location.hash='carrera'):currentPage==='vrx'?vrxView.run(()=>vrxView.connect()):toggleDevice());
 $('#usb-flash').addEventListener('click',()=>flasherView.open());
 $('#hardware-info').addEventListener('click',()=>deviceStatusView.open());
-function useSimulator(){if(isBusy()){toast('Termina la manga antes de volver al simulador.');return;}device.disconnect().then(()=>{hardwareMode=false;nativeLevels.clear();save();renderDevice();renderRace();});}
+function useSimulator(){if(isBusy()||vrxBusy()){toast('Termina la manga antes de volver al simulador.');return;}device.disconnect().then(()=>{hardwareMode=false;nativeLevels.clear();save();renderDevice();renderRace();});}
 $('#demo-info').addEventListener('click',showInfo);
 $('#use-simulator').addEventListener('click',useSimulator);
 ['#dialog-close','#dialog-ok'].forEach(s=>$(s).addEventListener('click',()=>$('#info-dialog').close()));
@@ -821,16 +832,16 @@ const calibrationView=new CalibrationView({root:$('#page-calibracion'),onRendere
   save();renderRace();
 }});
 const rfView = new RfView({onDeviceWifiScan:async band=>{
- if(deviceBusy||isBusy())throw Error('Espera a que termine la operación actual.');deviceBusy=true;renderDevice();
+ if(vrxBusy()||deviceBusy||isBusy())throw Error('Espera a que termine la operación actual.');deviceBusy=true;renderDevice();
  try{return await device.scanWifiNames(band);}finally{deviceBusy=false;renderDevice();}
 },onDevicePause:async()=>{
  if(!device.connected)return;deviceBusy=true;renderDevice();
  try{if(device.analyzerBand)await device.configure(race.pilots,{spectrum:false});else await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
  finally{deviceBusy=false;renderDevice();}
 },onDeviceScan:async(channels,options)=>{
- if(deviceBusy||isBusy())throw Error('Espera a que termine la operación actual.');deviceBusy=true;renderDevice();
+ if(vrxBusy()||deviceBusy||isBusy())throw Error('Espera a que termine la operación actual.');deviceBusy=true;renderDevice();
  try{return await device.configureAnalyzer(channels,options);}finally{deviceBusy=false;renderDevice();}
-},root:$('#page-analizador'),language:()=>language,getPilots:()=>timerMode==='event'&&selectedTimerEvent()?selectedTimerEvent().slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Puesto ${i+1}`,enabled:true})):scopedPilots(pilots,eventStore),busy:()=>isBusy()||deviceBusy,notify:toast,applyPicks:picks=>{
+},root:$('#page-analizador'),language:()=>language,getPilots:()=>timerMode==='event'&&selectedTimerEvent()?selectedTimerEvent().slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Puesto ${i+1}`,enabled:true})):scopedPilots(pilots,eventStore),busy:()=>isBusy()||vrxBusy()||deviceBusy,notify:toast,applyPicks:picks=>{
   if(timerMode==='event'&&selectedTimerEvent()){
     const event=selectedTimerEvent(),slots=event.slots.map((p,i)=>selectBandChannel(p,picks[i].band,picks[i].channel));
     try{validatePilots(slots.map((p,i)=>({...p,id:`rf-seat-${i}`,name:`Seat ${i+1}`,enabled:true})));}catch(error){toast(error.message);return;}
@@ -867,6 +878,28 @@ const eventView = new EventView({root:$('#page-evento'),getStore:()=>eventStore,
 },reviewHeat:(event,heat)=>openReview({eventId:event.id,heatId:heat.id,back:'#evento'}),loadHeat:(event,heat)=>{prepareHeat(event,heat);save();location.hash='carrera';}});
 boardSync=new BoardSyncView({device,confirmed:confirmedBoardState,onSnapshot:value=>writeDurable(storageKey+'.board',value).catch(()=>{}),root:$('#board-storage'),getState:workspaceState,applyState:applyBoardState,getBaseline:()=>boardBaseline,setBaseline:value=>{boardBaseline=value;save();},language:()=>language,notify:toast,onState:()=>renderDevice(),timingActive:()=>isBusy()||Boolean(device.status?.running),beforeWrite:()=>Promise.all([signalArchiveJob,signalArchiveBatch]),preparing:()=>signalArchiveJobs>0||signalArchiveBatchBusy,archiveAvailable:()=>collectSignalSnapshots(workspaceState()).length,onArchiveExisting:async()=>{if(isBusy())throw Error(language==='en'?'Finish the active session first.':'Termina la sesión en curso primero.');await backfillSignalArchive();save();if(device.connected)await boardSync.flush();},onArchiveSessions:count=>{signalArchive=trimSignalArchive({...signalArchive,maxSessions:count});save();boardSync.render();},onArchiveChange:(archive,expected)=>{if(signalArchiveKey(signalArchive)===signalArchiveKey(expected))signalArchive=archive;},onArchiveLimit:limit=>{signalArchive=trimSignalArchive(signalArchive,limit);save();boardSync.render();}});
 boardSync.onResolved=()=>{const port=device.port;if(device.connected)device.disconnect().then(()=>toggleDevice(port));};
+
+function canEnterVrx(){return !isBusy()&&!deviceBusy&&!flashing&&!device.status?.running&&!boardSync?.busy&&!signalArchiveJobs&&!signalArchiveBatchBusy;}
+async function prepareVrx(){
+ if(!canEnterVrx())throw Error('Termina el cronometraje o la operación USB antes de entrar en VRX.');
+ await rfView.stopScan();
+ deviceBusy=true;renderDevice();
+ try{
+  if(device.connected){
+   await boardSync.flush();
+   await device.command('SCAN STOP',line=>line==='OK');
+   usbReconnect.clear();await device.disconnect();boardSync.disconnect();
+  }else usbReconnect.clear();
+ }finally{deviceBusy=false;renderDevice();}
+}
+async function leaveVrx({reconnect=false}={}){
+ if(vrxLeaving)return vrxLeaving;
+ const port=vrxView.port;
+ vrxLeaving=(async()=>{try{await vrxView.disconnect();}finally{renderDevice();renderRace();}})();
+ try{await vrxLeaving;}finally{vrxLeaving=null;renderDevice();renderRace();}
+ if(reconnect&&port&&currentPage!=='vrx'&&!isBusy())await toggleDevice(port);
+}
+vrxView=new VrxView({root:$('#page-vrx'),language:()=>language,canEnter:canEnterVrx,prepare:prepareVrx,notify:toast,onReturn:()=>{location.hash='carrera';},onState:()=>{renderDevice();renderRace();}});
 let recovered=false;
 if(saved.activeSession?.snapshot){
   try{
@@ -891,10 +924,10 @@ applyPreferences();renderDevice();boardSync?.render();
 if(signalRestore.warnings.length)toast(language==='en'?'Some archived waveforms could not be read.':'Algunas señales archivadas no se pudieron leer.');
 if(advancementMigrated&&!recovered)save();
 if(recovered){save();toast('Sesión recuperada como interrumpida. Revisa los tiempos en Evento.');}
-window.addEventListener('pagehide',()=>{if(race.status==='running')save();if(device.connected)device.disconnect().catch(()=>{});});
+window.addEventListener('pagehide',()=>{if(vrxView?.active)vrxView.disconnect().catch(()=>{});if(race.status==='running')save();if(device.connected)device.disconnect().catch(()=>{});});
 pagePerformance.ready();
 reconnectDeviceAfterReload();
 setInterval(tick,100);
 let lastDrawAt=0;
-function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}calibrationView.frame(at);liveThresholdView.update();}requestAnimationFrame(animate);}
+function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}calibrationView.frame(at);liveThresholdView.update();vrxView?.frame(at);}requestAnimationFrame(animate);}
 requestAnimationFrame(animate);

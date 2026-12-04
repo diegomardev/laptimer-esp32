@@ -5,21 +5,21 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.28 · firmware v0.3.4: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.5.0 · firmware único v0.3.5: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
 
 ## Usar el ESP32-C5
 
-1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware-source-0.3.4.zip)
-   (descomprime en `firmware/`; consulta su `README.md`).
+1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware/README.md)
+   El fuente también está disponible como [ZIP 0.3.5](firmware-source-0.3.5.zip).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware 0.3.4, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.5, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura leyendo los datos grabados. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -373,3 +373,20 @@ en la pestaña y no se guardan en la flash ni en la copia general del evento.
 En la tabla de actividad se muestran las redes anunciadas en ese canal: varias
 pueden compartir frecuencia, así que un nombre no atribuye por sí solo cada pico
 a una red concreta. El firmware 0.3.4 ya está incluido en el instalador web.
+
+
+### VRX integrado · web 0.5.0 / firmware único 0.3.5
+
+La pestaña [VRX](https://diegomardev.github.io/laptimer-esp32/#vrx) recibe vídeo analógico PAL/NTSC por USB con el mismo firmware que cronometra. **No se cambia de firmware para alternar**: el receptor y USB cambian de propietario por comandos.
+
+1. Instala una vez **Laptimer 0.3.5** desde **Flashear ESP32**. El instalador conserva NVS, ltevent y ltjournal; no borra el chip completo.
+2. En **VRX**, elige el canal y pulsa **Conectar VRX** y **Iniciar vídeo**. Por defecto: R6 · 5843 MHz, D32, color, 128 píxeles por línea, ganancia 34 y sintonía 0.
+3. **Volver a Laptimer**, o navegar a otra pestaña, detiene el vídeo, restaura el modo de cronometraje y reconecta el cronómetro cuando procede. No se puede iniciar una manga ni el analizador RF mientras VRX ocupa el USB. Tampoco se permite entrar en VRX durante una manga.
+
+El navegador usa Web Serial en Chrome/Edge bajo HTTPS. Funciona directamente desde GitHub Pages; no necesita servidor local, ChatGPT ni instalar programas. Solo una pestaña puede ocupar el puerto USB. El proyecto independiente de vídeo permanece como banco de pruebas: https://github.com/diegomardev/esp32-c5-video-usb
+
+El ESP ensambla una imagen reducida de un campo analógico (128/256 × 120 NTSC o × 144 PAL), calcula CRC y la envía completa. El navegador cambia la imagen de forma atómica; un paquete incompleto o corrupto no sustituye la última imagen válida. **El vídeo sigue siendo experimental**: no se garantiza imagen perfecta ni captura PAL/NTSC de resolución completa. La integración unificada se compiló y pasó pruebas automáticas y de interfaz, pero no se ensayó en la placa durante esta publicación porque estaba desconectada.
+
+El binario de aplicación ocupa aproximadamente 739 KiB del hueco de 1 MiB. Se conservan las particiones del evento (960 KiB) y del registro (2 MiB). La memoria de trabajo de RF se comparte entre modos; los perfiles de calibración del laptimer se conservan.
+
+Código y compilación: [fuente completo 0.3.5](firmware-source-0.3.5.zip), [binarios 0.3.5](firmware-c5-0.3.5.zip), [notas de VRX](docs/VRX.md). El conjunto que incorpora D32 y los módulos VRX se distribuye bajo GPL-3.0-only. El código previo mantiene sus avisos. Procedencia: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

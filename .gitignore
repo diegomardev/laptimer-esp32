@@ -5,3 +5,10 @@ node_modules/
 *.log
 .sites-runtime/
 .sites-checkout/
+
+# Local build caches and hardware/test scratch.
+/firmware/.pio/
+/firmware/managed_components/
+/firmware/sdkconfig.esp32c5
+/firmware/**/__pycache__/
+/work/

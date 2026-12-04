@@ -12,7 +12,7 @@ function board({name='ESP32-C5',size='4MB',secure=false,existingTable=table}={})
  return {loader,memory,writes,reads};
 }
 test('included firmware loads locally and its hashes and partition boundaries match the tested images',()=>{
- assert.equal(firmware.files.length,3);assert.ok(hasLaptimerJournal(table));assert.ok(hasEventStore(table));assert.equal(firmware.manifest.version,'0.3.4');
+ assert.equal(firmware.files.length,3);assert.ok(hasLaptimerJournal(table));assert.ok(hasEventStore(table));assert.equal(firmware.manifest.version,'0.3.5');
  for(const part of firmware.manifest.parts){assert.ok(part.offset+part.size<=0x200000);assert.equal(part.sha256.length,64);}
  assert.throws(()=>validateManifest({...firmware.manifest,chip:'ESP32-C3'}));
  assert.throws(()=>validateManifest({...firmware.manifest,parts:firmware.manifest.parts.map((p,i)=>i===1?{...p,offset:0x9000}:p)}));
@@ -43,3 +43,8 @@ test('backup reads the whole device in bounded chunks and rejects truncated read
 });
 
 test('migration refuses occupied event area before writing the new partition table',async()=>{const b=board({existingTable:new Uint8Array(3072).fill(255)});b.memory[0x110000]=7;await assert.rejects(prepareBoard(b.loader),/zona de eventos/);assert.equal(b.writes.length,0);assert.equal(b.memory[0x110000],7);});
+
+test('the installed application is the unified build and exposes both mode handlers',()=>{
+ const app=Buffer.from(firmware.files.find(file=>file.offset===0x10000).data);
+ for(const marker of ['laptimer-0.3.5','OK VRX ENTER','OK VRX EXIT','LT STATUS','VFRAMES LAPTIMER UNIFIED'])assert.notEqual(app.indexOf(Buffer.from(marker)),-1,marker);
+});

@@ -1,6 +1,6 @@
 {
   "name": "laptimer-esp32",
-  "version": "0.4.28",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Cronometraje FPV para ESP32-C5 con USB y simulador.",
@@ -10,5 +10,5 @@
     "check": "node scripts/check.mjs",
     "test:firmware": "sh scripts/test-firmware.sh"
   },
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-only"
 }
