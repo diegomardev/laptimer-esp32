@@ -348,3 +348,43 @@ descarga consulta también este respaldo; las copias anteriores en localStorage
 siguen siendo legibles. Si IndexedDB falla, se intenta el respaldo local; si ambos
 fallan, la recuperación se detiene antes de sustituir datos. Pruebas de cuota,
 respaldo anterior, fallos de ambos almacenes y JSON antiguo dañado.
+
+
+## Manga completa por USB · web 0.4.25 · 4 de diciembre de 2026
+
+Chrome publicado y ESP32-C5 físico con firmware 0.3.3. Evento independiente de
+ensayo: clasificación de 120 segundos, cuatro pilotos, primer paso de salida y
+dos vueltas completas por piloto. Doce pasos manuales enviados al cronometraje
+nativo; no se presentan como cruces de un dron. Señal RF del entorno capturada
+por el C5: 5996, 5996, 5995 y 5995 muestras, respectivamente. El analizador estuvo
+pausado durante la manga.
+
+La nueva medición de Ajustes distingue la preparación/transferencia/confirmación
+del paquete (BoardStore.write) y el tiempo desde finish hasta ese commit,
+incluidos archivo de señal y espera del guardado automático:
+
+| Medida | Resultado de esta manga |
+| --- | ---: |
+| Desde finalizar hasta confirmación en flash | 1,224 s |
+| Preparación del paquete, USB y confirmación | 0,771 s |
+| Paquete incremental comprimido | 49.485 bytes |
+| Copia general equivalente comprimida | 388.648 bytes |
+| Reducción de datos de contenido | 87,27 % |
+
+Estas cifras no incluyen en los bytes la envoltura ASCII/hex del protocolo ni
+predicen otras mangas, ordenadores o señales. Durante la carrera el evento
+permaneció en revisión 65; al terminar cambió una vez a 66. La preparación de la
+salida ya se había guardado antes de iniciar. El registro nativo guardó los pasos
+por separado, sin subir copias completas del evento durante la manga.
+
+Lectura posterior desde otro cliente con BoardStore: base en revisión 58, misma
+longitud de 339.967 bytes y mismo CRC antes/después; nueve operaciones relativas
+a la manga nueva, su vínculo nativo, el nuevo histórico y su señal. No se envían
+las mangas ni las señales anteriores. Se comprobaron los tiempos, muestras y
+CRC/hash; los tres eventos anteriores y las 22 señales anteriores coinciden.
+
+Respaldo completo antes de probar. Se restauró el workspace original mediante
+un cambio de 1376 bytes, revisión 67, y se leyó otra vez para comprobar igualdad
+exacta. El diario nativo conserva los registros identificados de la prueba; no
+se borran los registros originales. La medición permanece en Ajustes junto al
+tamaño y tipo del último envío, sin cambio de firmware.

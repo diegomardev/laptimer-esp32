@@ -27,7 +27,9 @@ La placa conserva dos tipos de datos: un registro de hasta 32.768 eventos de
 cronometraje y una copia comprimida del espacio de trabajo (pilotos, canales,
 perfiles de calibración, configuración, mangas, intentos, tiempos y cuadro).
 En **Ajustes → Evento guardado en ESP32** se muestran el tamaño del evento,
-la capacidad disponible y el estado de sincronización. Los cambios se guardan
+la capacidad disponible y el estado de sincronización. El último envío muestra
+sus bytes y tiempo hasta la confirmación; tras cerrar una manga se indica también
+el tiempo total desde su finalización, incluida la preparación de la señal. Los cambios se guardan
 tras una pausa breve; **Guardado en ESP32** solo aparece después de confirmar
 la escritura. Antes de iniciar una manga se guarda su vinculación con el evento.
 
