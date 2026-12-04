@@ -1,8 +1,8 @@
 import {wifiNamesAt} from './wifi-names.mjs?v=20261204-wifinames1';
 import {RfSurvey,capturePages,sampledChannels} from './rf-survey.mjs?v=20261204-wifinames1';
 import {mixedRecommendations,interferenceWarnings} from './rf-coexistence.mjs?v=20261204-wifinames1';
-import {SignalClassifier,SIGNAL_LABELS} from './signal-types.mjs?v=20261204-wifinames1';
-import { Panorama } from './widscan-panorama.mjs?v=20261204-wifinames1';
+import {SignalClassifier,SIGNAL_LABELS,signalShortLabel} from './signal-types.mjs?v=20261204-signalbadge1';
+import { Panorama } from './widscan-panorama.mjs?v=20261204-signalbadge1';
 import { theme,invalidateTheme } from './widscan-canvas.mjs?v=20261202-usb';
 import { PanoramaFeed } from './panorama-feed.mjs?v=20261204-wifinames1';
 import { BANDS,channelLabel } from './bands.mjs?v=20261202-usb';
@@ -14,7 +14,7 @@ export class RfView {
     Object.assign(this,options);this.wifiNames=new Map();this.scanGeneration=0;this.slotSettings=new Map();this.survey=new RfSurvey();this.metrics=new Map();this.detector=new SignalClassifier();this.signals=[];this.selectedSignal=null;this.frame=null;this.running=false;this.lastSample=-Infinity;this.sweeps=0;
     this.band='R';this.spacing=37;this.picks=[];this.rows=[];this.listeners=new Set();
     this.store=new PanoramaFeed(()=>this.draw());
-    this.panoramaApp={language:()=>this.language(),store:this.store,settings:{selected:0,showMaxHold:true,showAverage:true,dbMin:-100,dbMax:-20},onChange:fn=>this.listeners.add(fn),changed:()=>{for(const fn of this.listeners)fn();this.draw();},channelName:i=>this.store.profile.channels[i]?.name??'',signals:()=>this.signals,signalLabel:s=>translate(SIGNAL_LABELS[s.kind],this.language()),selectedSignal:()=>this.selectedSignal,onSignalPick:id=>{this.selectedSignal=id;this.renderSignals();}};
+    this.panoramaApp={language:()=>this.language(),store:this.store,settings:{selected:0,showMaxHold:true,showAverage:true,dbMin:-100,dbMax:-20},onChange:fn=>this.listeners.add(fn),changed:()=>{for(const fn of this.listeners)fn();this.draw();},channelName:i=>this.store.profile.channels[i]?.name??'',signals:()=>this.signals,signalLabel:s=>translate(SIGNAL_LABELS[s.kind],this.language()),signalShortLabel:s=>signalShortLabel(s,this.language()),selectedSignal:()=>this.selectedSignal,onSignalPick:id=>{this.selectedSignal=id;this.renderSignals();}};
     this.mountPanorama();
     this.root.querySelector('#rf-signals').addEventListener('click',e=>{const target=e.target.closest('[data-rf-signal]');if(!target)return;this.selectedSignal=target.dataset.rfSignal;this.renderSignals();this.draw();});
     this.root.querySelector('#rf-band').innerHTML='<option value="24">2,4 GHz · ELRS / WiFi</option><option value="all">5,8 GHz · Todas las bandas</option>'+BANDS.map(b=>`<option value="${b.code}" ${b.code==='R'?'selected':''}>${b.code} · ${b.name}</option>`).join('');

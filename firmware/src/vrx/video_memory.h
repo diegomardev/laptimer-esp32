@@ -7,17 +7,18 @@
 #include <stdint.h>
 #define VIDEO_RF_BASE 0x40820000u
 #define VIDEO_PICTURE_BYTES 0xa000u
-#define VIDEO_CAL_OFFSET 0xa000u
-#define VIDEO_RX_OFFSET 0x10000u
+#define VIDEO_PICTURE_OFFSET 0x10000u
+#define VIDEO_RX_OFFSET 0u
 #define VIDEO_RX_BYTES 57344u
-#define VIDEO_SCRATCH_OFFSET (VIDEO_RX_OFFSET+VIDEO_RX_BYTES)
-#define VIDEO_SCRATCH_BYTES 8192u
-_Static_assert(VIDEO_PICTURE_BYTES<=VIDEO_CAL_OFFSET,"picture must not overwrite calibration caches");
+#define VIDEO_SCRATCH_OFFSET (VIDEO_PICTURE_OFFSET+VIDEO_PICTURE_BYTES)
+#define VIDEO_SCRATCH_BYTES (0x20000u-VIDEO_SCRATCH_OFFSET)
+_Static_assert(VIDEO_RX_OFFSET+VIDEO_RX_BYTES<=VIDEO_PICTURE_OFFSET,"RX ring must not overwrite the picture");
 _Static_assert(VIDEO_SCRATCH_OFFSET+VIDEO_SCRATCH_BYTES==0x20000u,"RF bank bounds");
 _Static_assert(VIDEO_RX_BYTES%8192u==0,"whole RX blocks");
-/* Work per block: at most six decoded lines. The DMA block is 204.8 us,
- * shorter than four PAL/NTSC lines. The extra slots cover the carried tail. */
-#define VIDEO_OUTPUT_LINES 6u
+/* Same 24-line output capacity and 56 KiB RX aperture as video-usb-0.3.0.
+ * The whole RF bank is exclusively leased; LT FFT/calibration/gain caches
+ * are rebuilt/invalidated before the scanner is released. */
+#define VIDEO_OUTPUT_LINES 24u
 static inline size_t video_picture_bytes(unsigned pixels,unsigned segments) {
     if((pixels!=64&&pixels!=128&&pixels!=256)||segments>64)return 0;
     size_t bytes=144u*(pixels+segments);

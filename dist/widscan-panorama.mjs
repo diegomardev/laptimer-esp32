@@ -301,9 +301,10 @@ export class Panorama {
         for(const signal of signals){
             const x0=Math.max(a.left,a.sx(signal.startMhz*1000)),x1=Math.min(a.right,a.sx(signal.endMhz*1000));if(x1<=x0)continue;
             const selected=this.app.selectedSignal?.()===signal.id;ctx.fillStyle=signal.color;ctx.globalAlpha=selected ? .16 : .055;ctx.fillRect(x0,a.top,x1-x0,a.bottom-a.top);
-            ctx.globalAlpha=signal.present?1:.55;ctx.strokeStyle=signal.color;ctx.lineWidth=selected?3:1.5;ctx.beginPath();ctx.moveTo(x0,a.top+18);ctx.lineTo(x1,a.top+18);ctx.stroke();
-            const label=`S${signal.number}`,full=`${label} · ${this.app.signalLabel?.(signal)??''}`;
-            ctx.font='600 11px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(ctx.measureText(full).width<x1-x0-8?full:label,x0+4,a.top+23,Math.max(1,x1-x0-5));
+            ctx.globalAlpha=signal.present?1:.55;ctx.strokeStyle=signal.color;ctx.lineWidth=selected?3:1.5;ctx.beginPath();ctx.moveTo(x0,a.bottom-22);ctx.lineTo(x1,a.bottom-22);ctx.stroke();
+            const label=`S${signal.number}`,kind=this.app.signalShortLabel?.(signal)??this.app.signalLabel?.(signal)??'?';
+            const y=Math.max(a.top+4,a.bottom-17),width=Math.max(1,Math.min(a.right-x0-5,Math.max(100,x1-x0-5)));
+            ctx.font='600 11px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${label} · ${kind}`,x0+4,y,width);
         }
         ctx.restore();
     }

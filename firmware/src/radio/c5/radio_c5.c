@@ -151,10 +151,12 @@ void radio_set_recal(radio_recal_t mode, uint32_t center_khz) {
     cal_gen++;
 }
 
+static void invalidate_gain_cache(void);
 void radio_force_recal(void) {
     calibrated_mhz = 0;
     cal_gen++;
     c5_cal_clear();
+    invalidate_gain_cache();
 }
 
 /* Channel setup is ~1 ms; two parts of it do nothing for a receiver and are
@@ -211,6 +213,15 @@ static bool gain_rec_ok;
 static uint32_t gain_clock;
 static unsigned gain_mhz; /* what the gain memory holds: built for this LO ... */
 static uint32_t gain_gen; /* ... from this calibration */
+
+/* VRX leases the RF aperture including these transient slots. A cache entry
+ * must never be replayed after its storage was used for video DMA. */
+static void invalidate_gain_cache(void) {
+    if(gain_slots)memset(gain_slots,0,GAIN_SLOTS*sizeof(*gain_slots));
+    gain_rec=NULL;gain_rec_n=0;gain_rec_ok=false;
+    gain_clock=gain_mhz=gain_gen=0;
+}
+
 
 /* Prototype unknown (four register values, the last one the entry index). */
 extern void __real_phy_write_gain_mem(uint32_t, uint32_t, uint32_t, uint32_t);

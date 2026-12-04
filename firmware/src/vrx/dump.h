@@ -29,8 +29,8 @@
 #define DUMP_CTRL 0x600a9004u
 #define DUMP_MODE 0x600a9008u
 #define DUMP_PACK 0x600a9018u
-#define DUMP_WORDS ((volatile uint32_t *)0x40830000u)
-#define DUMP_BUF ((uint32_t *)0x40830000u)
+#define DUMP_WORDS ((volatile uint32_t *)0x40820000u)
+#define DUMP_BUF ((uint32_t *)0x40820000u)
 #define HALF_WORDS 16384u
 #define BIG_MAX 32704u            /* 2 x 16384 minus the worst accepted flip lag */
 #define FLIP_MARGIN 64u

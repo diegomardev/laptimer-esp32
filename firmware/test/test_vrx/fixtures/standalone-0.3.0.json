@@ -1,0 +1,10 @@
+{
+  "reference": "diegomardev/esp32-c5-video-usb video-usb-0.3.0",
+  "files": {
+    "video_frames.h": "6423bcd3058d3cd1114cdb9339061bed50244eca30792cc7ac333af8972db457",
+    "video_slice.h": "e28749581bb5586843155d429e1d70d5b62a39e8a30d78a8d34ae1e1d076ff9a",
+    "video_cvbs_dsp.h": "79fbd5cc0f2a69cedbe56d449db906d6e2476f71764dc39fe94293097c8ceb20",
+    "video_frame_usb.h": "36fc82fbf86fc6710fc482d6e03c4d6c34defbf057f742e02d1dbdbc6fba793d",
+    "video_bs_rx.h": "1ef70a8a846bb022422cefa93cd9f983c66e5da64c09c0c690e6b9793326ef06"
+  }
+}

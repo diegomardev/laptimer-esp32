@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {UnifiedVrxSession,vrxErrorMessage} from './vrx-session.mjs?v=20261204-vrxtuning1';
+import {UnifiedVrxSession,vrxErrorMessage} from './vrx-session.mjs?v=20261204-nativevrx1';
 import {WebSerialTransport} from './vrx/transport.287b3c817d3cd8cc.mjs';
 import {selectEspPort} from './vrx/usb-port.d717f7eea80b0b85.mjs';
 import {CanvasVideoView} from './vrx/renderer.78ca0297fb81d8a8.mjs';
-import {readVideoPreferences,saveVideoPreferences,recommendedVideoOptions} from './vrx/video-preferences.cc3f983266b3b5f9.mjs';
+import {readVideoPreferences,saveVideoPreferences,recommendedVideoOptions} from './vrx/video-preferences.265af59098f2548c.mjs';
 import {BANDS} from './bands.mjs?v=20261202-usb';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class VrxView {

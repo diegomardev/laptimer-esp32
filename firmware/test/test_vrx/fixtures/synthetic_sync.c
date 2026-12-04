@@ -8,12 +8,12 @@
 #include <string.h>
 #include "demod_dsp.h"
 #include "video_memory.h"
-static uint8_t scratch[8192] __attribute__((aligned(16))),raw[8192];
+static uint8_t scratch[VIDEO_SCRATCH_BYTES] __attribute__((aligned(16))),raw[8192];
 int main(void) {
  for(unsigned standard=1;standard<=2;standard++)
  for(unsigned px=64;px<=256;px*=2)
  for(unsigned phase=0;phase<=320;phase+=64){
-  memset(scratch,0,8192);size_t used=0;
+  memset(scratch,0,sizeof(scratch));size_t used=0;
   vf_t s={.fin=20000000,.D=2,.px=px};assert(vf_init(&s));s.src=2;
   uint8_t *tab=video_scratch_take(scratch,&used,256);
   uint8_t *out=video_scratch_take(scratch,&used,VIDEO_OUTPUT_LINES*(VF_REC+px));

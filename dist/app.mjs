@@ -1,6 +1,6 @@
 import {createPortableBackup} from './portable-backup.mjs?v=20261204-backup1';
 import {PortableBackupView} from './portable-backup-view.mjs?v=20261204-backup1';
-import {VrxView} from './vrx-view.mjs?v=20261204-vrxtuning1';
+import {VrxView} from './vrx-view.mjs?v=20261204-nativevrx1';
 import {saveBrowserBackup,readBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
@@ -12,14 +12,14 @@ import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persis
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261204-backup1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-vrxtuning1';
+import {FlasherView} from './flasher-view.mjs?v=20261204-flashverify1';
 import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
 import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-wifinames1';
 import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-wifinames1';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
 import { localize, translate } from './i18n.mjs?v=20261204-wifinames1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261204-wifinames1';
+import { RfView } from './rf-view.mjs?v=20261204-signalbadge1';
 import { EventView } from './event-view.mjs?v=20261204-wifinames1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
@@ -768,6 +768,7 @@ $('#language-toggle').addEventListener('click',()=>{language=language==='es'?'en
 $('#theme-toggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';save();applyPreferences();renderRace();if(currentPage==='calibracion')renderCalibration();drawCharts();rfView.draw();reviewView.draw();});
 
 function tick() {
+  if(vrxBusy())return;
   const t=now();let changed=false;
   rfView.tick(t);
   if(device.connected&&!deviceBusy&&!recoveringDevice&&t-lastHeartbeat>3000){lastHeartbeat=t;device.refresh().then(async status=>{
@@ -960,5 +961,5 @@ pagePerformance.ready();
 reconnectDeviceAfterReload();
 setInterval(tick,100);
 let lastDrawAt=0;
-function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}calibrationView.frame(at);liveThresholdView.update();vrxView?.frame(at);}requestAnimationFrame(animate);}
+function animate(at){if(at-lastDrawAt>=(currentPage==='vrx'?16:33)){lastDrawAt=at;if(currentPage==='vrx'){vrxView?.frame(at);}else{if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}calibrationView.frame(at);liveThresholdView.update();}}requestAnimationFrame(animate);}
 requestAnimationFrame(animate);

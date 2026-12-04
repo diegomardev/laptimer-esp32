@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Laptimer ESP32-C5 + VRX",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "chip": "ESP32-C5",
   "flashSize": 4194304,
   "parts": [
@@ -20,8 +20,8 @@
     {
       "path": "firmware-c5-firmware.bin",
       "offset": 65536,
-      "size": 758048,
-      "sha256": "cccd284f434f6ec7b6f6ee2a321e7585ea49be7be0bdc1d24d963ed70f0ad140"
+      "size": 758336,
+      "sha256": "3dff957cf6130cccf946ce8eb84ab1665ae8e7841fd4e5be254b4525d7d274b3"
     }
   ]
 }

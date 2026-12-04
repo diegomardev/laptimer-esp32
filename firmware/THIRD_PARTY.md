@@ -1,6 +1,6 @@
 # VRX: procedencia y licencia
 
-Firmware unificado 0.3.7, ESP-IDF 5.5.5. El conjunto que incorpora D32 se distribuye bajo GPL-3.0-only.
+Firmware unificado 0.3.8, ESP-IDF 5.5.5. El conjunto que incorpora D32 se distribuye bajo GPL-3.0-only.
 
 - Laptimer y widscan58: CapnBry/widscan58, GPL-3.0-or-later, base `4b101a29dd6fe2708d93a4231944e56bd3af0a25`.
 - Captura PARLIO, demodulador VFM/color y transporte USB: ESPsoup / Peter Holzhauser y colaboradores, GPL-3.0-or-later, [pit711/espsoup-firmware](https://github.com/pit711/espsoup-firmware) `0a7a405b370b349c056184950aa54db4e6e92c04` (derivado de ESPARGOS/esp-sdr). Se conservan avisos en las cabeceras.
@@ -26,3 +26,5 @@ La corrección de sintonización `src/vrx/vrx_tuning.c` adapta la ruta 5 GHz de
 revisión `0a7a405b370b349c056184950aa54db4e6e92c04`, GPL-3.0-or-later. Añade
 control de errores, lectura de frecuencia/banda y restauración del driver de
 Laptimer. No cambia el programa D32 ni su procedencia C5VRX.
+
+La 0.3.8 alinea el anillo DMA y la capacidad de buffers con el firmware independiente 0.3.0. Conserva los módulos DSP de la misma procedencia; añade exclusión de tareas y restauración de cachés en la integración.

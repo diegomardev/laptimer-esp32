@@ -62,8 +62,8 @@ static bool vfm_run_p8(vf_t *s) {
     esp_err_t pe_err = pe_start_mode(&e, video_bs_selected != 0);
     pc_level_robust = false;
     if (pe_err) { ring_close(); dm_fast_free(tab); dm_fast_free(out); dm_fast_free(bins); dm_fast_free(runs); dm_fast_free(cout); video_picture.data=NULL; reply("ERR vfm_parlio\n"); return false; }
-    /* Calibration snapshots cover the whole upper aperture. Populate the
-     * table only after they finish and continuous DMA is restricted to RX. */
+    /* Initialize the phase table after RF preparation, as the scanner's
+     * entire transient aperture now belongs to the standalone capture path. */
     memcpy(tab, vf_ptab, 256);
     if (vc) {   /* colour: 4 more fields in the OK line (nseg, every or 0 = automatic, step, colour budget); own 1/8 of the USB budget */
         vc->rate = s->rate_Bps / 8;

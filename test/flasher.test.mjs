@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -8,11 +9,11 @@ const table=firmware.files.find(f=>f.offset===0x8000).data;
 function board({name='ESP32-C5',size='4MB',secure=false,existingTable=table}={}){
  const writes=[],reads=[];const memory=new Uint8Array(FLASH_BYTES).fill(255);memory.set(existingTable,0x8000);memory.fill(0x6a,0x9000,0x10000);
  if(hasLaptimerJournal(existingTable))memory.fill(0x7b,0x200000);if(hasEventStore(existingTable))memory.fill(0x4c,0x110000,0x200000);
- const loader={chip:{CHIP_NAME:name,async getChipDescription(){return name+' rev.1.2';}},async detectChip(){},async getSecurityInfo(){return {parsedFlags:{SECURE_BOOT_EN:secure},flashCryptCnt:0};},async runStub(){},async detectFlashSize(){return size;},async readFlash(at,len){reads.push([at,len]);return memory.slice(at,at+len);},async writeFlash(options){writes.push(options);for(const file of options.fileArray)memory.set(file.data,file.address);options.reportProgress(2,1,1);}};
+ const loader={chip:{CHIP_NAME:name,async getChipDescription(){return name+' rev.1.2';}},async detectChip(){},async getSecurityInfo(){return {parsedFlags:{SECURE_BOOT_EN:secure},flashCryptCnt:0};},async runStub(){},async detectFlashSize(){return size;},async readFlash(at,len){reads.push([at,len]);return memory.slice(at,at+len);},async flashMd5sum(at,len){return createHash('md5').update(memory.subarray(at,at+len)).digest('hex');},async writeFlash(options){writes.push(options);for(const file of options.fileArray)memory.set(file.data,file.address);options.reportProgress(2,1,1);}};
  return {loader,memory,writes,reads};
 }
 test('included firmware loads locally and its hashes and partition boundaries match the tested images',()=>{
- assert.equal(firmware.files.length,3);assert.ok(hasLaptimerJournal(table));assert.ok(hasEventStore(table));assert.equal(firmware.manifest.version,'0.3.7');
+ assert.equal(firmware.files.length,3);assert.ok(hasLaptimerJournal(table));assert.ok(hasEventStore(table));assert.equal(firmware.manifest.version,'0.3.8');
  for(const part of firmware.manifest.parts){assert.ok(part.offset+part.size<=0x200000);assert.equal(part.sha256.length,64);}
  assert.throws(()=>validateManifest({...firmware.manifest,chip:'ESP32-C3'}));
  assert.throws(()=>validateManifest({...firmware.manifest,parts:firmware.manifest.parts.map((p,i)=>i===1?{...p,offset:0x9000}:p)}));
@@ -21,8 +22,9 @@ test('included firmware loads locally and its hashes and partition boundaries ma
 test('corrupt downloads fail before any board operation',async()=>{
  await assert.rejects(prepareFirmware(async url=>url.pathname.endsWith('.json')?fetcher(url):new Response(new Uint8Array([0])),base),/verificación/);
 });
-test('installation writes separate images and verifies readback, preserving NVS and the lap journal',async()=>{
+test('installation verifies on-chip hashes without reading back the application, preserving NVS and the lap journal',async()=>{
  const b=board();await prepareBoard(b.loader);await installFirmware(b.loader,firmware);
+ assert.ok(b.reads.every(([at])=>at<0x10000));
  assert.equal(b.writes.length,1);assert.equal(b.writes[0].eraseAll,false);assert.equal(b.writes[0].flashMode,'keep');assert.deepEqual(b.writes[0].fileArray.map(f=>f.address),[0x2000,0x8000,0x10000]);
  assert.ok(b.memory.subarray(0x9000,0x10000).every(v=>v===0x6a));assert.ok(b.memory.subarray(0x200000).every(v=>v===0x7b));
  assert.ok(b.memory.subarray(0x110000,0x200000).every(v=>v===0x4c));
@@ -47,5 +49,17 @@ test('migration refuses occupied event area before writing the new partition tab
 test('the installed application is the unified build and exposes both mode handlers',()=>{
  const app=Buffer.from(firmware.files.find(file=>file.offset===0x10000).data);
  assert.equal(app.indexOf(Buffer.from('ERR vframe_memory')),-1,'picture must not require a contiguous heap allocation');
- for(const marker of ['laptimer-0.3.7','OK VRX ENTER','OK VRX EXIT','LT STATUS','VFRAMES LAPTIMER UNIFIED','ERR vrx_tune','phy_mhz %u band_5g %u'])assert.notEqual(app.indexOf(Buffer.from(marker)),-1,marker);
+ for(const marker of ['laptimer-0.3.8','OK VRX ENTER','OK VRX EXIT','LT STATUS','VFRAMES LAPTIMER UNIFIED','ERR vrx_tune','phy_mhz %u band_5g %u'])assert.notEqual(app.indexOf(Buffer.from(marker)),-1,marker);
+});
+
+test('lost verification responses remain failures and never produce success progress',async()=>{
+ const b=board(),phases=[];b.loader.flashMd5sum=async()=>{throw Error('Serial data stream stopped: Possible serial noise or corruption.');};
+ await assert.rejects(installFirmware(b.loader,firmware,(phase)=>phases.push(phase)),e=>e.code==='FLASH_VERIFY_IO'&&e.file==='firmware-c5-bootloader.bin');
+ assert.ok(!phases.includes('done'));assert.equal(b.writes.length,1);
+});
+test('mismatched and malformed on-chip hashes are never accepted',async()=>{
+ for(const digest of ['0'.repeat(32),'not a hash',null]){
+  const b=board();b.loader.flashMd5sum=async()=>digest;
+  await assert.rejects(installFirmware(b.loader,firmware),e=>e.code==='FLASH_VERIFY_MISMATCH');
+ }
 });

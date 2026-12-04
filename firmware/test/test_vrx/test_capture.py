@@ -10,3 +10,9 @@ class SyntheticCapture(unittest.TestCase):
    binary=Path(tmp)/'sync'
    subprocess.run(['cc','-std=gnu11','-O2','-Wall','-Werror','-Wno-unused-function','-I'+str(ROOT/'src/vrx'),str(ROOT/'test/test_vrx/fixtures/synthetic_sync.c'),'-lm','-o',str(binary)],check=True)
    subprocess.run([str(binary)],check=True)
+
+ def test_shared_video_modules_match_the_working_independent_reference(self):
+  import json,hashlib
+  reference=json.loads((ROOT/'test/test_vrx/fixtures/standalone-0.3.0.json').read_text())
+  for name,expected in reference['files'].items():
+   self.assertEqual(hashlib.sha256((ROOT/'src/vrx'/name).read_bytes()).hexdigest(),expected,name)

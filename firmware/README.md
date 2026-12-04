@@ -1,4 +1,4 @@
-# Laptimer ESP32-C5 + VRX · firmware 0.3.7
+# Laptimer ESP32-C5 + VRX · firmware 0.3.8
 
 Derivado de **CapnBry/widscan58** (GPL-3.0-or-later), revisión
 `4b101a29dd6fe2708d93a4231944e56bd3af0a25`. Conserva su radio, DSP y protocolo.
@@ -194,12 +194,17 @@ La compilación de esta integración es para ESP32-C5 y ESP-IDF 5.5.5 (PlatformI
 
 ### Memoria y exclusión
 
-- 0x40820000–0x40829fff: tablas/trabajo del analizador o fotograma VRX completo (40 KiB), con uso exclusivo. Las tablas se regeneran al salir del vídeo.
-- 0x4082a000–0x4082ffff: cachés de calibración del laptimer, conservadas.
-- 0x40830000–0x4083dfff: captura I/Q del laptimer o anillo PARLIO de vídeo (56 KiB).
-- 0x4083e000–0x4083ffff: captura I/Q o buffers de trabajo VRX (8 KiB), fuera del anillo PARLIO.
+- 0x40820000–0x4082dfff: anillo DMA de 56 KiB en VRX, misma dirección que el independiente.
+- 0x40830000–0x40839fff: fotograma completo reservado (40 KiB).
+- 0x4083a000–0x4083ffff: buffers de trabajo (24 KiB, salidas de 24 líneas).
 
-Se mantiene el guard de enlazado que impide que IRAM, datos o BSS invadan el banco RF. Las funciones de FreeRTOS y ringbuffer que el SDK identifica como no ISR van a flash; el DSP de vídeo y las interrupciones siguen en RAM. La cola normal USB se libera temporalmente y se reinstala al salir de VRX. El fotograma no se reserva en el heap: hasta 256 × 144 con color de 16 segmentos cabe en su área reservada. Recomendado: D32, 128 píxeles por línea, color automático, sintonía 0, ganancia 34. La cola USB se adapta al heap disponible (16, 8 o 4 KiB).
+El área RF completa se cede exclusivamente al vídeo. Sus tablas FFT y cachés
+de calibración/ganancia del analizador son temporales y se reconstruyen o
+invalidan antes de devolverle el control. Los datos del evento permanecen en
+sus particiones. Se mantiene el guard de enlazado que impide que IRAM, datos
+o BSS invadan esta área. El reloj del cronómetro y el escáner no despiertan
+periódicamente mientras VRX posee el receptor.
+
 Los ocho pines de bucle PARLIO (0, 1, 3, 4, 5, 7, 10 y 23) deben estar libres. El firmware rechaza entrar si la configuración de GPIO los está usando. Se restablecen como entradas al terminar la captura.
 
 ### Validación y límites
@@ -226,3 +231,12 @@ la lectura de frecuencia y banda con los offsets del PHY C5 fijado. Los errores
 del driver se devuelven al host y no se inicia DMA con una sintonización fallida.
 Al salir se restauran banda y canal previos; no cambia ninguna partición o dato
 del evento. `PCFG?` informa de frecuencia solicitada/aplicada, banda y error.
+
+## Referencia independiente 0.3.8
+
+La captura y salida usan el mismo anillo y la misma capacidad de líneas del
+firmware independiente 0.3.0. El banco se presta a VRX con uso exclusivo; la
+imagen no necesita reservarse en el heap. Los módulos de color, reconstrucción,
+segmentación y protocolo son idénticos a esa referencia y se comprueban por
+SHA-256 en las pruebas. No se afirma recepción integrada física sin repetirla
+en la placa. Ver docs/VRX.md y las notas de la versión.

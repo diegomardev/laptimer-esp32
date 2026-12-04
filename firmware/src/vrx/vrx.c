@@ -22,6 +22,7 @@
 #include "freertos/task.h"
 #include "burst_serial.h"
 #include "scanner.h"
+#include "radio.h"
 #include "lt_device.h"
 #include "gpio_out.h"
 #include "link.h"
@@ -57,10 +58,11 @@ static void prepare_rx(void) {
 static void rx_analog_apply(unsigned saved[2]) { for(unsigned j=0;j<2;j++)saved[j]=phy_chip_i2c_readReg(0x67,1,6+j); }
 static void rx_analog_restore(const unsigned saved[2]) { (void)saved; }
 #include "dump.h"
-/* DC calibration snapshots cannot overwrite LT's lower-bank tables. */
+/* Same lower-bank snapshot aperture as the standalone receiver. The LT
+ * scanner is held; its transient RF caches are rebuilt on release. */
 static const char *fast_capture(unsigned n,unsigned div,uint32_t *elapsed) {
     if(n>16380)return "ERR capture_size\n";
-    uint32_t owner;dump_arm(div,n,true,&owner);
+    uint32_t owner;dump_arm(div,n,false,&owner);
     int64_t start=esp_timer_get_time();dump_go();
     while(!(REG_READ(DUMP_CTRL)&(1u<<18))&&esp_timer_get_time()-start<20000){}
     bool done=(REG_READ(DUMP_CTRL)&(1u<<18))!=0;
@@ -79,8 +81,8 @@ static vrx_stats_t *vrx_stats;
 #define vc_last (vrx_stats->color_last)
 static bool vf_have,vc_have;
 #include "video_memory.h"
-/* The upper 8 KiB are outside PARLIO's 56 KiB ring. DC snapshots use them
- * only before streaming, so the lookup table is copied AFTER pe_start_mode. */
+/* RX uses the standalone lower-bank address. Image and work buffers use
+ * the upper half, with identical DSP/output capacities and no heap churn. */
 static size_t dm_used;
 static void *dm_fast_alloc(size_t n) {
     return video_scratch_take((uint8_t *)(VIDEO_RF_BASE+VIDEO_SCRATCH_OFFSET),&dm_used,n);
@@ -88,7 +90,7 @@ static void *dm_fast_alloc(size_t n) {
 static void dm_fast_free(void *p) { (void)p; }
 static void dm_release(void) { dm_used=0; }
 static uint8_t *video_frame_buffer(unsigned pixels,unsigned segments) {
-    return video_picture_bytes(pixels,segments)?(uint8_t *)VIDEO_RF_BASE:NULL;
+    return video_picture_bytes(pixels,segments)?(uint8_t *)(VIDEO_RF_BASE+VIDEO_PICTURE_OFFSET):NULL;
 }
 static int32_t vf_khz(const vf_t *s,int32_t z16) {
     if(s->src==2)return (int32_t)(-((int64_t)s->pol*z16*32+17*16)*s->fin/(16ll*21*1024*1000));
@@ -99,8 +101,18 @@ static unsigned vf_state(const vf_t *s) { return(s->locked?1u:0)|(s->vlocked?2u:
 #include "run.h"
 
 bool vrx_active(void) { return mode.active; }
-static bool acquire_radio(void) { return scanner_radio_acquire(2000); }
-static const vrx_mode_ops_t mode_ops={acquire_radio,link_video_enter,link_video_exit,scanner_radio_release};
+static bool acquire_radio(void) {
+    if(!scanner_radio_acquire(2000))return false;
+    lt_device_pause_clock(true);
+    /* Restore the same fresh NULL-mode WiFi baseline used at standalone boot. */
+    radio_sleep();radio_wake();
+    return true;
+}
+static void release_radio(void) {
+    scanner_radio_release();
+    lt_device_pause_clock(false);
+}
+static const vrx_mode_ops_t mode_ops={acquire_radio,link_video_enter,link_video_exit,release_radio};
 static esp_err_t leave(void) {
     if(!mode.active)return ESP_OK;
     esp_err_t restored=vrx_tuning_restore(&tuning);
@@ -143,7 +155,7 @@ bool vrx_command(const char *line) {
      * Switching during VFM first requires STOP (the run loop owns input). */
     if(!strcmp(line,"LT INFO")){if(leave()!=ESP_OK){reply("ERR vrx_exit\n");return true;}return false;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.7 VRX\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.8 VRX\n");return true;}
     if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}
@@ -156,7 +168,7 @@ bool vrx_command(const char *line) {
     else if(!strcmp(line,"PVFRAME?")){char h[128];snprintf(h,sizeof(h),"PVFRAME %u complete %u dropped %u ny %u nc %u bytes %u\n",video_frame_mode,video_picture.complete,video_picture.dropped,video_picture.ny,video_picture.nc,video_picture.bytes);reply(h);}
     else if(!strcmp(line,"DSTAT?"))stats();
     else if(!strcmp(line,"DCCAL?"))dc_report();
-    else if(!strcmp(line,"PCFG?")){char h[256];snprintf(h,sizeof(h),"PCFG UNIFIED upper-bank 65536 ring 57344 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error));reply(h);}
+    else if(!strcmp(line,"PCFG?")){char h[256];snprintf(h,sizeof(h),"PCFG UNIFIED rx_addr 40820000 ring 57344 picture_addr 40830000 scratch 24576 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error));reply(h);}
     else if(!strcmp(line,"PSTAT?")){char h[160];snprintf(h,sizeof(h),"PSTAT blocks %u lost %llu overruns %u late %u lsb %u peak %u\n",pe_have?pe_last.blocks:0,(unsigned long long)(pe_have?pe_last.lost:0),pe_have?pe_last.overruns:0,pe_have?pe_last.late:0,pc_last_lsb,pc_last_peak);reply(h);}
     else if(!strncmp(line,"VFM ",4)){
         unsigned div;int nn=0;vf_t s;

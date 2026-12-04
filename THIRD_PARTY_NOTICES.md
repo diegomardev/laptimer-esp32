@@ -85,7 +85,7 @@ No third-party WiFi sniffer implementation is incorporated.
 
 ## VRX unificado · 2026-12-04
 
-Firmware unificado 0.3.7, ESP-IDF 5.5.5. El conjunto que incorpora D32 se distribuye bajo GPL-3.0-only.
+Firmware unificado 0.3.8, ESP-IDF 5.5.5. El conjunto que incorpora D32 se distribuye bajo GPL-3.0-only.
 
 - Laptimer y widscan58: CapnBry/widscan58, GPL-3.0-or-later, base `4b101a29dd6fe2708d93a4231944e56bd3af0a25`.
 - Captura PARLIO, demodulador VFM/color y transporte USB: ESPsoup / Peter Holzhauser y colaboradores, GPL-3.0-or-later, [pit711/espsoup-firmware](https://github.com/pit711/espsoup-firmware) `0a7a405b370b349c056184950aa54db4e6e92c04` (derivado de ESPARGOS/esp-sdr). Se conservan avisos en las cabeceras.
@@ -97,7 +97,7 @@ Extiende la ruta de recepción investigada por Twotoz y colaboradores de C5VRX: 
 
 No se ha incorporado código del proyecto GPL-2.0-only de Panda. Esta adaptación no es una versión oficial de C5VRX ni tiene su aprobación implícita.
 
-Los módulos `dist/vrx/` conservan nombres con hash y avisos GPL-3.0-only de esp32-c5-video-usb, revisión `3d532a11702f064b2c5b6588fd74c89bf1942c4e`. Las capas de integración `vrx-session.mjs` y `vrx-view.mjs` son GPL-3.0-only. El fuente preferido del firmware completo, incluido el ensamblador D32 y sus pruebas, se entrega en `firmware-source-0.3.7.zip`; no contiene imágenes ni respaldos privados de la placa.
+Los módulos `dist/vrx/` conservan nombres con hash y avisos GPL-3.0-only de esp32-c5-video-usb, revisión `3d532a11702f064b2c5b6588fd74c89bf1942c4e`. Las capas de integración `vrx-session.mjs` y `vrx-view.mjs` son GPL-3.0-only. El fuente preferido del firmware completo, incluido el ensamblador D32 y sus pruebas, se entrega en `firmware-source-0.3.8.zip`; no contiene imágenes ni respaldos privados de la placa.
 
 ## Prueba de recuperación FFT
 
@@ -113,3 +113,15 @@ La corrección de sintonización `src/vrx/vrx_tuning.c` adapta la ruta 5 GHz de
 revisión `0a7a405b370b349c056184950aa54db4e6e92c04`, GPL-3.0-or-later. Añade
 control de errores, lectura de frecuencia/banda y restauración del driver de
 Laptimer. No cambia el programa D32 ni su procedencia C5VRX.
+
+## Comprobación de flash · web 0.5.4
+
+`dist/md5.mjs` adapta js-md5 0.8.3 de Chen, Yi-Cyuan (emn178), MIT, del registro
+npm (tarball SHA-1 `921bab7efa95bfc9d62b87ee08a57f8fe4305b69`). Solo se cambia
+la envoltura UMD a ESM y se desactivan exportaciones globales y la vía Node;
+el algoritmo se mantiene. Aviso y licencia: `dist/JS-MD5-LICENSE.txt`.
+Fuente: https://github.com/emn178/js-md5
+
+`dist/flash-verification.mjs` es un adaptador GPL-3.0-or-later del proyecto para
+el protocolo público del stub Espressif. Consume el digest final de READ_FLASH
+igual que esptool.py. No modifica el bundle esptool-js 0.7.1 distribuido.

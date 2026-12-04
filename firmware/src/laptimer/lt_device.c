@@ -70,8 +70,14 @@ static bool emit(const lt_event_t *event,void *ctx){(void)ctx;
  if(err!=ESP_OK){storage_fault=true;link_text("LT FAULT journal_write\n");return false;}
  last_session=event->session;interrupted=event->kind!=LT_STOP;print_record(&r,true);return true;
 }
-static void status(void){link_printf("LT STATUS {\"version\":\"0.3.7\",\"vrx\":1,\"wifi_names\":1,\"gain_store\":1,\"protocol\":1,\"boot\":%"PRIu32",\"now\":%"PRIu64",\"running\":%s,\"start_at\":%"PRIu64",\"session\":%"PRIu32",\"last_session\":%"PRIu32",\"interrupted\":%s,\"journal_next\":%"PRIu32",\"journal_free\":%"PRIu32",\"fault\":%s,\"seats\":%u}\n",boot,now_ms(),engine->running?"true":"false",engine->start_at,engine->session,last_session,interrupted?"true":"false",slot+1,journal?(uint32_t)(journal->size/64-slot):0,(storage_fault||engine->failed)?"true":"false",engine->n);}
-static void ticker(void *arg){(void)arg;for(;;){xSemaphoreTake(mutex,portMAX_DELAY);lt_engine_tick(engine,now_ms());xSemaphoreGive(mutex);vTaskDelay(pdMS_TO_TICKS(10));}}
+static void status(void){link_printf("LT STATUS {\"version\":\"0.3.8\",\"vrx\":1,\"wifi_names\":1,\"gain_store\":1,\"protocol\":1,\"boot\":%"PRIu32",\"now\":%"PRIu64",\"running\":%s,\"start_at\":%"PRIu64",\"session\":%"PRIu32",\"last_session\":%"PRIu32",\"interrupted\":%s,\"journal_next\":%"PRIu32",\"journal_free\":%"PRIu32",\"fault\":%s,\"seats\":%u}\n",boot,now_ms(),engine->running?"true":"false",engine->start_at,engine->session,last_session,interrupted?"true":"false",slot+1,journal?(uint32_t)(journal->size/64-slot):0,(storage_fault||engine->failed)?"true":"false",engine->n);}
+static TaskHandle_t ticker_task;
+static volatile bool clock_paused;
+void lt_device_pause_clock(bool paused){clock_paused=paused;if(!paused&&ticker_task)xTaskNotifyGive(ticker_task);}
+static void ticker(void *arg){(void)arg;for(;;){
+ if(clock_paused){ulTaskNotifyTake(pdTRUE,portMAX_DELAY);continue;}
+ xSemaphoreTake(mutex,portMAX_DELAY);lt_engine_tick(engine,now_ms());xSemaphoreGive(mutex);vTaskDelay(pdMS_TO_TICKS(10));
+}}
 esp_err_t lt_device_init(void){
  workspace_store=calloc(1,sizeof(*workspace_store));if(!workspace_store)return ESP_ERR_NO_MEM;
  lt_gain_init();
@@ -91,7 +97,7 @@ esp_err_t lt_device_init(void){
    }
   }free(page);
  }
- return xTaskCreate(ticker,"lt-clock",4096,NULL,3,NULL)==pdPASS?ESP_OK:ESP_ERR_NO_MEM;
+ return xTaskCreate(ticker,"lt-clock",4096,NULL,3,&ticker_task)==pdPASS?ESP_OK:ESP_ERR_NO_MEM;
 }
 void lt_device_feed(unsigned seat,uint64_t capture_us,float rssi){
  if(!mutex||seat>=LT_SEATS||!isfinite(rssi))return;

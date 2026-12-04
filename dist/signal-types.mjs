@@ -5,6 +5,11 @@ const median=a=>{const sorted=[...a].sort((a,b)=>a-b);return sorted.length?sorte
 const quantile=(a,q)=>{const s=[...a].sort((a,b)=>a-b);return s[Math.floor((s.length-1)*q)];};
 export const SIGNAL_COLORS=['#69bde4','#d8a56a','#b193e9','#76c5aa','#e198b5','#b4c567'];
 export const SIGNAL_LABELS={wifi:'Compatible con WiFi',hdzero:'Compatible con HDZero',analog:'Analógico probable',burst:'Digital a ráfagas · DJI/WiFi posible',digital:'Digital sin identificar',narrow:'Señal estrecha',unknown:'Desconocida'};
+export function signalShortLabel(signal,language='es'){
+ const en=language==='en';
+ return {analog:en?'Analog':'Analógico',hdzero:'HDZero',wifi:'WiFi',burst:'DJI/WiFi',digital:'Digital',narrow:en?'Narrowband':'Estrecha',unknown:en?'Unknown':'Desconocida'}[signal?.kind]??(en?'Unknown':'Desconocida');
+}
+
 
 // Join only measured bins. Prefer the LO closest to a bin, and preserve holes
 // and missing band edges: an incomplete block cannot establish its true width.

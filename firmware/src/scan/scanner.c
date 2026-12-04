@@ -44,6 +44,7 @@ static QueueHandle_t requests;
 static scan_config_t shared;
 static bool dirty;
 static volatile bool radio_lease, radio_lease_ack;
+static TaskHandle_t lease_task;
 bool scanner_radio_acquire(uint32_t timeout_ms) {
     radio_lease = true;
     int64_t end = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
@@ -53,6 +54,7 @@ bool scanner_radio_acquire(uint32_t timeout_ms) {
 }
 void scanner_radio_release(void) {
     radio_lease = false;
+    if(lease_task)xTaskNotifyGive(lease_task);
     /* Do not let a quick subsequent ENTER reuse the previous acknowledgement. */
     while (radio_lease_ack) vTaskDelay(1);
 }
@@ -710,7 +712,7 @@ static void wake(void) {
 }
 
 static void scanner_task(void *arg) {
-    (void)arg;
+    (void)arg;lease_task=xTaskGetCurrentTaskHandle();
     /* Until scanner_start. A notification, not vTaskSuspend: FreeRTOS is in
      * IRAM, and suspend/resume would add ~550 B of it (docs/claude-firmware.md, static RAM). */
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -724,7 +726,7 @@ static void scanner_task(void *arg) {
             wake(); /* includes restoring the 240 MHz CPU clock */
             sp->scanning = false;
             radio_lease_ack = true;
-            while (radio_lease) vTaskDelay(pdMS_TO_TICKS(10));
+            while (radio_lease) ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
             psd_restore_rf_region();
             /* VRX changed channel mode, gain and forced DC. Rebuild LT tables. */
             radio_force_recal();

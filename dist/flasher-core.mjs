@@ -1,9 +1,10 @@
+import {guardFlashReads,verifyFlashedFiles} from './flash-verification.mjs?v=20261204-flashverify1';
 // Laptimer installer, using the official Espressif loader. GPL-3.0-or-later.
 export const FLASH_BYTES=0x400000,JOURNAL_START=0x200000;
 const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,0x110000]]);
 export const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 export function validateManifest(manifest){
- if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.3.7'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
+ if(manifest?.schema!==1||manifest.chip!=='ESP32-C5'||manifest.flashSize!==FLASH_BYTES||manifest.version!=='0.3.8'||!Array.isArray(manifest.parts)||manifest.parts.length!==3)throw Error('Paquete de firmware incompatible.');
  const offsets=new Set();for(const part of manifest.parts){
   if(!regions.has(part.offset)||offsets.has(part.offset)||!Number.isInteger(part.size)||part.size<1||Math.ceil(part.size/4096)*4096+part.offset>regions.get(part.offset)||!/^firmware-c5-[a-z.]+\.bin$/.test(part.path)||!/^\w{64}$/.test(part.sha256)||!/^[a-f0-9]+$/.test(part.sha256))throw Error('Particiones o archivos de firmware no válidos.');
   offsets.add(part.offset);
@@ -19,6 +20,7 @@ export async function prepareFirmware(fetcher=fetch,base=new URL('./',import.met
  }));return {manifest,files};
 }
 export async function readRegion(loader,start,length,progress=()=>{}){
+ guardFlashReads(loader);
  const bytes=new Uint8Array(length);for(let offset=0;offset<length;offset+=65536){const size=Math.min(65536,length-offset),chunk=await loader.readFlash(start+offset,size);if(chunk.length!==size)throw Error('Lectura incompleta de la flash.');bytes.set(chunk,offset);progress(offset+size,length);}return bytes;
 }
 export function hasPartition(table,label,type,start,size){
@@ -50,10 +52,7 @@ export async function installFirmware(loader,firmware,progress=()=>{}){
  if(firmware.files.length!==3||new Set(firmware.files.map(f=>f.offset)).size!==3)throw Error('Faltan archivos de firmware.');
  await loader.writeFlash({fileArray:firmware.files.map(f=>({address:f.offset,data:f.data})),flashSize:'keep',flashMode:'keep',flashFreq:'keep',eraseAll:false,compress:true,
   reportProgress:(file,written,total)=>progress('write',(file+written/Math.max(1,total))/3)});
- for(const [index,file]of firmware.files.entries()){
-  const actual=await readRegion(loader,file.offset,file.data.length,(done,total)=>progress('verify',(index+done/total)/3));
-  if(await sha256(actual)!==file.sha256)throw Error('La verificación de la placa ha fallado. Puedes volver a instalar el firmware.');
- }
+ await verifyFlashedFiles(loader,firmware.files,progress);
  progress('done',1);
 }
 

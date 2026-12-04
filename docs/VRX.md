@@ -4,7 +4,7 @@ Web: https://diegomardev.github.io/laptimer-esp32/#vrx
 
 ## Uso
 
-Actualizar una vez mediante **Flashear ESP32** a 0.3.7. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
+Actualizar una vez mediante **Flashear ESP32** a 0.3.8. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
 
 Salir de VRX detiene la captura y devuelve receptor/USB al cronómetro. Los datos del evento permanecen en la web y la placa. Se comprueba que no hay carrera, cuenta atrás ni transferencia de evento en curso antes de cambiar de modo. El firmware repite la comprobación de carrera, aunque el cliente envíe comandos manuales.
 
@@ -12,7 +12,7 @@ Si el navegador dice que no puede abrir el puerto, cerrar otras pestañas o prog
 
 ## Protocolo
 
-- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.7.
+- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.8.
 - `VRX ENTER`: rechaza carreras activas o pines ocupados; espera un punto seguro del escáner, pausa la producción normal, libera su cola USB y activa transporte de vídeo. Devuelve `OK VRX ENTER` cuando el receptor y USB ya están reservados.
 - En VRX: `INFO`, `CAPS`, `FREQ`, `GAIN MANUAL`, `VFMSRC 1`, `PLSB AUTO`, `PVBS`, `PVFRAME`, `VFM`, `STOP` y diagnóstico. `LT START` y las escrituras del evento se rechazan.
 - `STOP`: detiene PARLIO/BitScrambler, devuelve los GPIO, completa el paquete pendiente con límite temporal y libera los buffers de vídeo.
@@ -68,3 +68,20 @@ cuatro pulsos necesarios; la prueba PAL reproducía cero líneas antes del
 cambio. La prueba sintética pasa en PAL/NTSC, las tres resoluciones y seis
 fases de bloque, y rechaza una entrada constante. Comprueba sincronismo
 horizontal; no sustituye una prueba RF, de color ni de fotogramas reales.
+
+## Integración alineada con el independiente (0.3.8)
+
+VRX posee toda el área RF durante la captura. El anillo de 56 KiB usa la misma
+base `0x40820000` del independiente 0.3.0. La imagen reserva 40 KiB en
+`0x40830000` y el trabajo 24 KiB en `0x4083a000`; la capacidad de salida vuelve
+a 24 líneas. Las notas de memoria 0.3.6 anteriores describen esa versión,
+no este mapa. Las cachés RF y ganancia temporales se invalidan y las tablas FFT
+se reconstruyen antes de devolver el área al analizador.
+
+Escáner y reloj esperan una notificación mientras VRX está activo. La web
+atiende el receptor de vídeo y no actualiza en segundo plano carrera o
+calibración. El diagnóstico incluye la identidad del firmware y el último
+`END VFM`, igual que el visor independiente. Se conserva la protección frente
+a iniciar vídeo durante una manga. El firmware no borra el evento al cambiar
+de modo. SDK fijado de la integración: ESP-IDF 5.5.5; la validación RF necesita
+comparación física y no queda probada únicamente por igualdad del código DSP.
