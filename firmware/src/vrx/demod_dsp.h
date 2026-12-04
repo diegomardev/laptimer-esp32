@@ -694,7 +694,14 @@ static unsigned VFP_ATTR vf_block_p8(vf_t *s, const uint8_t *x, unsigned n, uint
         s->vc->bucket += (int32_t)(((uint64_t)(n + gap_in) * s->vc->rate) / 40000000u);
         if (s->vc->bucket > 8192) s->vc->bucket = 8192;
     }
-    if (!s->locked && s->acq_wait) { s->acq_wait--; s->prev_n = 0; s->pinit = 1; s->sabs += n; return 0; }   /* searching: every 4th block */
+    /* One 8192-byte block holds only 3.2 PAL lines. Acquisition needs four
+     * sync edges (three spaced pairs), so an isolated block can never lock
+     * at some sample phases. Prime the carried tail on the last skipped
+     * block, then search the full overlapping window on the following one.
+     * Heavy acquisition still runs once every four blocks while unlocked. */
+    if (!s->locked && s->acq_wait > 1) { s->acq_wait--; s->prev_n = 0; s->pinit = 1; s->sabs += n; return 0; }
+    bool prime = !s->locked && s->acq_wait == 1;
+    if (prime) s->acq_wait = 0;
     if (s->pinit) { s->pphase = s->tab[x[3]]; s->pinit = 0; }
     if (s->src == 2) vf_disc_cvbs(x, nbn, s->bins + keep);
     else vf_disc_p8(x, nbn, s->tab, &s->pphase, s->bins + keep);
@@ -705,7 +712,7 @@ static unsigned VFP_ATTR vf_block_p8(vf_t *s, const uint8_t *x, unsigned n, uint
     s->cx_n = keep * 8 + n; s->cx_abs0 = s->sabs - (int64_t)keep * 8;
     s->prev_n = nb; s->sabs += n;
     uint32_t c1 = DM_CYC(); s->cyc_disc += c1 - c0;
-    unsigned nl = vf_lines(s, nb, t0_16 - (int64_t)keep * 16 / 5, out, max_lines, (int64_t)s->T16 + (3 << 16), c1);
+    unsigned nl = prime ? 0 : vf_lines(s, nb, t0_16 - (int64_t)keep * 16 / 5, out, max_lines, (int64_t)s->T16 + (3 << 16), c1);
     s->px_prev = x; s->px_prev_n = n;
     return nl;
 }

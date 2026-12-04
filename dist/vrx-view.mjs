@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {UnifiedVrxSession,vrxErrorMessage} from './vrx-session.mjs?v=20261204-vrxmemory1';
+import {UnifiedVrxSession,vrxErrorMessage} from './vrx-session.mjs?v=20261204-vrxtuning1';
 import {WebSerialTransport} from './vrx/transport.287b3c817d3cd8cc.mjs';
 import {selectEspPort} from './vrx/usb-port.d717f7eea80b0b85.mjs';
 import {CanvasVideoView} from './vrx/renderer.78ca0297fb81d8a8.mjs';

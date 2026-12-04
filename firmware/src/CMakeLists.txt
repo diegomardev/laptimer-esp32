@@ -5,6 +5,7 @@ set(sources
     "laptimer/lt_gain.c"
     "vrx/vrx.c"
     "vrx/vrx_mode.c"
+    "vrx/vrx_tuning.c"
     "vrx/burst_serial.c"
     "main.c"
     "gpio_out.c"

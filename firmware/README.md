@@ -1,4 +1,4 @@
-# Laptimer ESP32-C5 + VRX · firmware 0.3.6
+# Laptimer ESP32-C5 + VRX · firmware 0.3.7
 
 Derivado de **CapnBry/widscan58** (GPL-3.0-or-later), revisión
 `4b101a29dd6fe2708d93a4231944e56bd3af0a25`. Conserva su radio, DSP y protocolo.
@@ -215,3 +215,14 @@ el analizador detenido. Sus tablas FFT se regeneran antes de reanudarlo. Los
 buffers de vídeo usan los últimos 8 KiB del banco de captura, fuera del anillo
 DMA de 56 KiB. No se requiere un bloque contiguo del heap para la imagen.
 Consulte [VRX](../docs/VRX.md) para el mapa y las comprobaciones pendientes.
+
+## Sintonización VRX 0.3.7
+
+Restablece la secuencia 5 GHz de `ESPsoup/main/targets/esp32c5/tuning.h`: driver
+en banda dual, canal 140 de referencia, `phy_change_channel` a los MHz exactos y
+aplicación posterior del modo RX y la ganancia. El bloqueo PHY no se mantiene
+al llamar a las API públicas WiFi, evitando un bloqueo anidado. Se comprueba
+la lectura de frecuencia y banda con los offsets del PHY C5 fijado. Los errores
+del driver se devuelven al host y no se inicia DMA con una sintonización fallida.
+Al salir se restauran banda y canal previos; no cambia ninguna partición o dato
+del evento. `PCFG?` informa de frecuencia solicitada/aplicada, banda y error.

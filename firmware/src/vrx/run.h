@@ -19,6 +19,8 @@ static unsigned vc_next_every(unsigned n, int dir) {
 #define VC_EVERY_MAX 64u
 #include "video_frame_usb.h"
 static bool vfm_run_p8(vf_t *s) {
+    prepare_rx();
+    if(!rx_ready){reply("ERR vrx_tune\n");return false;}
     s->fin = 20000000; s->src = video_bs_selected ? 2 : 1;
     if (!vf_init(s)) { reply("ERR vfm_args\n"); return false; }
     dm_release(); video_usb_bytes=0;

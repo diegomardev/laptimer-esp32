@@ -4,7 +4,7 @@ Web: https://diegomardev.github.io/laptimer-esp32/#vrx
 
 ## Uso
 
-Actualizar una vez mediante **Flashear ESP32** a 0.3.6. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
+Actualizar una vez mediante **Flashear ESP32** a 0.3.7. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
 
 Salir de VRX detiene la captura y devuelve receptor/USB al cronómetro. Los datos del evento permanecen en la web y la placa. Se comprueba que no hay carrera, cuenta atrás ni transferencia de evento en curso antes de cambiar de modo. El firmware repite la comprobación de carrera, aunque el cliente envíe comandos manuales.
 
@@ -12,7 +12,7 @@ Si el navegador dice que no puede abrir el puerto, cerrar otras pestañas o prog
 
 ## Protocolo
 
-- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.6.
+- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.7.
 - `VRX ENTER`: rechaza carreras activas o pines ocupados; espera un punto seguro del escáner, pausa la producción normal, libera su cola USB y activa transporte de vídeo. Devuelve `OK VRX ENTER` cuando el receptor y USB ya están reservados.
 - En VRX: `INFO`, `CAPS`, `FREQ`, `GAIN MANUAL`, `VFMSRC 1`, `PLSB AUTO`, `PVBS`, `PVFRAME`, `VFM`, `STOP` y diagnóstico. `LT START` y las escrituras del evento se rechazan.
 - `STOP`: detiene PARLIO/BitScrambler, devuelve los GPIO, completa el paquete pendiente con límite temporal y libera los buffers de vídeo.
@@ -48,3 +48,23 @@ Para incidencias: detener vídeo, abrir **Diagnóstico**, leer el informe y anot
 ## Procedencia
 
 Captura/DSP/USB de ESPsoup y colaboradores; D32 y ruta de investigación RX de **Twotoz/C5VRX y colaboradores**: https://github.com/Twotoz/C5VRX · https://twotoz.github.io/C5VRX/ (incluye acceso a Discord). Coherencia de fotogramas y adaptación USB: diegomardev/esp32-c5-video-usb. Consulte THIRD_PARTY_NOTICES.md. No se incorpora código de Panda GPL-2.0-only.
+
+## Sin líneas ni sincronismo (0.3.7)
+
+La 0.3.7 recupera la sintonización 5 GHz del visor independiente. `PCFG` informa
+de la frecuencia pedida y la leída del PHY, `band_5g` y el último error. Para
+R6 sin ajuste fino debe mostrar `freq_mhz 5843 phy_mhz 5843 band_5g 1`.
+Esto verifica configuración, no la presencia o potencia de un VTX. `PSTAT peak`
+se mide al iniciar cada captura; un pico bajo no permite concluir por sí solo
+si el dron está apagado, emite en otro canal o existe un problema RF.
+
+La corrección se ha compilado para C5 y se prueba la secuencia real de llamadas,
+los errores, lectura incoherente y 1000 ciclos de restauración con driver simulado.
+No se ha podido repetir la prueba con un dron en el equipo de desarrollo.
+
+La búsqueda de sincronismo D32 conserva ahora una ventana de muestras entre
+bloques de búsqueda. Un bloque aislado de 204,8 µs no siempre contiene los
+cuatro pulsos necesarios; la prueba PAL reproducía cero líneas antes del
+cambio. La prueba sintética pasa en PAL/NTSC, las tres resoluciones y seis
+fases de bloque, y rechaza una entrada constante. Comprueba sincronismo
+horizontal; no sustituye una prueba RF, de color ni de fotogramas reales.

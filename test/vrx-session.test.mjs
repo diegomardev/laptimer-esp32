@@ -57,8 +57,13 @@ test('leaving while ENTER is acknowledged exits the acquired firmware mode befor
 
 test('video memory errors identify the firmware correction in both languages',()=>{
  for(const code of ['ERR vframe_memory','ERR vfm_memory largest 8000']){
-  assert.match(vrxErrorMessage(Error(code)),/0.3.6.*Flashear ESP32/);
-  assert.match(vrxErrorMessage(code,'en'),/0.3.6.*Flash ESP32/);
+  assert.match(vrxErrorMessage(Error(code)),/0.3.7.*Flashear ESP32/);
+  assert.match(vrxErrorMessage(code,'en'),/0.3.7.*Flash ESP32/);
  }
  assert.equal(vrxErrorMessage('ERR vfm_parlio'),'ERR vfm_parlio');
+});
+
+test('tuning failures explain the frequency readback and diagnostics in both languages',()=>{
+ assert.match(vrxErrorMessage('ERR vrx_tune ESP_ERR_INVALID_STATE'),/frecuencia.*Diagnóstico/);
+ assert.match(vrxErrorMessage('ERR vrx_tune ESP_FAIL','en'),/frequency.*Diagnostics/);
 });

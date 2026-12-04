@@ -27,10 +27,10 @@
 #include "link.h"
 #include "vrx.h"
 #include "vrx_mode.h"
+#include "vrx_tuning.h"
 #define SRAM_OWNER_REG 0x60095004u
 #define send_bytes burst_serial_send
 static void reply(const char *text) { (void)send_bytes(text,strlen(text)); }
-extern void phy_chip_set_chan(unsigned,unsigned);
 extern void phy_stop_tx_tone(unsigned);
 extern void phy_pbus_workmode(void);
 extern void phy_pbus_xpd_tx_off(void);
@@ -44,12 +44,13 @@ static video_gain_mode_t gain_mode=GAIN_MANUAL;
 static unsigned gain_code=34,frequency_mhz=5843;
 static vrx_mode_t mode;
 static bool rx_ready;
+static vrx_tuning_t tuning;
 static unsigned video_usb_bytes;
 static unsigned gain_max(void) { unsigned n=(REG_READ(0x600a702c)>>8)&127;return n<90?n:0; }
 static void gain_apply(void) { if(gain_code>gain_max())gain_code=gain_max();force_rx_gain(gain_mode==GAIN_MANUAL,gain_code,0); }
 static void prepare_rx(void) {
     if(rx_ready)return;
-    phy_chip_set_chan(frequency_mhz,0);
+    if(vrx_tuning_apply(&tuning,frequency_mhz)!=ESP_OK)return;
     phy_stop_tx_tone(1);phy_pbus_workmode();phy_pbus_xpd_tx_off();phy_pbus_xpd_rx_on(1);phy_set_rxclk_en(1);
     gain_apply();rx_ready=true;
 }
@@ -100,11 +101,13 @@ static unsigned vf_state(const vf_t *s) { return(s->locked?1u:0)|(s->vlocked?2u:
 bool vrx_active(void) { return mode.active; }
 static bool acquire_radio(void) { return scanner_radio_acquire(2000); }
 static const vrx_mode_ops_t mode_ops={acquire_radio,link_video_enter,link_video_exit,scanner_radio_release};
-static bool leave(void) {
-    if(!mode.active)return true;
+static esp_err_t leave(void) {
+    if(!mode.active)return ESP_OK;
+    esp_err_t restored=vrx_tuning_restore(&tuning);
+    if(restored!=ESP_OK)return restored;
     phy_pbus_workmode();rx_ready=false;dc_forced=false;
-    if(!vrx_mode_exit(&mode,&mode_ops))return false;
-    free(vrx_stats);vrx_stats=NULL;vf_have=vc_have=false;return true;
+    if(!vrx_mode_exit(&mode,&mode_ops))return ESP_ERR_NO_MEM;
+    free(vrx_stats);vrx_stats=NULL;vf_have=vc_have=false;return ESP_OK;
 }
 static void stats(void) {
     char h[384];
@@ -130,17 +133,20 @@ bool vrx_command(const char *line) {
         reply("OK VRX ENTER\n");return true;
     }
     if(!strcmp(line,"VRX EXIT")) {
-        bool ok=leave();link_text(ok?"OK VRX EXIT\n":"ERR vrx_exit_memory\n");return true;
+        esp_err_t err=leave();
+        if(err==ESP_OK)link_text("OK VRX EXIT\n");
+        else {char h[96];snprintf(h,sizeof(h),"ERR vrx_exit %s\n",esp_err_to_name(err));reply(h);}
+        return true;
     }
     if(!mode.active)return false;
     /* A fresh Laptimer browser can recover ownership after another tab closed.
      * Switching during VFM first requires STOP (the run loop owns input). */
-    if(!strcmp(line,"LT INFO")){if(!leave()){reply("ERR vrx_exit_memory\n");return true;}return false;}
+    if(!strcmp(line,"LT INFO")){if(leave()!=ESP_OK){reply("ERR vrx_exit\n");return true;}return false;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.6 VRX\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.7 VRX\n");return true;}
     if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED\n");return true;}
     unsigned n;char x;
-    if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;prepare_rx();reply("OK\n");}
+    if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}
     else if(sscanf(line,"GAIN MANUAL %u %c",&n,&x)==1&&n>=30&&n<=45){phy_pbus_workmode();dc_forced=false;gain_code=n;gain_apply();reply("OK\n");}
     else if(!strcmp(line,"GAIN?")){char h[80];snprintf(h,sizeof(h),"GAIN MANUAL %u max %u\n",gain_code,gain_max());reply(h);}
     else if(!strcmp(line,"VFMSRC 1")||!strcmp(line,"PLSB AUTO")){pc_lsb=-1;reply("OK\n");}
@@ -150,7 +156,7 @@ bool vrx_command(const char *line) {
     else if(!strcmp(line,"PVFRAME?")){char h[128];snprintf(h,sizeof(h),"PVFRAME %u complete %u dropped %u ny %u nc %u bytes %u\n",video_frame_mode,video_picture.complete,video_picture.dropped,video_picture.ny,video_picture.nc,video_picture.bytes);reply(h);}
     else if(!strcmp(line,"DSTAT?"))stats();
     else if(!strcmp(line,"DCCAL?"))dc_report();
-    else if(!strcmp(line,"PCFG?"))reply("PCFG UNIFIED upper-bank 65536 ring 57344\n");
+    else if(!strcmp(line,"PCFG?")){char h[256];snprintf(h,sizeof(h),"PCFG UNIFIED upper-bank 65536 ring 57344 freq_mhz %u phy_mhz %u band_5g %u tune driver error %s\n",frequency_mhz,tuning.applied_mhz,tuning.band_5g,esp_err_to_name(tuning.error));reply(h);}
     else if(!strcmp(line,"PSTAT?")){char h[160];snprintf(h,sizeof(h),"PSTAT blocks %u lost %llu overruns %u late %u lsb %u peak %u\n",pe_have?pe_last.blocks:0,(unsigned long long)(pe_have?pe_last.lost:0),pe_have?pe_last.overruns:0,pe_have?pe_last.late:0,pc_last_lsb,pc_last_peak);reply(h);}
     else if(!strncmp(line,"VFM ",4)){
         unsigned div;int nn=0;vf_t s;
