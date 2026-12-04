@@ -1,4 +1,4 @@
-import {RfSurvey,capturePages,sampledChannels} from './rf-survey.mjs?v=20261204-types1';
+import {RfSurvey,capturePages,sampledChannels} from './rf-survey.mjs?v=20261204-types2';
 import {mixedRecommendations,interferenceWarnings} from './rf-coexistence.mjs?v=20261204-types1';
 import {SignalClassifier,SIGNAL_LABELS} from './signal-types.mjs?v=20261204-types1';
 import { Panorama } from './widscan-panorama.mjs?v=20261204-types1';

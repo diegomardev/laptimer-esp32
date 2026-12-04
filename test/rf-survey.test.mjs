@@ -67,3 +67,10 @@ test('wide video suggestions account for energy and coverage beyond the 20 MHz a
  assert.deepEqual(mixedRecommendations(rows,[{system:'hdzero'}],37),[]);
  assert.equal(mixedRecommendations(rows,[{system:'analog'}],37).length,1);
 });
+
+test('all 80 narrow FHSS windows remain fully covered at the real C5 312.5 kHz bin spacing',()=>{
+ const store=new PanoramaFeed();store.deviceMode=true;
+ for(const loKhz of [2420000,2460000])store.ingestDevice({loKhz,startOffHz:-39882813,binHz:312500,seq:loKhz,db:new Float32Array(256).fill(-90)});
+ const survey=new RfSurvey();survey.ingest(store,0);const result=survey.update(store,'24',[],0);
+ assert.equal(result.measured,80);assert.ok(result.hops.every(h=>h.coverage>.99&&h.state==='quiet'));
+});

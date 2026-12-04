@@ -15,9 +15,12 @@ export function capturePages(band,bands){
 }
 export function windowStats(m,center,width){
  if(!m||width<=0)return {coverage:0,meanDb:NaN,peakDb:NaN,activity:NaN,noiseDbfs:NaN};
- const first=Math.max(0,Math.ceil((center-width/2-m.start)/m.step)),last=Math.min(m.db.length-1,Math.floor((center+width/2-m.start)/m.step));let n=0,power=0,peak=-Infinity,active=0,noise=0;
- for(let i=first;i<=last;i++)if(Number.isFinite(m.db[i])){n++;power+=10**((m.db[i]-m.floor[i])/10);peak=Math.max(peak,m.peak?.[i]??m.db[i]-m.floor[i]);active+=m.activity?.[i]??Number(m.db[i]-m.floor[i]>=6);noise+=m.floor[i];}
- return {coverage:Math.min(1,n/Math.max(1,width/m.step)),meanDb:n?10*Math.log10(power/n):NaN,peakDb:n?peak:NaN,activity:n?active/n:NaN,noiseDbfs:n?noise/n:NaN};
+ const low=center-width/2,high=center+width/2,first=Math.max(0,Math.ceil((low-m.start-m.step/2)/m.step)),last=Math.min(m.db.length-1,Math.floor((high-m.start+m.step/2)/m.step));let covered=0,power=0,peak=-Infinity,active=0,noise=0;
+ // A bin represents a frequency interval, not just its centre. Weight the
+ // partially intersecting edge bins; narrow FHSS windows otherwise alternate
+ // between two and three bins and falsely report missing C5 coverage.
+ for(let i=first;i<=last;i++)if(Number.isFinite(m.db[i])){const frequency=m.start+i*m.step,weight=Math.max(0,Math.min(high,frequency+m.step/2)-Math.max(low,frequency-m.step/2));if(!weight)continue;covered+=weight;power+=weight*10**((m.db[i]-m.floor[i])/10);peak=Math.max(peak,m.peak?.[i]??m.db[i]-m.floor[i]);active+=weight*(m.activity?.[i]??Number(m.db[i]-m.floor[i]>=6));noise+=weight*m.floor[i];}
+ return {coverage:Math.min(1,covered/width),meanDb:covered?10*Math.log10(power/covered):NaN,peakDb:covered?peak:NaN,activity:covered?active/covered:NaN,noiseDbfs:covered?noise/covered:NaN};
 }
 export class RfSurvey{
  constructor({limit=32}={}){this.limit=limit;this.reset();}
