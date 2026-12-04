@@ -44,6 +44,7 @@ static video_gain_mode_t gain_mode=GAIN_MANUAL;
 static unsigned gain_code=34,frequency_mhz=5843;
 static vrx_mode_t mode;
 static bool rx_ready;
+static unsigned video_usb_bytes;
 static unsigned gain_max(void) { unsigned n=(REG_READ(0x600a702c)>>8)&127;return n<90?n:0; }
 static void gain_apply(void) { if(gain_code>gain_max())gain_code=gain_max();force_rx_gain(gain_mode==GAIN_MANUAL,gain_code,0); }
 static void prepare_rx(void) {
@@ -76,17 +77,18 @@ static vrx_stats_t *vrx_stats;
 #define vc_cfg (vrx_stats->config)
 #define vc_last (vrx_stats->color_last)
 static bool vf_have,vc_have;
-/* The scanner is held. Reuse its diagnostic scratch after the permanent
- * 29 KiB FFT tables, before the calibration cache at +0xa000. No heap churn. */
-#define VRX_SCRATCH_BYTES (0xa000u-29u*1024u)
-static unsigned dm_used;
+#include "video_memory.h"
+/* The upper 8 KiB are outside PARLIO's 56 KiB ring. DC snapshots use them
+ * only before streaming, so the lookup table is copied AFTER pe_start_mode. */
+static size_t dm_used;
 static void *dm_fast_alloc(size_t n) {
-    n=(n+15u)&~15u;
-    if(n>VRX_SCRATCH_BYTES-dm_used)return NULL;
-    void *p=(void *)(0x40820000u+29u*1024u+dm_used);dm_used+=(unsigned)n;return p;
+    return video_scratch_take((uint8_t *)(VIDEO_RF_BASE+VIDEO_SCRATCH_OFFSET),&dm_used,n);
 }
 static void dm_fast_free(void *p) { (void)p; }
 static void dm_release(void) { dm_used=0; }
+static uint8_t *video_frame_buffer(unsigned pixels,unsigned segments) {
+    return video_picture_bytes(pixels,segments)?(uint8_t *)VIDEO_RF_BASE:NULL;
+}
 static int32_t vf_khz(const vf_t *s,int32_t z16) {
     if(s->src==2)return (int32_t)(-((int64_t)s->pol*z16*32+17*16)*s->fin/(16ll*21*1024*1000));
     return (int32_t)(-(int64_t)s->pol*z16*s->fin/(16ll*1024*1000));
@@ -105,9 +107,9 @@ static bool leave(void) {
     free(vrx_stats);vrx_stats=NULL;vf_have=vc_have=false;return true;
 }
 static void stats(void) {
-    char h[320];
-    snprintf(h,sizeof(h),"DSTAT vfm blocks %u lines %u out %u relocks %u std %d frames %u dropped %u\n",
-             vf_have?vf_last.blocks:0,vf_have?vf_last.lines:0,vf_have?vf_last.l_out:0,vf_have?vf_last.relocks:0,vf_have?vf_last.std:0,video_picture.complete,video_picture.dropped);reply(h);
+    char h[384];
+    snprintf(h,sizeof(h),"DSTAT vfm blocks %u lines %u out %u relocks %u std %d frames %u dropped %u heap_free %u largest %u picture_reserved %u scratch %u usb_ring %u\n",
+             vf_have?vf_last.blocks:0,vf_have?vf_last.lines:0,vf_have?vf_last.l_out:0,vf_have?vf_last.relocks:0,vf_have?vf_last.std:0,video_picture.complete,video_picture.dropped,(unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),(unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),VIDEO_PICTURE_BYTES,VIDEO_SCRATCH_BYTES,video_usb_bytes);reply(h);
 }
 bool vrx_command(const char *line) {
     if(!strcmp(line,"VRX ENTER")) {
@@ -135,7 +137,7 @@ bool vrx_command(const char *line) {
      * Switching during VFM first requires STOP (the run loop owns input). */
     if(!strcmp(line,"LT INFO")){if(!leave()){reply("ERR vrx_exit_memory\n");return true;}return false;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.5 VRX\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.6 VRX\n");return true;}
     if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;prepare_rx();reply("OK\n");}

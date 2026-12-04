@@ -28,6 +28,7 @@
  * PARLIO path (VFMSRC 0, STRSRC 0, no PCAP/PRUN/PDIAG) on a board that has anything connected to those pins.
  */
 #pragma once
+#include "video_memory.h"
 #include "driver/parlio_rx.h"
 #include "video_bs_rx.h"
 #include "driver/gpio.h"
@@ -168,7 +169,7 @@ static void pc_close(void) {
 }
 
 /* Bank 1 (the dump window) is free while the dump does not own it: ring / snapshot buffer there (no heap). */
-#define PC_BANK1 ((uint8_t *)0x40830000u)
+#define PC_BANK1 ((uint8_t *)(VIDEO_RF_BASE+VIDEO_RX_OFFSET))
 #define PC_BANK1_SIZE 65536u
 static bool pc_use_bank1(void) { return !(pc_modem_flags & 2); }
 
@@ -226,7 +227,7 @@ static unsigned pc_level(unsigned *peak_lsb) {
  * next complete block in place (no copy); if the consumer fell more than the ring minus one block behind, it
  * jumps to the newest complete block and reports the skipped bytes as gap (exact, counted in bytes = samples).
  * pe_done() checks afterwards that the producer did not overwrite the block while it was being processed. */
-#define PE_RING 57344u
+#define PE_RING VIDEO_RX_BYTES
 #define PE_BLK 8192u
 typedef struct {
     uint8_t *ring; unsigned lsb, peak;

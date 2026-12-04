@@ -1,4 +1,4 @@
-# Laptimer ESP32-C5 + VRX · firmware 0.3.5
+# Laptimer ESP32-C5 + VRX · firmware 0.3.6
 
 Derivado de **CapnBry/widscan58** (GPL-3.0-or-later), revisión
 `4b101a29dd6fe2708d93a4231944e56bd3af0a25`. Conserva su radio, DSP y protocolo.
@@ -194,13 +194,12 @@ La compilación de esta integración es para ESP32-C5 y ESP-IDF 5.5.5 (PlatformI
 
 ### Memoria y exclusión
 
-- 0x40820000–0x408273ff: tablas FFT permanentes del laptimer.
-- 0x40827400–0x40829fff: trabajo temporal de FFT/estadística o buffers de VFM. Nunca se usan a la vez.
+- 0x40820000–0x40829fff: tablas/trabajo del analizador o fotograma VRX completo (40 KiB), con uso exclusivo. Las tablas se regeneran al salir del vídeo.
 - 0x4082a000–0x4082ffff: cachés de calibración del laptimer, conservadas.
-- 0x40830000–0x4083ffff: captura I/Q del laptimer o anillo PARLIO de vídeo.
+- 0x40830000–0x4083dfff: captura I/Q del laptimer o anillo PARLIO de vídeo (56 KiB).
+- 0x4083e000–0x4083ffff: captura I/Q o buffers de trabajo VRX (8 KiB), fuera del anillo PARLIO.
 
-Se mantiene el guard de enlazado que impide que IRAM, datos o BSS invadan el banco RF. Las funciones de FreeRTOS y ringbuffer que el SDK identifica como no ISR van a flash; el DSP de vídeo y las interrupciones siguen en RAM. La cola normal USB se libera temporalmente y se reinstala al salir de VRX. Los buffers de fotograma se liberan al parar vídeo. Recomendado: D32, 128 píxeles por línea, color automático, sintonía 0, ganancia 34. Una resolución mayor necesita más heap; un fallo de reserva devuelve un error y no inicia la captura.
-
+Se mantiene el guard de enlazado que impide que IRAM, datos o BSS invadan el banco RF. Las funciones de FreeRTOS y ringbuffer que el SDK identifica como no ISR van a flash; el DSP de vídeo y las interrupciones siguen en RAM. La cola normal USB se libera temporalmente y se reinstala al salir de VRX. El fotograma no se reserva en el heap: hasta 256 × 144 con color de 16 segmentos cabe en su área reservada. Recomendado: D32, 128 píxeles por línea, color automático, sintonía 0, ganancia 34. La cola USB se adapta al heap disponible (16, 8 o 4 KiB).
 Los ocho pines de bucle PARLIO (0, 1, 3, 4, 5, 7, 10 y 23) deben estar libres. El firmware rechaza entrar si la configuración de GPIO los está usando. Se restablecen como entradas al terminar la captura.
 
 ### Validación y límites
@@ -208,3 +207,11 @@ Los ocho pines de bucle PARLIO (0, 1, 3, 4, 5, 7, 10 y 23) deben estar libres. E
 La captura procede del firmware experimental de vídeo que recibió imagen real en R6. La integración unificada se compiló y pasó las pruebas automáticas de exclusión y fotogramas, pero no se pudo comprobar en la placa durante su publicación porque estaba desconectada. La calidad y estabilidad del vídeo siguen siendo experimentales; no se garantiza imagen perfecta ni resolución PAL/NTSC completa.
 
 Ver THIRD_PARTY.md y LICENSE para procedencia y condiciones GPL.
+
+## Memoria VRX 0.3.6
+
+El fotograma usa el área RF reservada de 40 KiB, compartida exclusivamente con
+el analizador detenido. Sus tablas FFT se regeneran antes de reanudarlo. Los
+buffers de vídeo usan los últimos 8 KiB del banco de captura, fuera del anillo
+DMA de 56 KiB. No se requiere un bloque contiguo del heap para la imagen.
+Consulte [VRX](../docs/VRX.md) para el mapa y las comprobaciones pendientes.

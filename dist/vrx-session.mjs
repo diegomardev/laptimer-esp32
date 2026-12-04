@@ -19,7 +19,7 @@ export class UnifiedVrxSession {
    if(!this.canEnter())throw Error('El cronometraje sigue activo.');
    await this.transport.open(port);check();
    try{await this.transport.command('VRX ENTER',line=>line==='OK VRX ENTER',8000);}
-   catch(error){throw Error('VRX necesita el firmware unificado 0.3.5. Usa Flashear ESP32. '+error.message);}
+   catch(error){throw Error('VRX necesita el firmware unificado 0.3.6. Usa Flashear ESP32. '+error.message);}
    this.entered=true;check();
    await this.receiver.identify();check();
    if(!this.receiver.capabilities.has('UNIFIED'))throw Error('Instala el firmware unificado desde Flashear ESP32.');
@@ -41,4 +41,12 @@ export class UnifiedVrxSession {
    }finally{this.entered=false;await this.transport.close();this.transition=false;this.onState({state:'disconnected'});}
   })();try{return await this.closing;}finally{this.closing=null;}
  }
+}
+
+export function vrxErrorMessage(error,language='es'){
+ const message=String(error?.message??error??'');
+ if(/\bERR (?:vframe_memory|vfm_memory)\b/.test(message))return language==='en'
+  ?'VRX could not reserve video memory. Install unified firmware 0.3.6 from Flash ESP32 and reconnect. ('+message+')'
+  :'VRX no pudo reservar la memoria del vídeo. Instala el firmware unificado 0.3.6 desde Flashear ESP32 y vuelve a conectar. ('+message+')';
+ return message;
 }

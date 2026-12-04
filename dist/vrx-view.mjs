@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {UnifiedVrxSession} from './vrx-session.mjs?v=20261204-unified1';
+import {UnifiedVrxSession,vrxErrorMessage} from './vrx-session.mjs?v=20261204-vrxmemory1';
 import {WebSerialTransport} from './vrx/transport.287b3c817d3cd8cc.mjs';
 import {selectEspPort} from './vrx/usb-port.d717f7eea80b0b85.mjs';
 import {CanvasVideoView} from './vrx/renderer.78ca0297fb81d8a8.mjs';
@@ -42,7 +42,7 @@ export class VrxView {
  }
  get active(){return this.session.active;}
  get port(){return this.session.transport.port;}
- error(text){this.q('error').textContent=text;}
+ error(text){this.q('error').textContent=vrxErrorMessage(text,this.language());}
  async run(action){this.error('');try{await action();}catch(e){this.error(e.message);this.notify(e.message);}finally{this.update();}}
  async connect(){
   if(!navigator.serial)throw Error(this.language()==='en'?'Use Chrome or Edge with Web Serial.':'Usa Chrome o Edge con Web Serial.');

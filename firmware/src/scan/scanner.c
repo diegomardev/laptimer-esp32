@@ -725,6 +725,7 @@ static void scanner_task(void *arg) {
             sp->scanning = false;
             radio_lease_ack = true;
             while (radio_lease) vTaskDelay(pdMS_TO_TICKS(10));
+            psd_restore_rf_region();
             /* VRX changed channel mode, gain and forced DC. Rebuild LT tables. */
             radio_force_recal();
             radio_set_tune_skip(radio_get_tune_skip());

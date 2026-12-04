@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {UnifiedVrxSession} from '../dist/vrx-session.mjs';
+import {UnifiedVrxSession,vrxErrorMessage} from '../dist/vrx-session.mjs';
 class Transport {
  constructor(){this.connected=false;this.commands=[];this.listeners=[];this.generation=0;}
  subscribe(fn){this.listeners.push(fn);return()=>{};}
@@ -53,4 +53,12 @@ test('leaving while ENTER is acknowledged exits the acquired firmware mode befor
  const s=new UnifiedVrxSession({transport});const connecting=s.connect({});await atEnter;
  const closing=s.disconnect();acknowledge();await assert.rejects(connecting,/cancelada/);await closing;
  assert.deepEqual(transport.commands,['VRX ENTER','VRX EXIT']);assert.equal(s.active,false);
+});
+
+test('video memory errors identify the firmware correction in both languages',()=>{
+ for(const code of ['ERR vframe_memory','ERR vfm_memory largest 8000']){
+  assert.match(vrxErrorMessage(Error(code)),/0.3.6.*Flashear ESP32/);
+  assert.match(vrxErrorMessage(code,'en'),/0.3.6.*Flash ESP32/);
+ }
+ assert.equal(vrxErrorMessage('ERR vfm_parlio'),'ERR vfm_parlio');
 });

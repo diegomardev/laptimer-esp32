@@ -24,6 +24,9 @@ const char *psd_fft_name(psd_fft_t type);
 /* Tables and work buffers load on demand per FFT type. Release everything the
  * selected type does not need (FFTEVAL loads all of them temporarily). */
 void psd_release_unused(void);
+/* Rebuild borrowed RF-region FFT tables without reallocating their index tables.
+ * Scanner exclusively owns the radio again; call before the next hop. */
+void psd_restore_rf_region(void);
 
 /* psd_compute uses at most this many segments (the SEGMENTS limit). */
 #define PSD_MAX_SEGMENTS 64

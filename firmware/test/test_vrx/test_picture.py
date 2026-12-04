@@ -96,6 +96,8 @@ int main(void){
  (void)video_picture_line;(void)video_picture_luma;(void)video_picture_chroma;
  static uint8_t image[32640],copy[32640];for(unsigned j=0;j<sizeof(image);j++)image[j]=(uint8_t)(j*31);
  memcpy(copy,image,sizeof(image));
+ for(st_ring_size=4096;st_ring_size<=16384;st_ring_size*=2){
+ used=st_ring_size;wire_n=crc_calls=max_put=0;draining=false;
  video_picture=(video_picture_t){.data=image,.bytes=sizeof(image),.width=256,.height=120,.segments=16,.standard=2,.stamp=16000,.pending=true};
  uint32_t seq=7;
  video_picture_pump(&seq);assert(crc_calls==0&&wire_n==0&&seq==7&&video_picture.pending);
@@ -105,6 +107,7 @@ int main(void){
  const char *header="VFR 7 1000 256 120 2 16 b181ce70\n";
  assert(wire_n==strlen(header)+sizeof(image));assert(!memcmp(wire,header,strlen(header)));
  assert(!memcmp(wire+strlen(header),image,sizeof(image)));
+ }
  return 0;
 }
 '''

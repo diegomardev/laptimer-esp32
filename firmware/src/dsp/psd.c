@@ -165,6 +165,25 @@ esp_err_t psd_init(void) {
     return ensure(fft_type);
 }
 
+/* Only the table/work region is borrowed by VRX. Heap windows, index tables,
+ * scanner configuration and the RF calibration cache are kept intact. Use the
+ * pinned esp-dsp initialization formulas without freeing/reallocating anything. */
+void psd_restore_rf_region(void) {
+    if(!region)return;
+    if(loaded_r4){
+        for(int i=0;i<dsps_fft4r_w_table_size;i++){
+            float angle=2*M_PI*i/(float)dsps_fft4r_w_table_size;
+            dsps_fft4r_w_table_fc32[2*i]=cosf(angle);
+            dsps_fft4r_w_table_fc32[2*i+1]=sinf(angle);
+        }
+    }
+    if(loaded_r2){
+        (void)dsps_gen_w_r2_fc32(dsps_fft_w_table_fc32,dsps_fft_w_table_size);
+        (void)dsps_bit_rev_fc32_ansi(dsps_fft_w_table_fc32,dsps_fft_w_table_size>>1);
+    }
+    window_n=0;
+}
+
 static void window_setup(unsigned n, bool natural) {
     if (window_n == n && dest_natural == natural) return;
     window_s1 = window_s2 = 0;

@@ -21,7 +21,7 @@ static unsigned vc_next_every(unsigned n, int dir) {
 static bool vfm_run_p8(vf_t *s) {
     s->fin = 20000000; s->src = video_bs_selected ? 2 : 1;
     if (!vf_init(s)) { reply("ERR vfm_args\n"); return false; }
-    dm_release();
+    dm_release(); video_usb_bytes=0;
     vc_t *vc = vc_cfg.nseg ? &vc_cfg : NULL; const bool cauto = vc && !vc->every;
     if (vc) {
         if (cauto) vc->every = 16;                      /* automatic: start moderate, the governor adapts within ~0.1 s */
@@ -30,22 +30,27 @@ static bool vfm_run_p8(vf_t *s) {
     memset(&video_picture,0,sizeof(video_picture));
     video_picture.segments = vc ? vc->nseg : 0;
     if (video_frame_mode) {
-        video_picture.data = heap_caps_malloc(144*(s->px+video_picture.segments),MALLOC_CAP_8BIT);
-        if (!video_picture.data) { reply("ERR vframe_memory\n"); return false; }
+        video_picture.data = video_frame_buffer(s->px,video_picture.segments);
+        if (!video_picture.data) { reply("ERR vframe_size\n"); return false; }
         // Coherent capture is selected per field, without a line token bucket.
         s->rate_Bps=0;
     }
-    const unsigned rec = VF_REC + s->px, maxl = PFR * 6, crec = vc ? VC_REC + 2 * vc->nseg : 0;
+    const unsigned rec = VF_REC + s->px, maxl = VIDEO_OUTPUT_LINES, crec = vc ? VC_REC + 2 * vc->nseg : 0;
     uint8_t *tab = dm_fast_alloc(256), *out = dm_fast_alloc(maxl * rec), *cout = vc ? dm_fast_alloc(maxl * crec) : NULL;
     int16_t *bins = dm_fast_alloc((VFP_KEEP + PE_BLK / 8 + 4) * sizeof(int16_t));
-    vf_run_t *runs = heap_caps_malloc(384 * sizeof(vf_run_t), MALLOC_CAP_8BIT);
-    bool ring = tab && out && bins && runs && (!vc || cout) && ring_open_sz(16384);
-    if (!ring) {
-        free(video_picture.data); video_picture.data=NULL;
-        dm_fast_free(tab); dm_fast_free(out); dm_fast_free(bins); free(runs); dm_fast_free(cout);
-        char e[64]; snprintf(e, sizeof(e), "ERR vfm_memory %u\n", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)); reply(e); return false;
+    vf_run_t *runs = dm_fast_alloc(384 * sizeof(vf_run_t));
+    bool ring = tab && out && bins && runs && (!vc || cout);
+    if(ring){
+        /* A smaller TX queue changes backpressure/FPS, never image coherence. */
+        ring=ring_open_sz(16384)||ring_open_sz(8192)||ring_open_sz(4096);
+        if(ring)video_usb_bytes=st_ring_size;
     }
-    memcpy(tab, vf_ptab, 256);
+    if (!ring) {
+        video_picture.data=NULL;
+        dm_fast_free(tab); dm_fast_free(out); dm_fast_free(bins); dm_fast_free(runs); dm_fast_free(cout);
+        char e[96]; snprintf(e, sizeof(e), "ERR vfm_memory largest %u free %u\n", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),(unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)); reply(e); return false;
+    }
+
     s->tab = tab; s->bins = bins; s->runs = runs; s->maxruns = 384;
     if (vc) { vc->out = cout; vc->max = maxl; vc->n = 0; s->vc = vc; }
     uint32_t c_drop_seen = 0; unsigned quiet = 0; int32_t w_ema = 0;
@@ -54,7 +59,10 @@ static bool vfm_run_p8(vf_t *s) {
     pc_level_robust = true;
     esp_err_t pe_err = pe_start_mode(&e, video_bs_selected != 0);
     pc_level_robust = false;
-    if (pe_err) { ring_close(); dm_fast_free(tab); dm_fast_free(out); dm_fast_free(bins); free(runs); dm_fast_free(cout); free(video_picture.data); video_picture.data=NULL; reply("ERR vfm_parlio\n"); return false; }
+    if (pe_err) { ring_close(); dm_fast_free(tab); dm_fast_free(out); dm_fast_free(bins); dm_fast_free(runs); dm_fast_free(cout); video_picture.data=NULL; reply("ERR vfm_parlio\n"); return false; }
+    /* Calibration snapshots cover the whole upper aperture. Populate the
+     * table only after they finish and continuous DMA is restricted to RX. */
+    memcpy(tab, vf_ptab, 256);
     if (vc) {   /* colour: 4 more fields in the OK line (nseg, every or 0 = automatic, step, colour budget); own 1/8 of the USB budget */
         vc->rate = s->rate_Bps / 8;
         snprintf(h, sizeof(h), "OK VFM %u %u %u %u %u %u %u %u %u %u %u %" PRIu32 "\n", s->fin, s->D, s->px, s->std_force, s->pol_force, s->sel, s->rate_Bps, PE_BLK,
@@ -138,13 +146,13 @@ static bool vfm_run_p8(vf_t *s) {
         while(video_picture.pending && esp_timer_get_time()<flush_limit) video_picture_pump(&seq);
     }
     ring_close();
-    free(video_picture.data); video_picture.data=NULL;
+    video_picture.data=NULL;
     vf_last = *s; vf_have = true;
     if (vc) { vc_last = *vc; vc_last.out = NULL; vc_have = true; vf_last.vc = &vc_last; s->vc = NULL; }
     snprintf(h, sizeof(h), "END VFM %" PRIu32 " %" PRIu32 " %" PRIu64 " %" PRIu32 " %" PRIu32 " %" PRIu32 " %" PRIu32 " %s\n", seq, e.blocks, e.lost, overruns,
              s->lines, s->l_out, s->l_drop_rate, why);
     burst_serial_drain_stop();
     reply(h);
-    dm_fast_free(tab); dm_fast_free(bins); free(runs); dm_fast_free(out); dm_fast_free(cout);
+    dm_fast_free(tab); dm_fast_free(bins); dm_fast_free(runs); dm_fast_free(out); dm_fast_free(cout);
     return true;
 }

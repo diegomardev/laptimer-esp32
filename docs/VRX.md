@@ -4,7 +4,7 @@ Web: https://diegomardev.github.io/laptimer-esp32/#vrx
 
 ## Uso
 
-Actualizar una vez mediante **Flashear ESP32** a 0.3.5. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
+Actualizar una vez mediante **Flashear ESP32** a 0.3.6. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
 
 Salir de VRX detiene la captura y devuelve receptor/USB al cronómetro. Los datos del evento permanecen en la web y la placa. Se comprueba que no hay carrera, cuenta atrás ni transferencia de evento en curso antes de cambiar de modo. El firmware repite la comprobación de carrera, aunque el cliente envíe comandos manuales.
 
@@ -12,7 +12,7 @@ Si el navegador dice que no puede abrir el puerto, cerrar otras pestañas o prog
 
 ## Protocolo
 
-- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.5.
+- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.6.
 - `VRX ENTER`: rechaza carreras activas o pines ocupados; espera un punto seguro del escáner, pausa la producción normal, libera su cola USB y activa transporte de vídeo. Devuelve `OK VRX ENTER` cuando el receptor y USB ya están reservados.
 - En VRX: `INFO`, `CAPS`, `FREQ`, `GAIN MANUAL`, `VFMSRC 1`, `PLSB AUTO`, `PVBS`, `PVFRAME`, `VFM`, `STOP` y diagnóstico. `LT START` y las escrituras del evento se rechazan.
 - `STOP`: detiene PARLIO/BitScrambler, devuelve los GPIO, completa el paquete pendiente con límite temporal y libera los buffers de vídeo.
@@ -20,11 +20,28 @@ Si el navegador dice que no puede abrir el puerto, cerrar otras pestañas o prog
 
 La imagen VFR contiene todas las filas Y y su plano de color reducido, una longitud acotada y CRC del conjunto. El ESP descarta campos incompletos, cruces de campo, muestras sobrescritas, retrocesos de fila y capturas que exceden la duración de un campo. El navegador conserva el último fotograma completo si el siguiente falla.
 
+## Memoria (0.3.6)
+
+`ERR vframe_memory` en 0.3.5 se debía a reservar un fotograma contiguo en el
+heap compartido con el cronómetro. Ahora la imagen ocupa los primeros 40 KiB
+del banco RF reservado, prestados por el analizador mientras está pausado. El
+fotograma más grande de la web (256 × 144, color de 16 segmentos) usa 39.168
+bytes. La caché RF de +0xa000 a +0xffff permanece intacta. El anillo de recepción
+ocupa 56 KiB del banco superior; sus últimos 8 KiB albergan buffers de trabajo.
+Las capturas de calibración terminan antes de inicializar esos buffers.
+Al salir de VRX se regeneran los coeficientes FFT y se invalida la ventana PSD
+antes de devolver el receptor al cronometraje. No se liberan ni reasignan las
+tablas de índices del analizador.
+
+La cola USB intenta 16, 8 y 4 KiB: una cola menor puede reducir FPS, pero no
+permite enviar imágenes parciales. `DSTAT?` informa de heap libre, bloque mayor,
+memoria reservada y cola USB seleccionada. No se modifican particiones.
+
 ## Calidad y pruebas
 
 Recepción experimental a resolución reducida. Un CRC correcto acredita el transporte; no garantiza sincronismo RF o calidad óptica. El color procede del burst analógico, con menor resolución de crominancia. No es vídeo digital DJI/HDZero.
 
-La ruta original independiente recibió imagen real del dron en R6. La integración de ambos modos en 0.3.5 solo pudo validarse mediante compilación, pruebas C/JS e interfaz Chrome con la placa desconectada. Queda pendiente comprobar físicamente arranque, memoria libre, cambios repetidos entre modos y recepción con VTX.
+La ruta original independiente recibió imagen real del dron en R6. La corrección de memoria en 0.3.6 solo pudo validarse mediante compilación, pruebas C/JS e interfaz Chrome con la placa desconectada. Queda pendiente comprobar físicamente arranque, memoria libre, cambios repetidos entre modos y recepción con VTX.
 
 Para incidencias: detener vídeo, abrir **Diagnóstico**, leer el informe y anotar resolución/estándar/canal/ganancia. No se graban imágenes ni se envían a terceros.
 
