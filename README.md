@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.5.5 · firmware único v0.3.9: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
+**Web v0.5.6 · firmware único v0.3.10: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -13,13 +13,13 @@ validación en pista.
 ## Usar el ESP32-C5
 
 1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware/README.md)
-   El fuente también está disponible como [ZIP 0.3.9](firmware-source-0.3.9.zip).
+   El fuente también está disponible como [ZIP 0.3.10](firmware-source-0.3.10.zip).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.9, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.10, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -513,3 +513,34 @@ controles, selección de captura IQ/D32 y sintonía fina, saturación, reducció
 rastros, entrelazado, métricas y renderizado). Sus módulos se copian con las mismas
 huellas; solo se inyecta la sesión que reserva/libera el radio del cronómetro.
 Los estilos se aíslan para que el CSS del laptimer no altere el visor.
+
+
+### 0.3.10: generación del código crítico de VRX
+
+El diagnóstico real de 0.3.9 muestra un productor de ~40 MB/s, sincronismo NTSC
+y pérdidas del 42–48 % de las muestras. Un `late` cada ~1–1,5 ms impide completar
+un campo de 16,7 ms: la protección contra mezcla de fotogramas se mantiene.
+Los STOP del historial proceden de la readquisición de la web cada 1,5 s cuando
+no llega ninguna imagen; no son prueba de un fallo CRC ni del VTX apagado.
+
+La comparación de ELF revela dos diferencias de compilación frente al
+independiente: GCC14 integra `vf_block_p8` en el bucle situado en flash, pese
+a la anotación IRAM, y genera lecturas byte a byte/temporales de pila para los
+`memcpy` de cuatro bytes. En el independiente GCC16 mantiene el bloque en IRAM
+y emite dos cargas de palabra.
+
+0.3.10 conserva explícitamente los límites de función: el bloque DMA queda en
+IRAM y el detector grande de líneas se compila aparte. `video_cvbs_dma.h`
+utiliza la alineación real del DMA para emitir dos cargas de 32 bits sin romper
+las reglas de aliasing; las entradas no alineadas usan el discriminador original.
+`video_cvbs_dsp.h`, D32 y las reglas de integridad del fotograma no se modifican.
+La prueba contra un cálculo independiente cubre offsets 0–3, entrada aleatoria,
+páginas protegidas y UBSan. No se inventan píxeles para ocultar pérdidas.
+
+Cada compilación C5 ejecuta `tools/check_vrx_codegen.py` después del enlace.
+El guard rechaza el ELF anterior y comprueba la ubicación IRAM, el tamaño del
+bloque y las cargas de palabra del camino alineado. El informe `VRUN` añade CPU
+en MHz, ciclos por byte multiplicados por 100 (`work_cpb_x100`, `disc`, `sync`,
+`slice`, `color`) y el bloque de procesamiento más lento en microsegundos.
+Son medidas acotadas con contadores existentes, sin escribir flash.
+La mejora RF de la placa remota debe confirmarse con una prueba nueva.

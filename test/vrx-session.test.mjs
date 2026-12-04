@@ -57,8 +57,8 @@ test('leaving while ENTER is acknowledged exits the acquired firmware mode befor
 
 test('video memory errors identify the firmware correction in both languages',()=>{
  for(const code of ['ERR vframe_memory','ERR vfm_memory largest 8000']){
-  assert.match(vrxErrorMessage(Error(code)),/0.3.9.*Flashear ESP32/);
-  assert.match(vrxErrorMessage(code,'en'),/0.3.9.*Flash ESP32/);
+  assert.match(vrxErrorMessage(Error(code)),/0.3.10.*Flashear ESP32/);
+  assert.match(vrxErrorMessage(code,'en'),/0.3.10.*Flash ESP32/);
  }
  assert.equal(vrxErrorMessage('ERR vfm_parlio'),'ERR vfm_parlio');
 });

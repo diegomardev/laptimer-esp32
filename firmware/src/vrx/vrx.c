@@ -12,6 +12,7 @@
 #include <math.h>
 #include "esp_attr.h"
 #include "esp_cpu.h"
+#include "esp_private/esp_clk.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "esp_rom_crc.h"
@@ -157,7 +158,7 @@ bool vrx_command(const char *line) {
      * Switching during VFM first requires STOP (the run loop owns input). */
     if(!strcmp(line,"LT INFO")){if(leave()!=ESP_OK){reply("ERR vrx_exit\n");return true;}return false;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.9 VRX\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.10 VRX\n");return true;}
     if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED VRXTRACE\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}

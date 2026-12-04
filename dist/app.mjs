@@ -1,6 +1,6 @@
 import {createPortableBackup} from './portable-backup.mjs?v=20261204-backup1';
 import {PortableBackupView} from './portable-backup-view.mjs?v=20261204-backup1';
-import {VrxView} from './vrx-view.mjs?v=20261204-vrxtrace2';
+import {VrxView} from './vrx-view.mjs?v=20261204-vrxhotpath1';
 import {saveBrowserBackup,readBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
@@ -12,7 +12,7 @@ import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persis
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261204-backup1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-vrxtrace2';
+import {FlasherView} from './flasher-view.mjs?v=20261204-vrxhotpath1';
 import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
 import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-wifinames1';
 import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-wifinames1';

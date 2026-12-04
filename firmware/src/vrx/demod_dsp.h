@@ -32,7 +32,7 @@
 #define VFP_ATTR          /* device: IRAM for the PARLIO discriminator (40 MS/s hot loop) */
 #endif
 
-#include "video_cvbs_dsp.h"
+#include "video_cvbs_dma.h"
 
 /* 10*log10(v) in 0.01 dB for v > 0 (same method as SPEC, constant table) */
 static int32_t dm_db100(uint64_t v) {
@@ -215,7 +215,7 @@ static int vf_broad(const int16_t *v, unsigned nb, int pol, int32_t thr, int32_t
  * the 3 % (sync tip) and 12 % (blanking) quantiles, then H-sync-like runs
  * (3-7 us) spaced by one PAL/NTSC line.  Returns the first good edge (Q16,
  * local) or -1. */
-static int64_t vf_acquire(vf_t *s, unsigned nb) {
+static int64_t __attribute__((noinline)) vf_acquire(vf_t *s, unsigned nb) {
     uint16_t h[128]; memset(h, 0, sizeof(h));
     const int16_t *v = s->bins;
     for (unsigned b = 0; b < nb; b++) h[(v[b] + 512) >> 3]++;
@@ -522,7 +522,7 @@ out:
  * since the previous block (exact, from the engine), t0_us = time of sample 0.
  * Appends line records (VF_REC + px bytes each) to out; returns the number
  * of lines written. */
-static unsigned DM_ATTR vf_lines(vf_t *s, unsigned nb, int64_t t0_16, uint8_t *out, unsigned max_lines, int64_t defer, uint32_t c1);
+static unsigned __attribute__((noinline)) DM_ATTR vf_lines(vf_t *s, unsigned nb, int64_t t0_16, uint8_t *out, unsigned max_lines, int64_t defer, uint32_t c1);
 static unsigned DM_ATTR vf_block(vf_t *s, const uint32_t *w, unsigned n, uint32_t gap_in, int64_t t0_us, uint8_t *out, unsigned max_lines) {
     const unsigned nb = n / s->B;
     uint32_t c0 = DM_CYC();
@@ -544,7 +544,7 @@ static unsigned DM_ATTR vf_block(vf_t *s, const uint32_t *w, unsigned n, uint32_
 /* Line logic on the bins of one window (nb bins, bin 0 at s->blk0, t0_16 = its time in 1/16 us).  Lines whose
  * edge search would need bins beyond nb16 - defer are left for the next window (engine blocks: lost in the gap;
  * PARLIO windows: the next window starts with the tail of this one).  c1 = cycle stamp after the discriminator. */
-static unsigned DM_ATTR vf_lines(vf_t *s, unsigned nb, int64_t t0_16, uint8_t *out, unsigned max_lines, int64_t defer, uint32_t c1) {
+static unsigned __attribute__((noinline)) DM_ATTR vf_lines(vf_t *s, unsigned nb, int64_t t0_16, uint8_t *out, unsigned max_lines, int64_t defer, uint32_t c1) {
     const int64_t nb16 = (int64_t)nb << 16;
     unsigned nl = 0; uint32_t slice_cyc = 0; const uint64_t col0 = s->cyc_color;
     if (!s->locked) {
@@ -676,7 +676,9 @@ static void __attribute__((noinline)) VFP_ATTR vf_disc_p8(const uint8_t *restric
 }
 /* One block of n bytes (n multiple of 8); gap_in = bytes missing before it (ring overrun, else 0); t0_16 = time of
  * x[0] in 1/16 us.  s->bins needs VFP_KEEP + n/8 + 1 entries.  Same record output as vf_block. */
-static unsigned VFP_ATTR vf_block_p8(vf_t *s, const uint8_t *x, unsigned n, uint32_t gap_in, int64_t t0_16, uint8_t *out, unsigned max_lines) {
+/* Keep this small DMA hot path in IRAM even when GCC14 wants to inline it
+ * into the flash-resident session loop. vf_lines remains separately outlined. */
+static unsigned __attribute__((noinline)) VFP_ATTR vf_block_p8(vf_t *s, const uint8_t *x, unsigned n, uint32_t gap_in, int64_t t0_16, uint8_t *out, unsigned max_lines) {
     const unsigned nbn = n / 8;
     uint32_t c0 = DM_CYC();
     unsigned keep = 0;
@@ -703,7 +705,7 @@ static unsigned VFP_ATTR vf_block_p8(vf_t *s, const uint8_t *x, unsigned n, uint
     bool prime = !s->locked && s->acq_wait == 1;
     if (prime) s->acq_wait = 0;
     if (s->pinit) { s->pphase = s->tab[x[3]]; s->pinit = 0; }
-    if (s->src == 2) vf_disc_cvbs(x, nbn, s->bins + keep);
+    if (s->src == 2) vf_disc_cvbs_dma(x, nbn, s->bins + keep);
     else vf_disc_p8(x, nbn, s->tab, &s->pphase, s->bins + keep);
     const unsigned nb = keep + nbn;
     s->bins[nb] = 0;

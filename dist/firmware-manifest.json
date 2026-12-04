@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Laptimer ESP32-C5 + VRX",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "chip": "ESP32-C5",
   "flashSize": 4194304,
   "parts": [
@@ -9,7 +9,7 @@
       "path": "firmware-c5-bootloader.bin",
       "offset": 8192,
       "size": 14720,
-      "sha256": "c63c1a67878dd1523fd4674736d5811e94bac6281106dddcca85a566612c73c3"
+      "sha256": "9333a607a12d5dbb83201c9cdf6830acd9ac9633d9a9611d85e2a9d06f75a897"
     },
     {
       "path": "firmware-c5-partitions.bin",
@@ -20,8 +20,8 @@
     {
       "path": "firmware-c5-firmware.bin",
       "offset": 65536,
-      "size": 759248,
-      "sha256": "e39d361087c13caf14e8f076e2cd678d90f9452912bd403145484d97e38cf1f6"
+      "size": 758512,
+      "sha256": "c7ae7048a4a06425b81841af9ac8763c3e56cf8562f043889af6f064d913b3c3"
     }
   ]
 }

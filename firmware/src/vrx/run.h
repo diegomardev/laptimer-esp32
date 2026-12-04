@@ -75,6 +75,8 @@ static bool vfm_run_p8(vf_t *s) {
     uint32_t seq = 0, overruns = 0, pend_gap = 0, idle = 0; unsigned fnl = 0, fb = 0; int64_t ft_us = 0;
     const char *why = "stop";
     video_run_trace_t *trace=video_run_begin(&video_runs);
+    trace->cpu_mhz=(unsigned)(esp_clk_cpu_freq()/1000000);
+    uint32_t max_block_cyc=0;
     trace->owner=REG_READ(SRAM_OWNER_REG);trace->dump_mode=REG_READ(DUMP_MODE);
     int64_t last_progress = esp_timer_get_time(); unsigned last_tail = 0;
     for (;;) {
@@ -140,6 +142,7 @@ static bool vfm_run_p8(vf_t *s) {
             }
             c_drop_seen = dr;
         }
+        if(wc>max_block_cyc)max_block_cyc=wc;
         e.work_cyc += wc;
         char l[48]; if (burst_serial_poll_run_line(l, sizeof(l)) && video_run_command(trace,l)) {
             break;
@@ -150,6 +153,15 @@ static bool vfm_run_p8(vf_t *s) {
     trace->produced=pc_rx.prod;trace->nodes=pc_rx.nodes;trace->eofs=pc_rx.eofs;
     pe_stop(&e);
     trace->elapsed_us=(uint32_t)(e.t_end-e.t_start);trace->blocks=e.blocks;trace->lost=e.lost;trace->late=e.late;
+    uint64_t processed=(uint64_t)e.blocks*PE_BLK;
+    if(processed){
+        trace->work_cpb_x100=(uint32_t)(e.work_cyc*100/processed);
+        trace->disc_cpb_x100=(uint32_t)(s->cyc_disc*100/processed);
+        trace->sync_cpb_x100=(uint32_t)(s->cyc_sync*100/processed);
+        trace->slice_cpb_x100=(uint32_t)(s->cyc_slice*100/processed);
+        trace->color_cpb_x100=(uint32_t)(s->cyc_color*100/processed);
+    }
+    trace->max_block_us=trace->cpu_mhz?max_block_cyc/trace->cpu_mhz:0;
     trace->lines=s->lines;trace->vsyncs=s->vsyncs;trace->pictures=video_picture.complete;
     snprintf(trace->reason,sizeof(trace->reason),"%s",why);
     if (video_frame_mode) {

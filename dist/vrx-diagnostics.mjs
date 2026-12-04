@@ -29,5 +29,5 @@ export async function extendedVrxReport(receiver,transport,trace){
   if(receiver.generation!==generation||receiver.state!=='ready'||!transport.connected)throw Error('Video state changed during diagnostics');
   runs.push(await transport.command(`VRUN? ${back}`,line=>line.startsWith(`VRUN ${back} `),4000));
  }
- return ['WEB laptimer-0.5.5 shared_viewer-0.5.2',report,...runs,timeline].join('\n');
+ return ['WEB laptimer-0.5.6 shared_viewer-0.5.2',report,...runs,timeline].join('\n');
 }
