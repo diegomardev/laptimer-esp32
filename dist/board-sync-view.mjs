@@ -1,7 +1,7 @@
-import {readBrowserBackup} from './browser-backup.mjs?v=20261204-types1';
+import {readBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {signalArchiveBytes} from './signal-archive.mjs?v=20261203-audit1';
 // Event storage controls; only a confirmed commit is labelled saved. GPL-3.0-or-later.
-import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261204-types1';
+import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261204-wifinames1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes=n=>n<1024?n+' B':n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
 export class BoardSyncView{

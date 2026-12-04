@@ -71,3 +71,13 @@ ExpressLRS operating-mode guidance links to the
 [official transmitter Lua guide](https://www.expresslrs.org/quick-start/transmitters/lua-howto/).
 The analyzer does not decode ELRS or measure receiver telemetry. The existing
 widscan58 panorama adaptation retains its original attribution above.
+
+
+## Passive WiFi beacon names · 2026-12-04
+
+The 0.3.4 firmware's `scan/wifi_names.c` and `scan/wifi_beacon.h`, and the web's
+`wifi-names.mjs`, are original GPL-3.0-or-later code. They use the existing pinned
+ESP-IDF 5.5.5 WiFi driver in promiscuous mode for receive-only beacon discovery,
+with bounded SSID parsing. No network association or active probes are performed.
+API reference: [Espressif ESP32-C5 WiFi](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32c5/api-reference/network/esp_wifi.html).
+No third-party WiFi sniffer implementation is incorporated.

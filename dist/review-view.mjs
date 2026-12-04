@@ -1,7 +1,7 @@
 import { formatTime } from './race.mjs?v=20261203-perf1';
 import { validThresholds,clampThreshold } from './calibration.mjs?v=20261202-usb';
 import { signalHistoryAvailable,recalculateSignal,suggestThresholds,pilotUsesPeakTiming,pilotCanRestore } from './signal-review.mjs?v=20261203-fixed1';
-import { localize,translate } from './i18n.mjs?v=20261204-types1';
+import { localize,translate } from './i18n.mjs?v=20261204-wifinames1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ReviewView{
   constructor(options){Object.assign(this,options);this.selection=null;this.draft=[];this.preview=null;this.version=0;

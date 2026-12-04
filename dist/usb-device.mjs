@@ -1,4 +1,5 @@
 // Laptimer USB serial transport. SPDX-License-Identifier: GPL-3.0-or-later
+import {readWifiName} from './wifi-names.mjs?v=20261204-wifinames1';
 import {StreamParser} from './usb-parser.mjs?v=20261202-usb';
 import {parseMetrics,parseLevels,parseSpectrum,parseTelemetry} from './usb-frames.mjs?v=20261202-usb';
 export const normalizedRssi=db=>Math.round(Math.max(0,Math.min(100,(db+63.75)*400/255)));
@@ -44,6 +45,7 @@ export class UsbDevice{
   }}}catch(error){if(this.connected)this.onFault(error.message);}finally{reader.releaseLock();if(generation===this.generation){this.generation++;this.reader=null;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));try{this.writer?.releaseLock();}catch{}this.writer=null;await port.close().catch(()=>{});this.port=null;this.onState(false);}}
  }
  text(line){
+  if(this.wifiResults&&line.startsWith('WIFI AP ')){try{const ap=readWifiName(JSON.parse(line.slice(8)));if(this.wifiResults.length<32&&!this.wifiResults.some(a=>a.bssid===ap.bssid))this.wifiResults.push(ap);}catch(error){this.wifiResultError=error;}return;}
   if(line.startsWith('LT EVENT ')){try{this.onEvent(JSON.parse(line.slice(9)));}catch(error){this.onFault(error.message);}}
   if(line.startsWith('LT FAULT '))this.onFault(line);
   const p=this.pending;if(!p)return;
@@ -79,6 +81,18 @@ export class UsbDevice{
   for(const cmd of ['MODE GROUP','METRICS FULL','FFT 1024',`SPEC ${spectrum?4:0} 256 40000000 MAX`,'THROTTLE 50'])await this.command(cmd,l=>l==='OK');
   for(const [i,p]of pilots.entries())await this.command(`LT CFG ${i} ${p.frequency} ${Math.round(p.enter)} ${Math.round(p.exit)}`);
   await this.command('SCAN START',l=>l==='OK');
+ }
+ async scanWifiNames(band){
+  if(!['24','58'].includes(band))throw Error('Banda WiFi no válida.');
+  const status=await this.refresh();if(status.running)throw Error('La manga de la placa está en curso.');
+  if(!status.wifi_names)throw Error('Actualiza el firmware para buscar nombres WiFi.');
+  this.wifiResults=[];this.wifiResultError=null;
+  try{const line=await this.command(`WIFI SCAN ${band}`,l=>l.startsWith('WIFI END '),12000),result=JSON.parse(line.slice(9));
+   if(this.wifiResultError)throw this.wifiResultError;
+   if(result.error!=='ESP_OK'||!Number.isInteger(result.count)||result.count!==this.wifiResults.length)throw Error('No se pudo completar la búsqueda de redes WiFi.');
+   if(this.wifiResults.some(ap=>ap.band!==band))throw Error('Registro WiFi no válido.');
+   return {...result,aps:this.wifiResults.sort((a,b)=>b.rssi-a.rssi)};
+  }finally{this.wifiResults=null;}
  }
  async configureAnalyzer(channels,{band='R',valid=()=>true}={}){
   if(!channels.length||channels.length>8||channels.some(c=>!Number.isInteger(c.frequency)||(band==='24'?c.frequency!==2400:c.frequency<5345||c.frequency>5945)))throw Error('Plan de barrido no válido.');

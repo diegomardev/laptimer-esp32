@@ -1,7 +1,7 @@
 // Independent spectrum survey, GPL-3.0-or-later. These are sampled observations,
 // never packet loss, true airtime, SSIDs or decoded ELRS/WiFi identities.
-import {VIDEO_WIDTH} from './rf-coexistence.mjs?v=20261204-types1';
-import {spectrumMosaic} from './signal-types.mjs?v=20261204-types1';
+import {VIDEO_WIDTH} from './rf-coexistence.mjs?v=20261204-wifinames1';
+import {spectrumMosaic} from './signal-types.mjs?v=20261204-wifinames1';
 export const ELRS_CENTERS=Array.from({length:80},(_,i)=>2400.4+i);
 export const WIFI24=Array.from({length:13},(_,i)=>({channel:i+1,frequency:2412+5*i}));
 export const WIFI58=[...Array.from({length:8},(_,i)=>36+4*i),...Array.from({length:12},(_,i)=>100+4*i),...Array.from({length:8},(_,i)=>149+4*i)].map(channel=>({channel,frequency:5000+5*channel}));

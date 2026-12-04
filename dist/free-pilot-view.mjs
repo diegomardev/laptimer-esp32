@@ -1,5 +1,5 @@
 import {BANDS,selectionFor} from './bands.mjs?v=20261202-usb';
-import {localize,translate} from './i18n.mjs?v=20261204-types1';
+import {localize,translate} from './i18n.mjs?v=20261204-wifinames1';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class FreePilotView{
  constructor(options){

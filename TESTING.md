@@ -456,3 +456,28 @@ se completan sin fallos.
   fijados, idiomas y temas. No se validó todavía con VTX conocidos de todas
   las familias. La prueba física verifica adquisición y transporte, no la
   exactitud de identificar un transmisor.
+
+
+## Nombres WiFi · web 0.4.28 / firmware 0.3.4 · 4 de diciembre de 2026
+
+- Compilación con el mismo ESP-IDF 5.5.5 y ABI privado de radio. Aplicación de
+  707.088 bytes, protección de SRAM conservada (`_bss_end` 0x4081ffc0).
+  El controlador de almacenamiento pasa a heap; formato en flash sin cambios.
+- Copia privada completa de 4 MB antes de instalar. Grabación únicamente de
+  aplicación en 0x10000, con hash de escritura verificado por esptool.
+- Escucha pasiva física: 15 redes en 2,4 GHz (13 canales, 2.096 ms), ocho redes
+  en 5 GHz (28 canales, 4.505 ms), segunda búsqueda 2,4 GHz de 2.104 ms. Se
+  encontraron también redes con SSID oculto. Los SSID/BSSID reales no se publican.
+- Transporte JavaScript contrastado con esos tres conjuntos reales, además de
+  UTF-8, nombres vacíos, caracteres HTML, registros truncados y metadatos inválidos.
+- Después: 505 espectros recibidos, 50 rotaciones/s, 14.268 bytes de heap libre,
+  cero errores CRC, cero pérdidas de salida y cero errores de captura durante
+  la prueba. Evento conservado en revisión 71, ganancia conservada en 34.
+- Analizador y búsqueda coordinados por la tarea propietaria de la radio.
+  La reserva de búsqueda bloquea LT START; una manga activa rechaza la búsqueda.
+  Tabla temporal acotada a 32 redes y liberada antes de devolver WIFI END.
+- Parser C de beacons con AddressSanitizer/UndefinedBehaviorSanitizer: nombre,
+  SSID oculto, elementos duplicados, límites y truncamientos. Continúan pasando
+  las pruebas del motor, almacén incremental y ganancia persistente.
+- Interfaz: búsqueda explícita, nombres por banda, notas de simulación, cambio
+  español/inglés y limpieza. No hay asociación WiFi ni persistencia de SSID.

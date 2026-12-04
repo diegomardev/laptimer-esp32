@@ -1,29 +1,29 @@
-import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-types1';
+import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261204-types1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261204-wifinames1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261204-types1';
-import {workspaceSnapshot} from './board-store.mjs?v=20261204-types1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-types1';
-import {UsbDevice} from './usb-device.mjs?v=20261204-types1';
-import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-types1';
-import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-types1';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261204-wifinames1';
+import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
+import {FlasherView} from './flasher-view.mjs?v=20261204-wifinames1';
+import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
+import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-wifinames1';
+import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-wifinames1';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261204-types1';
+import { localize, translate } from './i18n.mjs?v=20261204-wifinames1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261204-types2';
-import { EventView } from './event-view.mjs?v=20261204-types1';
+import { RfView } from './rf-view.mjs?v=20261204-wifinames1';
+import { EventView } from './event-view.mjs?v=20261204-wifinames1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261204-types1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261204-wifinames1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261204-types1';
+import { ReviewView } from './review-view.mjs?v=20261204-wifinames1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -527,8 +527,8 @@ function renderDevice(){
   receiverGainView?.update();
   for(const button of document.querySelectorAll('[data-free-edit]'))button.disabled=quickEditBlocked();
   const en=language==='en',connected=device.connected;
-  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.3');
-  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.3');
+  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.4');
+  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.4');
   $('.hardware-panel h2').textContent=connected?(en?'ESP32-C5 connected by USB.':'ESP32-C5 conectado por USB.'):(en?'ESP32-C5 USB connection.':'Conexión USB con el ESP32-C5.');
   $('#usb-open').textContent=connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
   $('#usb-flash').disabled=isBusy()||deviceBusy||Boolean(boardSync?.busy);
@@ -820,7 +820,10 @@ const calibrationView=new CalibrationView({root:$('#page-calibracion'),onRendere
   if(race.status==='ready'){if(timerMode==='event')syncTimerContext(true);else race=new Race(timerPilots(),sessionRules());}
   save();renderRace();
 }});
-const rfView = new RfView({onDevicePause:async()=>{
+const rfView = new RfView({onDeviceWifiScan:async band=>{
+ if(deviceBusy||isBusy())throw Error('Espera a que termine la operación actual.');deviceBusy=true;renderDevice();
+ try{return await device.scanWifiNames(band);}finally{deviceBusy=false;renderDevice();}
+},onDevicePause:async()=>{
  if(!device.connected)return;deviceBusy=true;renderDevice();
  try{if(device.analyzerBand)await device.configure(race.pilots,{spectrum:false});else await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
  finally{deviceBusy=false;renderDevice();}
