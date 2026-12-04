@@ -390,3 +390,12 @@ El ESP ensambla una imagen reducida de un campo analógico (128/256 × 120 NTSC 
 El binario de aplicación ocupa aproximadamente 739 KiB del hueco de 1 MiB. Se conservan las particiones del evento (960 KiB) y del registro (2 MiB). La memoria de trabajo de RF se comparte entre modos; los perfiles de calibración del laptimer se conservan.
 
 Código y compilación: [fuente completo 0.3.5](firmware-source-0.3.5.zip), [binarios 0.3.5](firmware-c5-0.3.5.zip), [notas de VRX](docs/VRX.md). El conjunto que incorpora D32 y los módulos VRX se distribuye bajo GPL-3.0-only. El código previo mantiene sus avisos. Procedencia: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+### Respaldo completo entre ordenadores · web 0.5.1
+
+En **Ajustes → Respaldo completo del navegador**, **Descargar respaldo completo** exporta todos los eventos, pilotos, canales, calibraciones, resultados, señales conservadas y preferencias a un JSON con SHA-256. El archivo permanece local y no se sube a GitHub.
+
+En el ordenador destino, abre la misma web, recárgala y utiliza **Restaurar desde archivo** en ese apartado. Con el ESP32 desconectado y sin sesión activa, selecciona el archivo, revisa su resumen y confirma **Restaurar este respaldo**. Antes de reemplazar los datos se conserva una copia anterior descargable desde el mismo panel. La importación modifica únicamente el navegador; al conectar después una placa con datos diferentes se elige qué copia utilizar. No hace falta actualizar el firmware.
+
+Esta versión corrige además la recuperación desde ESP32 en un navegador nuevo cuando la copia previa y su versión son nulas.

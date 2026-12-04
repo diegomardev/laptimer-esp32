@@ -1,5 +1,7 @@
+import {createPortableBackup} from './portable-backup.mjs?v=20261204-backup1';
+import {PortableBackupView} from './portable-backup-view.mjs?v=20261204-backup1';
 import {VrxView} from './vrx-view.mjs?v=20261204-unified2';
-import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
+import {saveBrowserBackup,readBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
@@ -8,7 +10,7 @@ import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-f
 import {FreePilotView} from './free-pilot-view.mjs?v=20261204-wifinames1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261204-wifinames1';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261204-backup1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
 import {FlasherView} from './flasher-view.mjs?v=20261204-unified1';
 import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
@@ -66,7 +68,7 @@ function applyPreferences() {
   const label=language==='en'?(theme==='dark'?'Switch to light mode':'Switch to dark mode'):(theme==='dark'?'Cambiar a modo claro':'Cambiar a modo oscuro');
   $('#theme-toggle').setAttribute('aria-label',label);$('#theme-toggle').title=label;
   localize(document.body,language);
-  boardSync?.render();calibrationView?.draw();vrxView?.refreshLanguage();
+  boardSync?.render();calibrationView?.draw();vrxView?.refreshLanguage();portableBackupView?.render();
 }
 let pilots = defaultPilots();
 try { validatePilots(saved.pilots); pilots = saved.pilots; } catch { /* use initial configuration */ }
@@ -79,7 +81,7 @@ let deviceBinding=saved.deviceBinding??null;
 let boardBaseline=saved.boardBaseline??null,boardSync=null;
 let hardwareMode=Boolean(saved.hardwareMode),deviceBusy=false,flashing=false;
 let receiverGain=null,receiverGainView=null;
-let vrxView=null,vrxLeaving=null;
+let vrxView=null,vrxLeaving=null,portableBackupView=null;
 const vrxBusy=()=>Boolean(vrxView?.active)||Boolean(vrxLeaving);
 const usbReconnect=new UsbReconnect();
 const nativeRecords=new Map(),nativeLevels=new Map();
@@ -156,12 +158,12 @@ async function restoreArchivedRace(recovered,sessionId){
  await hydrateSignalArchive({signalArchive,history:[snapshot]});
  if(snapshot.signalHistory)recovered.signalHistory=snapshot.signalHistory;
 }
-async function applyBoardState(state){
+async function applyBoardState(state,{preserveLocalSignals=true}={}){
  const backup=structuredClone({...workspaceState(),schema:1,savedAt:new Date().toISOString()});
  await saveBrowserBackup('laptimer-esp32.before-board',backup);
  // Keep local signal traces when the saved timing result is exactly the same.
- const traces=new Map();const collect=v=>{if(!v||typeof v!=='object')return;if(v.signalHistory)traces.set(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]),v.signalHistory);for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(collect);else if(item&&typeof item==='object')collect(item);};collect(workspaceState());
- const restore=v=>{if(!v||typeof v!=='object')return;if(v.schema===1&&v.pilots&&v.events){const trace=traces.get(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]));if(trace)v.signalHistory=trace;}for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(restore);else if(item&&typeof item==='object')restore(item);};restore(state);
+ const traces=new Map();const collect=v=>{if(!v||typeof v!=='object')return;if(v.signalHistory)traces.set(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]),v.signalHistory);for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(collect);else if(item&&typeof item==='object')collect(item);};if(preserveLocalSignals)collect(workspaceState());
+ const restore=v=>{if(!v||typeof v!=='object')return;if(v.schema===1&&v.pilots&&v.events){const trace=traces.get(JSON.stringify(workspaceSnapshot({history:[v]}).history[0]));if(trace)v.signalHistory=trace;}for(const [k,item]of Object.entries(v))if(k!=='signalHistory')if(Array.isArray(item))item.forEach(restore);else if(item&&typeof item==='object')restore(item);};if(preserveLocalSignals)restore(state);
  const restored=await hydrateSignalArchive(state);if(restored.warnings.length)toast(language==='en'?'Some waveforms could not be recovered. Event results are preserved.':'Algunas señales no se pudieron recuperar. Los resultados del evento se conservan.');
  signalArchive=readSignalArchive(state.signalArchive);
  pilots=state.pilots;settings=state.settings;eventStore=state.eventStore;pilotScope=eventStore.pilotScope??(eventStore.activeId??'free');calibrationProfiles=readProfiles(state.calibrationProfiles);deviceBinding=state.deviceBinding;history=state.history;timerMode=state.timerContext?.mode==='event'?'event':'free';eventCursor=state.timerContext?.cursor??null;linkedHeat=timerMode==='event'?eventCursor:null;lastSelectedEventId=eventStore.activeId;readyThresholds.clear();
@@ -465,6 +467,7 @@ function renderHistory() {
   }).join('') : '<div class="history-empty">Tu historial empieza en la próxima salida.<br>Las sesiones aparecerán aquí cuando las termines.</div>';
 }
 function renderSettings() {
+  portableBackupView?.render();
   const f = $('#settings-form');
   f.elements.mode.value = settings.mode;
   f.elements.duration.value = settings.durationMs / 1000;
@@ -900,6 +903,34 @@ async function leaveVrx({reconnect=false}={}){
  if(reconnect&&port&&currentPage!=='vrx'&&!isBusy())await toggleDevice(port);
 }
 vrxView=new VrxView({root:$('#page-vrx'),language:()=>language,canEnter:canEnterVrx,prepare:prepareVrx,notify:toast,onReturn:()=>{location.hash='carrera';},onState:()=>{renderDevice();renderRace();}});
+
+const portableState=()=>({...workspaceState(),language,theme,vrxOptions:vrxView.options});
+async function exportPortableBackup(){
+ if(isBusy()||vrxBusy()||deviceBusy||boardSync?.busy)throw Error('Termina la sesión o la operación USB antes de descargar el respaldo.');
+ await Promise.all([signalArchiveJob,signalArchiveBatch]);
+ const packet=await createPortableBackup(portableState());
+ download(JSON.stringify(packet),`laptimer-respaldo-completo-${packet.createdAt.slice(0,10)}.json`,'application/json');
+ toast(language==='en'?'Full backup downloaded.':'Respaldo completo descargado.');
+}
+async function importPortableBackup(packet){
+ if(isBusy()||vrxBusy()||deviceBusy||device.connected||boardSync?.busy)throw Error('Desconecta el ESP32 y termina la sesión antes de restaurar.');
+ deviceBusy=true;renderDevice();
+ try{
+ const previous=await createPortableBackup(portableState());
+ await saveBrowserBackup('laptimer-esp32.before-import',{...previous,savedAt:new Date().toISOString()});
+ usbReconnect.clear();boardBaseline=null;hardwareMode=false;
+ await applyBoardState(structuredClone(packet.data),{preserveLocalSignals:false});
+ language=packet.data.preferences.language;theme=packet.data.preferences.theme;
+ if(packet.data.preferences.vrx){vrxView.options=structuredClone(packet.data.preferences.vrx);vrxView.writeOptions();vrxView.readOptions();}
+ await persistFull();await persistence?.flush();
+ applyPreferences();renderDevice();navigate();
+ toast(language==='en'?'Full backup restored in this browser.':'Respaldo completo restaurado en este navegador.');
+ }finally{deviceBusy=false;renderDevice();renderRace();}
+}
+portableBackupView=new PortableBackupView({root:$('#portable-backup'),language:()=>language,busy:()=>isBusy()||vrxBusy()||deviceBusy||Boolean(boardSync?.busy),connected:()=>device.connected,onExport:exportPortableBackup,onRestore:importPortableBackup,notify:toast,onPrevious:async()=>{
+ const previous=await readBrowserBackup('laptimer-esp32.before-import');if(!previous){toast(language==='en'?'No pre-restore copy is available.':'No hay una copia anterior a una restauración.');return;}
+ download(JSON.stringify(previous),'laptimer-respaldo-anterior.json','application/json');
+}});
 let recovered=false;
 if(saved.activeSession?.snapshot){
   try{

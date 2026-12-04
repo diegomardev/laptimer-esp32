@@ -63,7 +63,7 @@ export class BoardSyncView{
   this.operation='read';this.renderBadge();
   let cached=this.confirmed,base=this.getBaseline();
   // Legacy caches predate their own hash; the matching baseline supplies it.
-  if(cached?.board===base?.board&&cached.revision===base.revision&&cached.crc===base.crc)cached={...cached,hash:cached.hash??base.hash};else cached=null;
+  if(cached&&base&&cached.board===base.board&&cached.revision===base.revision&&cached.crc===base.crc)cached={...cached,hash:cached.hash??base.hash};else cached=null;
   let result;try{result=await this.store.read({cached});}finally{this.operation=null;}
   if(!result)return;
   const confirmed=workspaceSnapshot(result.state);await this.applyState(result.state);this.remember(confirmed);this.baseline({hash:workspaceHash(confirmed)});this.pending=workspaceHash(this.getState())!==workspaceHash(confirmed);this.message=this.text('Evento recuperado del ESP32.','Workspace recovered from ESP32.');
