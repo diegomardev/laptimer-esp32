@@ -1,6 +1,9 @@
 /* Widscan58: ESP32 FPV channel scanner using the esp-sdr raw I/Q path.
  * GPL-3.0-or-later. Boot sequence follows esp-sdr's receivers. */
 #include "esp_event.h"
+#include "driver/usb_serial_jtag.h"
+#include "driver/uart.h"
+#include <stdio.h>
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -25,7 +28,7 @@ int cmd_parse(char *cmd, char *name, int *argc, char **argv) {
     return -1;
 }
 
-/* After link_init, report a failed boot step over the link and stay up (an
+/* After link_transport_init, report a failed boot step over the link and stay up (an
  * abort would reboot-loop the USB device with nothing printed). */
 #define BOOT_CHECK(x)                                                                                    \
     do {                                                                                                 \
@@ -40,10 +43,17 @@ static void boot_failed(const char *what, esp_err_t err) {
         /* Nothing else reads the ports; drain them so host writes don't stall. */
         uint8_t sink[64];
         while (link_read(sink, sizeof(sink), 0) > 0) host = true;
-        if (host)
-            link_printf("ERR boot %s %s heap=%u largest=%u\n", what, esp_err_to_name(err),
+        if (host) {
+            char message[256];
+            int n = snprintf(message, sizeof(message),"ERR boot %s %s heap=%u largest=%u\n", what, esp_err_to_name(err),
                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+            if (n > 0) {
+                size_t len = (size_t)n < sizeof(message) ? (size_t)n : sizeof(message)-1;
+                if (link_port() == LINK_UART) uart_write_bytes(UART_NUM_0, message, len);
+                else usb_serial_jtag_write_bytes(message, len, pdMS_TO_TICKS(50));
+            }
+        }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
@@ -70,8 +80,7 @@ void app_main(void) {
         e = nvs_flash_init();
     }
     ESP_ERROR_CHECK(e);
-    link_init();
-    BOOT_CHECK(commands_task_prepare()); /* main-SRAM VRX stack, before WiFi */
+    link_transport_init(); /* errors remain readable without allocating the large queue */
     /* The saved board outputs (e.g. an antenna switch), before the radio; and
      * the UART's pins, once its driver has the line idle. */
     gpio_out_init();
@@ -90,6 +99,10 @@ void app_main(void) {
     BOOT_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     BOOT_CHECK(esp_wifi_set_promiscuous(true));
     BOOT_CHECK(esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE));
+    /* WiFi initialization has a transient heap peak. Reserve the DMA stack
+     * after it, before the normal output queue and application allocations. */
+    BOOT_CHECK(commands_task_prepare());
+    link_init();
     BOOT_CHECK(radio_init());
     BOOT_CHECK(rh_init()); /* before the scanner can feed seats */
     BOOT_CHECK(lt_device_init());

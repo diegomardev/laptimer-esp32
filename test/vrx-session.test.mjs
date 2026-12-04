@@ -57,8 +57,8 @@ test('leaving while ENTER is acknowledged exits the acquired firmware mode befor
 
 test('video memory errors identify the firmware correction in both languages',()=>{
  for(const code of ['ERR vframe_memory','ERR vfm_memory largest 8000']){
-  assert.match(vrxErrorMessage(Error(code)),/0.3.11.*Flashear ESP32/);
-  assert.match(vrxErrorMessage(code,'en'),/0.3.11.*Flash ESP32/);
+  assert.match(vrxErrorMessage(Error(code)),/0.3.12.*Flashear ESP32/);
+  assert.match(vrxErrorMessage(code,'en'),/0.3.12.*Flash ESP32/);
  }
  assert.equal(vrxErrorMessage('ERR vfm_parlio'),'ERR vfm_parlio');
 });
@@ -66,4 +66,11 @@ test('video memory errors identify the firmware correction in both languages',()
 test('tuning failures explain the frequency readback and diagnostics in both languages',()=>{
  assert.match(vrxErrorMessage('ERR vrx_tune ESP_ERR_INVALID_STATE'),/frecuencia.*Diagnóstico/);
  assert.match(vrxErrorMessage('ERR vrx_tune ESP_FAIL','en'),/frequency.*Diagnostics/);
+});
+
+test('boot failure retains the startup diagnostic instead of blaming a firmware mismatch',async()=>{
+ const transport=new Transport();transport.command=async()=>{throw Error('ERR boot esp_wifi_init(&cfg) ESP_ERR_NO_MEM heap=22540 largest=15360');};
+ const session=new UnifiedVrxSession({transport});
+ await assert.rejects(session.connect({}),error=>error.message.startsWith('El ESP32 no pudo arrancar: ERR boot')&&!error.message.includes('necesita el firmware'));
+ assert.equal(transport.connected,false);assert.equal(session.active,false);
 });

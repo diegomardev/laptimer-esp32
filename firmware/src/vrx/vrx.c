@@ -194,7 +194,7 @@ bool vrx_command(const char *line) {
      * ENTER / LT INFO recoverable without dereferencing absent DSP state. */
     if(!vrx_stats){reply("ERR vrx_memory\n");return true;}
     if(!strncmp(line,"LT ",3)){reply("LT ERR vrx_active\n");return true;}
-    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.11 VRX\n");return true;}
+    if(!strcmp(line,"INFO")){reply("C5SDR laptimer-0.3.12 VRX\n");return true;}
     if(!strcmp(line,"CAPS")){reply("CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES LAPTIMER UNIFIED VRXTRACE LIVEVFS\n");return true;}
     unsigned n;char x;
     if(sscanf(line,"FREQ %u %c",&n,&x)==1&&n>=5342&&n<=5948){frequency_mhz=n;rx_ready=false;dc_forced=false;prepare_rx();if(rx_ready)reply("OK\n");else {char h[96];snprintf(h,sizeof(h),"ERR vrx_tune %s\n",esp_err_to_name(tuning.error));reply(h);}}

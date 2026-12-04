@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.5.7 · firmware único v0.3.11: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
+**Web v0.5.8 · firmware único v0.3.12: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -13,7 +13,7 @@ validación en pista.
 ## Usar el ESP32-C5
 
 1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware/README.md)
-   El fuente también está disponible como [ZIP 0.3.11](firmware-source-0.3.11.zip).
+   El fuente también está disponible como [ZIP 0.3.11](firmware-source-0.3.12.zip).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
@@ -582,3 +582,7 @@ includes explícitos en `ekf.h` (`string.h`, `cstring`, `cmath`) para compilar c
 el mismo toolchain. Estos cambios eliminan diferencias verificables de entorno
 y memoria. La compilación, el código generado y las pruebas host no certifican
 por sí solos la recepción RF completa en el equipo remoto.
+
+### Corrección de arranque 0.3.12
+
+Se inicializan primero los drivers USB/UART mínimos y WiFi. La pila DMA de comandos y la cola USB de 16 KiB se reservan después del pico transitorio de inicialización de WiFi. Los errores tempranos salen directamente por el driver, incluso sin cola. Corrige el orden de reservas de 0.3.11; la validación del arranque y vídeo en la placa remota sigue pendiente.

@@ -1,4 +1,4 @@
-# Laptimer ESP32-C5 + VRX · firmware 0.3.11
+# Laptimer ESP32-C5 + VRX · firmware 0.3.12
 
 Derivado de **CapnBry/widscan58** (GPL-3.0-or-later), revisión
 `4b101a29dd6fe2708d93a4231944e56bd3af0a25`. Conserva su radio, DSP y protocolo.
@@ -341,3 +341,7 @@ filas de otro campo. La web usa esos contadores para explicar qué está haciend
 el receptor y mantiene la misma conexión USB durante la recuperación de señal.
 El cambio de modo conserva las particiones, el evento y el registro de vueltas.
 La validación de RF integrada en una placa real sigue siendo necesaria.
+
+### 0.3.12: pico de memoria del arranque
+
+USB/UART se inicializan sin cola ni tarea de salida. WiFi se inicializa antes de reservar la pila DMA de comandos y la cola normal de 16 KiB. La pila sigue exigiendo SRAM principal DMA, sin aceptar SRAM LP. Los errores de arranque se notifican por los drivers mínimos. Es necesaria una prueba física del arranque remoto.

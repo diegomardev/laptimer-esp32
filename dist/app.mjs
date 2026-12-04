@@ -1,6 +1,6 @@
 import {createPortableBackup} from './portable-backup.mjs?v=20261204-backup1';
 import {PortableBackupView} from './portable-backup-view.mjs?v=20261204-backup1';
-import {VrxView} from './vrx-view.mjs?v=20261204-vrxnative1';
+import {VrxView} from './vrx-view.mjs?v=20261204-vrxboot1';
 import {saveBrowserBackup,readBrowserBackup} from './browser-backup.mjs?v=20261204-wifinames1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
@@ -12,7 +12,7 @@ import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persis
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
 import {BoardSyncView} from './board-sync-view.mjs?v=20261204-backup1';
 import {workspaceSnapshot} from './board-store.mjs?v=20261204-wifinames1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-vrxnative1';
+import {FlasherView} from './flasher-view.mjs?v=20261204-vrxboot1';
 import {UsbDevice} from './usb-device.mjs?v=20261204-wifinames1';
 import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-wifinames1';
 import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-wifinames1';
@@ -538,8 +538,8 @@ function renderDevice(){
   receiverGainView?.update();
   for(const button of document.querySelectorAll('[data-free-edit]'))button.disabled=quickEditBlocked();
   const en=language==='en',connected=device.connected;
-  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.11');
-  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.11');
+  $('#hardware-firmware-label').textContent=(connected?(en?'INSTALLED FIRMWARE ':'FIRMWARE INSTALADO '):(en?'INCLUDED FIRMWARE ':'FIRMWARE INCLUIDO '))+(connected?device.status?.version??'—':'0.3.12');
+  $('#hardware-firmware-value').textContent='USB · '+(connected?device.status?.version??'—':'0.3.12');
   $('.hardware-panel h2').textContent=connected?(en?'ESP32-C5 connected by USB.':'ESP32-C5 conectado por USB.'):(en?'ESP32-C5 USB connection.':'Conexión USB con el ESP32-C5.');
   $('#usb-open').textContent=vrxBusy()?(en?'Return to Laptimer':'Volver a Laptimer'):currentPage==='vrx'&&connected?(en?'Connect VRX':'Conectar VRX'):connected?(en?'Disconnect ESP32':'Desconectar ESP32'):(en?'Connect ESP32':'Conectar ESP32');$('#usb-open').disabled=deviceBusy||flashing||(Boolean(boardSync?.busy)||signalArchiveJobs>0);
   $('#usb-flash').disabled=isBusy()||vrxBusy()||deviceBusy||Boolean(boardSync?.busy);

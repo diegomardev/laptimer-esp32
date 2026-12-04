@@ -7,6 +7,8 @@
 
 typedef enum { LINK_USB, LINK_UART } link_port_t;
 
+/* Minimal drivers only; defer the 16 KiB queue/task until WiFi init finishes. */
+void link_transport_init(void);
 void link_init(void);
 /* Queue a complete frame; returns false (and counts a drop) if it doesn't fit.
  * min_free: refuse unless this much queue space would remain (for low

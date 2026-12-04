@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The standalone viewer's exact DOM, scoped CSS, controller and renderer.
 import {mountVideoViewer,createViewerRoot} from './vrx/viewer.2033b6fa58391990.mjs';
-import {UnifiedVrxSession} from './vrx-session.mjs?v=20261204-vrxnative1';
+import {UnifiedVrxSession} from './vrx-session.mjs?v=20261204-vrxboot1';
 import {WebSerialTransport} from './vrx/transport.287b3c817d3cd8cc.mjs';
 import {selectEspPort} from './vrx/usb-port.d717f7eea80b0b85.mjs';
 export class VrxView {
