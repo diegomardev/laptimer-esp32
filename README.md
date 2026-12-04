@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.25 · firmware v0.3.3: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.26 · firmware v0.3.3: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -314,3 +314,14 @@ Durante una manga se conserva la sensibilidad existente y se inhabilita este
 ajuste para evitar escrituras NVS en carrera. No afecta a los umbrales individuales
 que se pueden modificar en directo. Los cambios del deslizador solo usan su
 registro independiente; el siguiente guardado general incluye el valor actual.
+
+
+### Fluidez y recuperación · web 0.4.26
+
+Calibración agrupa el dibujo de las gráficas y conserva todas las muestras. Al
+recuperar una versión más reciente de la placa se leen solo sus cambios cuando
+la copia local confirmada sigue siendo válida. La lectura completa sigue
+utilizándose en un navegador nuevo o cuando cambia la base de almacenamiento.
+«Recuperar placa» conserva las revisiones manuales de vueltas ya archivadas. Las
+conexiones USB cancelan comandos antiguos al cerrarse; estas mejoras usan el
+firmware 0.3.3 existente.

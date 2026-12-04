@@ -65,3 +65,25 @@ test('advancing to a new finals stage appends that stage without sending earlier
  const ops=workspaceChanges(before,after);assert.deepEqual(applyWorkspaceChanges(before,ops),after);
  assert.equal(ops.length,1);assert.equal(ops[0][0],'splice');assert.ok(!JSON.stringify(ops).includes('untouched'));
 });
+
+test('validated cached copies fetch only newer deltas and never refetch their base',async()=>{
+ const transport=board(),store=new BoardStore(transport);await store.refresh();let state=value(),token=await store.write(state);
+ const cache={board:token.board,revision:token.revision,crc:token.crc,hash:token.hash,state:structuredClone(token.snapshot)};
+ state.pilots[0].enter=77;const patch=await store.write(state,token.revision,token.snapshot);
+ transport.commands.length=0;const loaded=await new BoardStore(transport).read({cached:cache});
+ assert.equal(loaded.reused,true);assert.equal(loaded.readBytes,patch.sentBytes);assert.deepEqual(loaded.state,workspaceSnapshot(state));assert.deepEqual(cache.state,token.snapshot);
+ assert.ok(!transport.commands.some(c=>c.startsWith('LT STORE GET ')));assert.ok(transport.commands.some(c=>c.startsWith('LT STORE DELTA GET ')));
+ // Reconnecting at exactly the same revision is metadata-only.
+ transport.commands.length=0;const current={...cache,revision:patch.revision,hash:patch.hash,state:loaded.state};
+ const same=await new BoardStore(transport).read({cached:current});assert.equal(same.readBytes,0);assert.deepEqual(transport.commands,['LT STORE INFO','LT STORE INFO']);
+ // Changed data in a cache, another board, and a rotated checkpoint all force full validation.
+ const damaged=structuredClone(cache);damaged.state.pilots[0].name='wrong';
+ for(const cached of [damaged,{...cache,board:'other'},{...cache,crc:cache.crc+1}]){transport.commands.length=0;const read=await new BoardStore(transport).read({cached});assert.equal(read.reused,false);assert.deepEqual(read.state,workspaceSnapshot(state));assert.ok(transport.commands.some(c=>c.startsWith('LT STORE GET ')));}
+ transport.space(0);await store.refresh();state.pilots[0].enter=78;await store.write(state,patch.revision,patch.snapshot);
+ const rotated=await new BoardStore(transport).read({cached:current});assert.equal(rotated.reused,false);assert.deepEqual(rotated.state,workspaceSnapshot(state));
+});
+test('corrupt deltas do not alter the confirmed cache or apply partial data',async()=>{
+ const transport=board(),store=new BoardStore(transport);await store.refresh();const state=value(),token=await store.write(state),cached={...token,state:token.snapshot};
+ state.pilots[0].enter=79;await store.write(state,token.revision,token.snapshot);const original=structuredClone(cached);const bytes=transport.patches.get(store.info.revision);bytes[bytes.length-8]^=1;
+ await assert.rejects(new BoardStore(transport).read({cached}));assert.deepEqual(cached,original);
+});

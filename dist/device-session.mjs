@@ -18,9 +18,9 @@ export function deviceRace(records,roster=null,{running=false,startAt=0}={}){
 }
 // Replaying an already archived STOP changes savedAt and can overwrite manual
 // reviews. A completed native session cannot acquire more passes after STOP.
-export function shouldRecoverDeviceSession(records,binding,history,{active=false}={}){
+export function shouldRecoverDeviceSession(records,binding,history,{active=false,heatResult=null}={}){
  if(active)return true;
- const saved=history.find(h=>(h.sessionId??h.id)===binding.webId);
+ const saved=history.find(h=>(h.sessionId??h.id)===binding.webId)??((heatResult?.sessionId??heatResult?.id)===binding.webId?heatResult:null);
  if(!saved||saved.source!=='device'||saved.status!=='finished'||saved.device?.boot!==binding.boot||saved.device?.session!==binding.session)return true;
  const group=records.filter(e=>e.boot===binding.boot&&e.session===binding.session);
  if(!group.some(e=>e.kind===1&&e.seq===(binding.firstSeq??saved.device.firstSeq)))return true;

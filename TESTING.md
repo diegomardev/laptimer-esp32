@@ -388,3 +388,42 @@ un cambio de 1376 bytes, revisión 67, y se leyó otra vez para comprobar iguald
 exacta. El diario nativo conserva los registros identificados de la prueba; no
 se borran los registros originales. La medición permanece en Ajustes junto al
 tamaño y tipo del último envío, sin cambio de firmware.
+
+
+## Revisión de fluidez y recuperación · web 0.4.26
+
+- Calibración conserva las 200 muestras/s de cuatro canales a 50 Hz y agrupa el
+  dibujo en un máximo de 30 fotogramas/s. Los controles y las traducciones ya no
+  se reconstruyen por muestra. Prueba sintética: ninguna muestra perdida,
+  dibujo limitado, pausa, vista oculta y transición de manga activa.
+- Lectura incremental desde la última copia confirmada: identidad de placa,
+  revisión, CRC de base y hash del contenido se validan antes de reutilizarla.
+  Cachés dañadas, otra placa o cambio de base obligan a leerla completa; una
+  actualización corrupta nunca modifica la copia confirmada.
+- Medición física por USB, cliente Node/Python con SCAN STOP y firmware 0.3.3:
+  lectura completa de 393.482 bytes, 2064 comandos, 23,116 s; desde una caché de
+  revisión 63, 52.728 bytes, 282 comandos, 3,263 s; desde revisión 67, ningún byte
+  de contenido, dos consultas de metadatos y 29 ms. Todos reconstruyen la misma
+  copia de revisión 67. Estos tiempos incluyen el puente de pruebas Python y no
+  son tiempos de conexión de Chrome. No se emitieron escrituras STORE.
+- El indicador de guardado se actualiza sin reconstruir el panel durante las
+  mangas. La recuperación muestra una lectura, en lugar de anunciar un guardado.
+  La resolución manual de conflictos no sustituye datos con una manga activa.
+- «Recuperar placa» respeta una sesión terminada o revisada; también conserva la
+  corrección de la manga cuando ya no está en los últimos 30 históricos. Los
+  pilotos incluidos en el vínculo nativo se clonan para evitar que sus arrays de
+  vueltas cambien por compartir referencias con el cronómetro.
+- USB: cierre inesperado del stream libera puerto y locks; la cola descarta
+  comandos de otra conexión. Un timeout de operación cierra la conexión ambigua;
+  el sondeo de arranque conserva sus reintentos. Un fallo tardío de escritura no
+  rechaza otra operación. Estos fallos se prueban con streams simulados; no se
+  afirma haber desconectado físicamente el cable durante una carrera.
+
+No cambia el firmware, las particiones, los umbrales, los canales ni los datos de
+los eventos para esta revisión.
+
+
+Interfaz local con datos sintéticos: Calibración recibe señal, pausa y reanuda
+sus gráficas; edición y descarte de umbrales, español/inglés y tema claro/oscuro.
+Consola sin errores. Las 24 baterías de pruebas web y la comprobación de sintaxis
+se completan sin fallos.

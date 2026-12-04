@@ -8,7 +8,7 @@ import {RfView} from '../dist/rf-view.mjs';
 
 test('bulk synchronization does not hash, serialize, prepare or send anything during timing',async()=>{
  let reads=0,preparations=0;const sync=Object.create(BoardSyncView.prototype);
- Object.assign(sync,{timingActive:()=>true,pending:false,timer:null,connected:true,device:{connected:true},text:s=>s,getState:()=>{reads++;throw Error('must not capture state');},beforeWrite:()=>preparations++});
+ Object.assign(sync,{timingActive:()=>true,renderBadge:()=>{},pending:false,timer:null,connected:true,device:{connected:true},text:s=>s,getState:()=>{reads++;throw Error('must not capture state');},beforeWrite:()=>preparations++});
  for(let lap=0;lap<1000;lap++)sync.changed();assert.equal(await sync.flush(),false);assert.equal(await sync.flushReady(),false);await assert.rejects(sync.push(),/terminar la manga/);
  assert.equal(sync.pending,true);assert.equal(reads,0);assert.equal(preparations,0);
  sync.timingActive=()=>false;sync.flushReady=()=>true;assert.equal(await sync.flush(),true);assert.equal(preparations,1);

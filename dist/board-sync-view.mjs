@@ -1,7 +1,7 @@
-import {readBrowserBackup} from './browser-backup.mjs?v=20261204-save-time1';
+import {readBrowserBackup} from './browser-backup.mjs?v=20261204-review1';
 import {signalArchiveBytes} from './signal-archive.mjs?v=20261203-audit1';
 // Event storage controls; only a confirmed commit is labelled saved. GPL-3.0-or-later.
-import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261204-save-time1';
+import {BoardStore,workspaceSnapshot,workspaceHash,syncDecision} from './board-store.mjs?v=20261204-review1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes=n=>n<1024?n+' B':n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
 export class BoardSyncView{
@@ -15,18 +15,24 @@ export class BoardSyncView{
   this.root.querySelector('[data-sync-count]').onchange=e=>this.onArchiveSessions?.(Number(e.target.value));
   this.root.querySelector('[data-sync=archive-existing]').onclick=()=>Promise.resolve(this.onArchiveExisting?.()).catch(e=>this.fail(e));
   this.root.querySelector('[data-sync-limit]').onchange=e=>this.onArchiveLimit?.(Number(e.target.value));
-  this.root.querySelector('[data-sync=save]').disabled||=this.timingActive();
+  for(const name of ['save','pull','push','archive-existing'])this.root.querySelector(`[data-sync=${name}]`).disabled||=this.timingActive();
+  for(const name of ['limit','count'])this.root.querySelector(`[data-sync-${name}]`).disabled||=this.timingActive();
   this.root.querySelector('[data-sync=save]').onclick=()=>this.flush().catch(e=>this.fail(e));
   this.root.querySelector('[data-sync=restore-local]').onclick=()=>this.backupDownload().catch(e=>this.notify(e.message));
   this.root.querySelector('[data-sync=pull]').onclick=()=>this.resolve('pull');this.root.querySelector('[data-sync=push]').onclick=()=>this.resolve('push');this.root.querySelector('[data-sync=later]').onclick=()=>this.root.querySelector('dialog').close();
   this.root.querySelector('dialog').addEventListener('cancel',()=>{});
   if(this.blocked&&this.connected&&!this.busy){location.hash='ajustes';requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});}
+  this.renderBadge();this.onState?.();
+ }
+ renderBadge(){
+  const t=(es,en)=>this.text(es,en);
   const active=this.timingActive();
-  const badge=document.querySelector('#board-sync-state');if(badge){badge.hidden=!this.device.connected;badge.textContent=active?t('Vueltas en ESP32 · evento al terminar','Laps on ESP32 · event after heat'):this.preparing?.()?t('Preparando señal…','Preparing waveform…'):this.busy?t('Guardando en ESP32…','Saving to ESP32…'):this.blocked?t('Revisar sincronización','Review sync'):this.pending?t('Pendiente de guardar','Changes pending'):this.connected?t('Guardado en ESP32','Saved to ESP32'):t('Sin copia en placa','No board copy');badge.onclick=()=>{location.hash='ajustes';if(this.blocked)requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});};}
-  this.onState?.();
+  for(const name of ['save','pull','push','archive-existing']){const button=this.root.querySelector(`[data-sync=${name}]`);if(button)button.disabled=active||this.busy||(name==='save'&&(!this.connected||this.blocked));}
+  for(const name of ['limit','count']){const input=this.root.querySelector(`[data-sync-${name}]`);if(input)input.disabled=active||this.busy||Boolean(this.preparing?.());}
+  const badge=document.querySelector('#board-sync-state');if(badge){badge.hidden=!this.device.connected;badge.textContent=active?t('Vueltas en ESP32 · evento al terminar','Laps on ESP32 · event after heat'):this.preparing?.()?t('Preparando señal…','Preparing waveform…'):this.busy?(this.operation==='read'?t('Recuperando del ESP32…','Reading from ESP32…'):t('Guardando en ESP32…','Saving to ESP32…')):this.blocked?t('Revisar sincronización','Review sync'):this.pending?t('Pendiente de guardar','Changes pending'):this.connected?t('Guardado en ESP32','Saved to ESP32'):t('Sin copia en placa','No board copy');badge.onclick=()=>{location.hash='ajustes';if(this.blocked)requestAnimationFrame(()=>{const dialog=this.root.querySelector('dialog');if(dialog?.isConnected&&!dialog.open)dialog.showModal();});};}
  }
  baseline(extra={}){const info=this.store.info;this.setBaseline({board:info.board,revision:info.revision,crc:info.crc,hash:workspaceHash(this.getState()),...extra});}
- remember(state){this.snapshot=workspaceSnapshot(state);const info=this.store.info;this.confirmed={board:info.board,revision:info.revision,crc:info.crc,state:this.snapshot};try{this.onSnapshot(this.confirmed);}catch{}}
+ remember(state){this.snapshot=workspaceSnapshot(state);const info=this.store.info;this.confirmed={board:info.board,revision:info.revision,crc:info.crc,hash:workspaceHash(this.snapshot),state:this.snapshot};try{this.onSnapshot(this.confirmed);}catch{}}
  async connect(){
   clearTimeout(this.timer);this.connected=false;this.busy=true;this.blocked=false;this.render();
   try{
@@ -42,7 +48,7 @@ export class BoardSyncView{
  heatFinished(){this.heatStoppedAt=this.device.connected&&this.connected?performance.now():null;}
  disconnect(){this.heatStoppedAt=null;clearTimeout(this.timer);this.connected=false;this.busy=false;this.pending=true;this.message=this.text('Placa desconectada. Los cambios permanecen en el navegador.','Board disconnected. Changes remain in this browser.');this.render();}
  changed(){
-  if(this.timingActive()){this.pending=true;clearTimeout(this.timer);return;}
+  if(this.timingActive()){this.pending=true;clearTimeout(this.timer);this.renderBadge();return;}
   if(!this.connected||this.blocked||workspaceHash(this.getState())===this.getBaseline()?.hash)return;
   this.pending=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush().catch(e=>this.fail(e)),this.store.info?.schema===2?250:1200);if(!this.busy)this.render();
  }
@@ -54,7 +60,12 @@ export class BoardSyncView{
   const {signalArchive,evicted,snapshot,incremental,sentBytes,durationMs,...token}=result;this.lastWrite={incremental,sentBytes,durationMs,heatMs:this.heatStoppedAt==null?null:performance.now()-this.heatStoppedAt};this.heatStoppedAt=null;if(signalArchive)this.onArchiveChange?.(signalArchive,state.signalArchive);this.remember(snapshot);this.setBaseline(token);this.pending=workspaceHash(this.getState())!==token.hash;this.message=this.text('Evento confirmado en la flash del ESP32.','Workspace confirmed in ESP32 flash.');
  }
  async pull(){
-  const result=await this.store.read();if(!result)return;
+  this.operation='read';this.renderBadge();
+  let cached=this.confirmed,base=this.getBaseline();
+  // Legacy caches predate their own hash; the matching baseline supplies it.
+  if(cached?.board===base?.board&&cached.revision===base.revision&&cached.crc===base.crc)cached={...cached,hash:cached.hash??base.hash};else cached=null;
+  let result;try{result=await this.store.read({cached});}finally{this.operation=null;}
+  if(!result)return;
   const confirmed=workspaceSnapshot(result.state);await this.applyState(result.state);this.remember(confirmed);this.baseline({hash:workspaceHash(confirmed)});this.pending=workspaceHash(this.getState())!==workspaceHash(confirmed);this.message=this.text('Evento recuperado del ESP32.','Workspace recovered from ESP32.');
  }
  flush(){if(this.timingActive()){this.pending=true;clearTimeout(this.timer);return Promise.resolve(false);}return Promise.resolve(this.beforeWrite?.()).then(()=>this.flushReady());}
@@ -68,6 +79,7 @@ export class BoardSyncView{
   this.task=(async()=>{let succeeded=false;this.busy=true;this.render();try{await this.store.refresh();const base=this.getBaseline();if(!base||this.store.info.revision!==base.revision||this.store.info.crc!==base.crc){this.blocked=true;throw Error(this.text('La copia de la placa ha cambiado. Revisa la sincronización.','Board copy changed. Review synchronization.'));}await this.push();succeeded=true;}finally{this.task=null;this.busy=false;this.render();if(succeeded&&this.pending&&!this.blocked&&this.connected)this.changed();}})();return this.task;
  }
  async resolve(choice){
+  if(this.timingActive()){this.notify(this.text('Termina la manga antes de sustituir el evento.','Finish the heat before replacing the workspace.'));return false;}
   this.busy=true;this.render();
   try{await this.store.refresh();if(choice==='pull')await this.pull();else await this.push();this.blocked=false;this.notify(this.message);this.onResolved?.();}catch(e){this.fail(e);}finally{this.busy=false;this.render();}
  }

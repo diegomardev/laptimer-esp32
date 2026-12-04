@@ -1,29 +1,29 @@
-import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-save-time1';
+import {saveBrowserBackup} from './browser-backup.mjs?v=20261204-review1';
 import {DeviceStatusView,PagePerformance} from './device-status-view.mjs?v=20261203-audit1';
 import {UsbReconnect} from './usb-reconnect.mjs?v=20261203-autousb1';
 import {heatRoundPage} from './heat-rounds.mjs?v=20261203-fullscreen1';
 import {scopedPilots,setScopedPilots,pilotListFile,readPilotList,appendPilots} from './pilot-roster.mjs?v=20261203-ui1';
 import {replaceFreePilot,changeFreeChannel} from './free-pilots.mjs?v=20261203-free1';
-import {FreePilotView} from './free-pilot-view.mjs?v=20261204-save-time1';
+import {FreePilotView} from './free-pilot-view.mjs?v=20261204-review1';
 import {PersistenceClient,signalDelta,recoverLive,mergeLive} from './live-persistence.mjs?v=20261203-perf1';
 import {emptySignalArchive,readSignalArchive,trimSignalArchive,archiveSignal,hydrateSignalArchive,signalArchiveKey,collectSignalSnapshots} from './signal-archive.mjs?v=20261203-audit1';
-import {BoardSyncView} from './board-sync-view.mjs?v=20261204-save-time1';
-import {workspaceSnapshot} from './board-store.mjs?v=20261204-save-time1';
-import {FlasherView} from './flasher-view.mjs?v=20261204-save-time1';
-import {UsbDevice} from './usb-device.mjs?v=20261203-gain2';
-import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-save-time1';
-import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261203-reconnect2';
+import {BoardSyncView} from './board-sync-view.mjs?v=20261204-review1';
+import {workspaceSnapshot} from './board-store.mjs?v=20261204-review1';
+import {FlasherView} from './flasher-view.mjs?v=20261204-review1';
+import {UsbDevice} from './usb-device.mjs?v=20261204-review1';
+import {ReceiverGain,ReceiverGainView,savedReceiverGain} from './receiver-gain.mjs?v=20261204-review1';
+import {deviceRace,shouldRecoverDeviceSession} from './device-session.mjs?v=20261204-review1';
 import { Race, CHANNELS, defaultPilots, validatePilots, formatTime, raceCsv,lapMarkers,signalWindow } from './race.mjs?v=20261203-perf1';
-import { localize, translate } from './i18n.mjs?v=20261204-save-time1';
+import { localize, translate } from './i18n.mjs?v=20261204-review1';
 import { BANDS, selectionFor, selectBandChannel, channelLabel } from './bands.mjs?v=20261202-usb';
-import { RfView } from './rf-view.mjs?v=20261204-save-time1';
-import { EventView } from './event-view.mjs?v=20261204-save-time1';
+import { RfView } from './rf-view.mjs?v=20261204-review1';
+import { EventView } from './event-view.mjs?v=20261204-review1';
 import { findHeat,saveHeatResult,eventRaceStep,reopenHeat,syncAutomaticAdvancers,nextFinalStage,finalRoundName } from './event.mjs?v=20261203-fixed1';
 import { readDurable,writeDurable } from './durable-store.mjs?v=20261203-perf1';
 import { readProfiles,withCalibration,saveCalibration,PeakPassQueue,simulationLevels,simulatedPilotLevel,DEFAULT_THRESHOLDS,applyLiveThresholds } from './calibration.mjs?v=20261202-usb';
-import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261204-save-time1';
+import { CalibrationView,LiveThresholdView } from './calibration-view.mjs?v=20261204-review1';
 import { SIGNAL_INTERVAL_MS,signalHistoryAvailable,recalculateSignal,correctedPilotSnapshot,originalPilotSnapshot,heatReviewWritable,applyHeatReview } from './signal-review.mjs?v=20261203-fixed1';
-import { ReviewView } from './review-view.mjs?v=20261204-save-time1';
+import { ReviewView } from './review-view.mjs?v=20261204-review1';
 
 const $ = s => document.querySelector(s);
 const colors = ['#c6f76b', '#93baf5', '#ecb18c', '#c4a0ed', '#77d4c2', '#e898b3', '#e6d16e', '#9cce9b'];
@@ -65,7 +65,7 @@ function applyPreferences() {
   const label=language==='en'?(theme==='dark'?'Switch to light mode':'Switch to dark mode'):(theme==='dark'?'Cambiar a modo claro':'Cambiar a modo oscuro');
   $('#theme-toggle').setAttribute('aria-label',label);$('#theme-toggle').title=label;
   localize(document.body,language);
-  boardSync?.render();
+  boardSync?.render();calibrationView?.draw();
 }
 let pilots = defaultPilots();
 try { validatePilots(saved.pilots); pilots = saved.pilots; } catch { /* use initial configuration */ }
@@ -166,6 +166,7 @@ async function applyBoardState(state){
  for(const event of eventStore.events)for(const heat of [...event.practice,...event.qualifying,...event.finals.flatMap(s=>s.heats)])if(heat.status==='running')heat.status='interrupted';
  syncTimerContext(true);save();renderPilots();renderSettings();renderHistory();eventView.render();renderRace();
 }
+function savedBindingResult(){const event=eventStore.events.find(e=>e.id===deviceBinding?.linkedHeat?.eventId);return event&&findHeat(event,deviceBinding.linkedHeat.heatId)?.result;}
 function currentHeat(){const event=eventStore.events.find(e=>e.id===linkedHeat?.eventId);return event?{event,heat:findHeat(event,linkedHeat.heatId)}:null;}
 function timerPilots(){const linked=currentHeat();return (linked?.heat?linked.heat.pilotIds.map((id,i)=>({...linked.event.slots[i],id,name:linked.event.roster.find(p=>p.id===id)?.name,enabled:true})):scopedPilots(pilots,eventStore)).map(p=>({...withCalibration(p,calibrationProfiles),...readyThresholds.get(`${p.id}@${p.frequency}`)}));}
 function calibrationPilots(){return race.pilots.map(p=>withCalibration(p,calibrationProfiles));}
@@ -538,7 +539,7 @@ function renderDevice(){
   $('.demo-banner strong').textContent=hardwareMode?(connected?'ESP32-C5 · USB':en?'USB disconnected':'USB desconectado'):en?'Simulator mode':'Estás en modo simulador';
   $('.demo-banner div>span').textContent=hardwareMode?(en?'Timing and RF from the board. Passes are saved in flash.':'Cronometraje y señal RF desde la placa. Los pasos se guardan en la flash.'):(en?'Fictitious signals and times. Connect the ESP32 for real data.':'Señales y tiempos ficticios. Conecta el ESP32 para usar datos reales.');
   $('#demo-info').textContent=hardwareMode?(en?'Use simulator':'Volver al simulador'):(en?'How it works':'Cómo funciona');
-  $('#recover-device').hidden=!connected;$('#recover-device').disabled=deviceBusy||isBusy();
+  $('#recover-device').hidden=!connected;$('#recover-device').disabled=deviceBusy||isBusy()||Boolean(device.status?.running);
   if(typeof rfView!=='undefined')rfView.setDeviceMode(hardwareMode);
 }
 async function toggleDevice(port=null,{automatic=false}={}){
@@ -555,7 +556,7 @@ async function toggleDevice(port=null,{automatic=false}={}){
    const records=[...nativeRecords.values()].filter(e=>e.boot===deviceBinding.boot&&e.session===deviceBinding.session);
    if(records.length){
     const active=status.running&&status.boot===deviceBinding.boot&&status.session===deviceBinding.session;
-    if(shouldRecoverDeviceSession(records,deviceBinding,history,{active})){
+    if(shouldRecoverDeviceSession(records,deviceBinding,history,{active,heatResult:savedBindingResult()})){
     // Decode before exposing a finished race to the render loop, which archives it.
     const recovered=deviceRace(records,deviceBinding.pilots,{running:active,startAt:active?device.offset+status.start_at:0});
     if(!active)await restoreArchivedRace(recovered,deviceBinding.webId);
@@ -565,7 +566,7 @@ async function toggleDevice(port=null,{automatic=false}={}){
     }
    }
   }
-  if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
+  if(status.running&&(!deviceBinding||deviceBinding.boot!==status.boot||deviceBinding.session!==status.session)){recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;const records=[...nativeRecords.values()].filter(e=>e.boot===status.boot&&e.session===status.session);race=deviceRace(records,null,{running:true,startAt:device.offset+status.start_at});raceSessionId=crypto.randomUUID();linkedHeat=null;timerMode='free';archived=false;countdownAt=race.startedAt>now()?race.startedAt:null;deviceBinding={session:status.session,boot:status.boot,pilots:structuredClone(race.pilots),webId:raceSessionId,linkedHeat:null,firstSeq:records.find(e=>e.kind===1).seq,startedAt:new Date().toISOString()};setupSchedule();save();}
   if(!status.running)await device.configure(race.pilots,{spectrum:false});else{rfView.pauseForRace();await device.command('SPEC 0 256 40000000 MAX',l=>l==='OK');}
   await receiverGain.connect({apply:!status.running}).catch(error=>toast(error.message));
   toast('ESP32-C5 conectado. Señal RF real activa.');save();renderRace();
@@ -595,7 +596,7 @@ async function beginDeviceRace(){
    const next=new Race(timerPilots(),sessionRules()),session=crypto.getRandomValues(new Uint32Array(1))[0]||1;
    race=next;race.source='device';raceSessionId=crypto.randomUUID();archived=false;flashUntil.clear();nativeRecords.clear();
    const prior=await device.refresh();
-   deviceBinding={session,boot:prior.boot,pilots:race.pilots.map(p=>({...p})),webId:raceSessionId,linkedHeat:linkedHeat?{...linkedHeat}:null,firstSeq:prior.journal_next,startedAt:new Date(Date.now()+3000).toISOString()};
+   deviceBinding={session,boot:prior.boot,pilots:structuredClone(race.pilots),webId:raceSessionId,linkedHeat:linkedHeat?{...linkedHeat}:null,firstSeq:prior.journal_next,startedAt:new Date(Date.now()+3000).toISOString()};
    save();await boardSync.flush();await persistFull();await persistence?.flush();const status=await device.start(session,race.pilots,race.rules);rfView.pauseForRace();race.device={boot:status.boot,session,firstSeq:deviceBinding.firstSeq};
    countdownAt=device.offset+status.start_at;lastCountdown=null;raceStartedWall=deviceBinding.startedAt;save();tone();
   }
@@ -637,11 +638,11 @@ const pagePerformance=new PagePerformance();
 const deviceStatusView=new DeviceStatusView({device,performance:pagePerformance,language:()=>language});
 const flasherView=new FlasherView({language:()=>language,appBusy:()=>isBusy()||deviceBusy||boardSync?.busy||signalArchiveJobs>0,getPort:()=>device.connected?device.port:null,disconnectApp:()=>device.disconnect(),notify:toast,onBusy:busy=>{flashing=busy;renderDevice();renderRace();},onReconnect:port=>toggleDevice(port)});
 $('#recover-device').addEventListener('click',async()=>{
- if(isBusy()||deviceBusy)return;deviceBusy=true;renderDevice();
+ if(isBusy()||deviceBusy||device.status?.running)return;deviceBusy=true;renderDevice();
  try{
   recoveringDevice=true;nativeRecords.clear();await device.journal();recoveringDevice=false;
   const groups=new Map();for(const e of nativeRecords.values()){const key=`${e.boot}:${e.session}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e);}
-  for(const [key,records]of groups){const binding=deviceBinding&&key===`${deviceBinding.boot}:${deviceBinding.session}`?deviceBinding:null,id=binding?.webId??`esp32-${key}`;if(history.some(h=>h.id===id)&&!binding)continue;const recovered=deviceRace(records,binding?.pilots);if(recovered.reason==='cancelled')continue;if(binding){history=history.filter(h=>h.id!==id);const event=eventStore.events.find(e=>e.id===binding.linkedHeat?.eventId),heat=event&&findHeat(event,binding.linkedHeat?.heatId);if(heat)saveHeatResult(event,heat.id,{...recovered.snapshot(),sessionId:id},recovered.reason==='interrupted'?'interrupted':'complete');}
+  for(const [key,records]of groups){const binding=deviceBinding&&key===`${deviceBinding.boot}:${deviceBinding.session}`?deviceBinding:null,id=binding?.webId??`esp32-${key}`;if(history.some(h=>h.id===id)&&!binding||binding&&!shouldRecoverDeviceSession(records,binding,history,{heatResult:savedBindingResult()}))continue;const recovered=deviceRace(records,binding?.pilots);if(recovered.reason==='cancelled')continue;if(binding){history=history.filter(h=>h.id!==id);const event=eventStore.events.find(e=>e.id===binding.linkedHeat?.eventId),heat=event&&findHeat(event,binding.linkedHeat?.heatId);if(heat)saveHeatResult(event,heat.id,{...recovered.snapshot(),sessionId:id},recovered.reason==='interrupted'?'interrupted':'complete');}
    history.unshift({...recovered.snapshot(),id,sessionId:id,savedAt:new Date().toISOString(),startedAt:binding?.startedAt??null});}
   history=history.slice(0,30);save();renderHistory();eventView.render();toast('Resultados de la placa recuperados en Historial.');
  }catch(error){toast(error.message);}finally{recoveringDevice=false;deviceBusy=false;renderDevice();}
@@ -884,5 +885,5 @@ pagePerformance.ready();
 reconnectDeviceAfterReload();
 setInterval(tick,100);
 let lastDrawAt=0;
-function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}liveThresholdView.update();}requestAnimationFrame(animate);}
+function animate(at){if(at-lastDrawAt>=33){lastDrawAt=at;if(currentPage==='carrera'){updateClock(now());updateCurrentLaps(now());drawCharts();}calibrationView.frame(at);liveThresholdView.update();}requestAnimationFrame(animate);}
 requestAnimationFrame(animate);

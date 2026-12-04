@@ -1,4 +1,6 @@
 const pairs = [
+ ['Termina la manga antes de sustituir el evento.','Finish the heat before replacing the workspace.'],
+ ['ESP32 ya conectado.','ESP32 already connected.'],
  ['No se pudo conservar el respaldo del navegador. Exporta el evento antes de recuperarlo.','Could not preserve the browser backup. Export the event before restoring it.'],
  ['Actualización incremental no válida.','Invalid incremental update.'],
  ['La actualización supera el tamaño admitido.','The update exceeds the allowed size.'],

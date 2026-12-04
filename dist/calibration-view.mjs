@@ -1,10 +1,10 @@
 import { calibrationKey,validThresholds,SignalGate,clampThreshold } from './calibration.mjs?v=20261202-usb';
 import { channelLabel } from './bands.mjs?v=20261202-usb';
-import { localize,translate } from './i18n.mjs?v=20261204-save-time1';
+import { localize,translate } from './i18n.mjs?v=20261204-review1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class CalibrationView{
   constructor(options){
-    Object.assign(this,options);this.drafts=new Map();this.histories=new Map();this.gates=new Map();this.crossings=new Map();this.paused=false;
+    Object.assign(this,options);this.drafts=new Map();this.histories=new Map();this.gates=new Map();this.crossings=new Map();this.paused=false;this.dirty=false;this.lastFrame=-Infinity;
     this.root.addEventListener('input',e=>{
       const input=e.target;if(!input.matches('[data-cal-field]')||this.busy())return;
       const p=this.drafts.get(input.dataset.calKey);if(!p)return;
@@ -26,7 +26,7 @@ export class CalibrationView{
   render(){
     const entries=this.entries();
     this.root.innerHTML=`<div class="cal-heading"><div><span class="mini-tag">SEÑAL · 0–100</span><h2>Seleccionar umbrales</h2><p>Una gráfica por participante de la manga actual.</p></div><a class="button secondary small" href="#carrera">Volver a Carrera</a></div><div class="cal-setup"><div class="panel cal-toolbar"><div><strong>Calibración por piloto y frecuencia</strong><p>Entrada detecta el paso; salida rearma la detección. Se guardan los ajustes de este piloto en este canal. Revisa la calibración si cambia el dron o su potencia.</p><p class="cal-demo-note">Escala normalizada 0–100. Con USB conectado se muestra la señal de la placa.</p></div><button id="cal-pause" class="button secondary small">${this.paused?'Reanudar gráficas':'Pausar gráficas'}</button></div><div data-receiver-gain></div></div><div class="cal-detail-grid">${entries.map((p,i)=>{const key=calibrationKey(p);return `<article class="panel cal-detail-card" style="--pilot-color:${this.color(p.id)}" data-cal-card="${esc(key)}"><div class="cal-card-heading"><div><span class="cal-seat">Puesto ${i+1}</span><h3 data-user-text>${esc(p.name)}</h3></div><div class="cal-channel"><strong>${channelLabel(p)}</strong><span>${p.frequency} MHz</span></div></div><div class="cal-metrics"><span>Nivel actual <b data-cal-now="${esc(key)}">—</b></span><span>Mínimo <b data-cal-min="${esc(key)}">—</b></span><span>Pico <b data-cal-max="${esc(key)}">—</b></span><span>Cruces de prueba <b data-cal-count="${esc(key)}">0</b></span></div><canvas class="cal-detail-chart" data-cal-chart="${esc(key)}" role="img" aria-label="Señal y umbrales de ${esc(p.name)}"></canvas><div class="cal-chart-legend"><span class="cal-enter-line">Entrada</span><span class="cal-exit-line">Salida</span><span>Últimos 20 segundos · no suma vueltas</span></div><div class="cal-threshold-fields">${[['enter','Entrada',1,100],['exit','Salida',0,99]].map(([field,label,min,max])=>`<div><label>${label}<input type="number" min="${min}" max="${max}" step="1" value="${p[field]}" data-cal-key="${esc(key)}" data-cal-field="${field}"></label><input type="range" min="${min}" max="${max}" step="1" value="${p[field]}" data-cal-key="${esc(key)}" data-cal-field="${field}" aria-label="${label}"></div>`).join('')}</div><div class="cal-card-foot"><span data-cal-status="${esc(key)}"></span><span data-cal-level="${esc(key)}"></span></div></article>`;}).join('')}</div><div class="panel cal-save-bar"><div><strong id="cal-save-status">Sin cambios pendientes</strong><p id="cal-error" role="alert"></p><p id="cal-busy-note" hidden>Termina la manga antes de guardar umbrales.</p></div><div><button class="button secondary" id="cal-discard">Descartar cambios</button><button class="button primary" id="cal-save">Guardar umbrales</button></div></div>`;
-    this.updateState();localize(this.root,this.language());this.draw();this.onRendered?.();
+    this.updateState();this.lastBusy=this.busy();localize(this.root,this.language());this.draw();this.onRendered?.();
   }
   updateState(){
     if(!this.root.querySelector('#cal-save'))return;
@@ -46,13 +46,19 @@ export class CalibrationView{
       let gate=this.gates.get(key);if(!gate){gate=new SignalGate(draft);this.gates.set(key,gate);}
       if(gate.sample(level))this.crossings.set(key,(this.crossings.get(key)??0)+1);
     }
-    if(!this.root.hidden){this.updateState();this.draw();}
+    if(!this.paused&&frames.length)this.dirty=true;
+  }
+  frame(at=performance.now()){
+    if(this.root.hidden||at-this.lastFrame<33)return;this.lastFrame=at;
+    if(this.lastBusy!==this.busy()){this.lastBusy=this.busy();this.updateState();}
+    if(this.dirty){this.dirty=false;this.draw();}
   }
   draw(){
     if(this.root.hidden)return;
     const light=document.documentElement.dataset.theme==='light',text=light?'#54664b':'#9cad95',grid=light?'#dce5d6':'#2e392d';
+    const entries=this.entries();
     for(const canvas of this.root.querySelectorAll('[data-cal-chart]')){
-      const key=canvas.dataset.calChart,p=this.entries().find(p=>calibrationKey(p)===key),samples=this.histories.get(key)??[],values=samples.map(s=>s.level),rect=canvas.getBoundingClientRect();if(!rect.width)continue;
+      const key=canvas.dataset.calChart,p=entries.find(p=>calibrationKey(p)===key),samples=this.histories.get(key)??[],values=samples.map(s=>s.level),rect=canvas.getBoundingClientRect();if(!rect.width)continue;
       const dpr=Math.min(devicePixelRatio||1,2),w=rect.width,h=rect.height;if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
       const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
       const left=34,right=42,top=16,bottom=28,width=w-left-right,height=h-top-bottom,y=v=>top+(100-v)*height/100,x=i=>left+(samples[i].at-((samples.at(-1)?.at??performance.now())-20000))*width/20000;

@@ -36,3 +36,7 @@ assert.equal(shouldRecoverDeviceSession(records.slice(0,4),binding,[interrupted]
 assert.equal(shouldRecoverDeviceSession(records.slice(0,5),binding,[interrupted]),true);
 assert.equal(shouldRecoverDeviceSession(records,binding,[interrupted]),true);
 console.log('Unchanged reconnect preserves archived results and manual reviews; new and active records still recover.');
+
+// A reviewed event heat remains authoritative after it leaves the 30-item history.
+assert.equal(shouldRecoverDeviceSession(records,binding,[],{heatResult:reviewed}),false);
+assert.equal(shouldRecoverDeviceSession(records,binding,[],{heatResult:{...reviewed,sessionId:'other',id:'other'}}),true);

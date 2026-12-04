@@ -3,14 +3,17 @@ import {StreamParser} from './usb-parser.mjs?v=20261202-usb';
 import {parseMetrics,parseLevels,parseSpectrum,parseTelemetry} from './usb-frames.mjs?v=20261202-usb';
 export const normalizedRssi=db=>Math.round(Math.max(0,Math.min(100,(db+63.75)*400/255)));
 export class UsbDevice{
- constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;this.telemetry=null;this.telemetryAt=0;this.stats={commands:0,timeouts:0,lastMs:0,maxMs:0};}
+ constructor({onFrame=()=>{},onEvent=()=>{},onState=()=>{},onFault=()=>{}}={}){Object.assign(this,{onFrame,onEvent,onState,onFault});this.generation=0;this.connected=false;this.port=null;this.pending=null;this.queue=Promise.resolve();this.parser=new StreamParser();this.status=null;this.offset=0;this.telemetry=null;this.telemetryAt=0;this.stats={commands:0,timeouts:0,lastMs:0,maxMs:0};}
  boardNow(){return performance.now()-this.offset;}
  async connect(port=null){
+  if(this.connected)throw Error('ESP32 ya conectado.');
+  if(this.loop)await this.loop.catch(()=>{});
+  this.generation++;
   this.parser=new StreamParser();this.telemetry=null;this.telemetryAt=0;this.stats={commands:0,timeouts:0,lastMs:0,maxMs:0};
   if(!navigator.serial)throw Error('USB requiere Chrome o Edge en HTTPS o localhost.');
   const known=port?[]:(await navigator.serial.getPorts?.()??[]).filter(p=>{const i=p.getInfo();return i.usbVendorId===0x303a&&i.usbProductId===0x1001;});
   this.port=port??(known.length===1?known[0]:await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]}));
-  try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop();
+  try{await this.port.open({baudRate:115200,bufferSize:1048576});this.writer=this.port.writable.getWriter();this.connected=true;this.loop=this.readLoop(this.generation);
    const line=await this.waitForFirmware();this.status=JSON.parse(line.slice(10));this.offset=performance.now()-this.status.now;
    if(this.status.protocol!==1)throw Error('Versión de firmware incompatible.');
    await this.command('PROTOCOL MONITOR',line=>line==='OK');await this.command('SPEC 0 256 40000000 MAX',line=>line==='OK');this.onState(true);return this.status;
@@ -18,23 +21,27 @@ export class UsbDevice{
  }
  async waitForFirmware(){
   const deadline=performance.now()+8000;
-  for(;;){try{return await this.command('LT INFO',line=>line.startsWith('LT STATUS '),500);}catch(error){if(error.code!=='USB_TIMEOUT'||!this.connected||performance.now()>=deadline)throw error;}}
+  for(;;){try{return await this.command('LT INFO',line=>line.startsWith('LT STATUS '),500,{allowTimeout:true});}catch(error){if(error.code!=='USB_TIMEOUT'||!this.connected||performance.now()>=deadline)throw error;}}
  }
- command(text,match=line=>line==='LT OK',timeoutMs=5000){
+ command(text,match=line=>line==='LT OK',timeoutMs=5000,{allowTimeout=false}={}){
+  const generation=this.generation;
   const run=()=>new Promise((resolve,reject)=>{
-   if(!this.connected){reject(Error('ESP32 desconectado.'));return;}
+   if(!this.connected||generation!==this.generation){reject(Error('ESP32 desconectado.'));return;}
    const startedAt=performance.now();
-   const timer=setTimeout(()=>{this.stats.timeouts++;if(this.pending?.timer===timer)this.pending=null;const error=Error('Sin respuesta del ESP32: '+text);error.code='USB_TIMEOUT';reject(error);},timeoutMs);
-   this.pending={match,resolve,reject,timer,startedAt};this.writer.write(new TextEncoder().encode(text+'\n')).catch(error=>this.rejectPending(error));
+   const timer=setTimeout(()=>{this.stats.timeouts++;if(this.pending?.timer===timer)this.pending=null;const error=Error('Sin respuesta del ESP32: '+text);error.code='USB_TIMEOUT';reject(error);if(!allowTimeout&&generation===this.generation)this.disconnect().catch(()=>{});},timeoutMs);
+   const pending={match,resolve,reject,timer,startedAt};this.pending=pending;
+   const failed=error=>{if(this.pending!==pending)return;this.rejectPending(error,pending);this.disconnect().catch(()=>{});};
+   try{this.writer.write(new TextEncoder().encode(text+'\n')).catch(failed);}catch(error){failed(error);}
   });
   const next=this.queue.then(run,run);this.queue=next.catch(()=>{});return next;
  }
- rejectPending(error){if(this.pending){clearTimeout(this.pending.timer);this.pending.reject(error);this.pending=null;}}
- async readLoop(){
-  try{this.reader=this.port.readable.getReader();for(;;){const {value,done}=await this.reader.read();if(done)break;for(const item of this.parser.push(value)){
+ rejectPending(error,expected=this.pending){if(this.pending&&this.pending===expected){clearTimeout(this.pending.timer);this.pending.reject(error);this.pending=null;}}
+ async readLoop(generation){
+  const port=this.port,reader=port.readable.getReader();this.reader=reader;
+  try{for(;;){const {value,done}=await reader.read();if(done)break;for(const item of this.parser.push(value)){
    if(item.kind==='text')this.text(item.line);
    else try{const p=item.payload,data=item.type===1?parseMetrics(p):item.type===6?parseLevels(p):item.type===2?parseSpectrum(p):item.type===3?parseTelemetry(p):item.type===7&&p.byteLength===8?{at:p.getUint32(0,true),seat:p.getUint8(4),level:p.getUint8(5)}:null;if(data){if(item.type===3){this.telemetry=data;this.telemetryAt=performance.now();}this.onFrame(item.type,data);}}catch(error){this.onFault('Trama incompleta: '+error.message);}
-  }}}catch(error){if(this.connected)this.onFault(error.message);}finally{this.reader?.releaseLock();this.reader=null;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));this.onState(false);}
+  }}}catch(error){if(this.connected)this.onFault(error.message);}finally{reader.releaseLock();if(generation===this.generation){this.generation++;this.reader=null;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));try{this.writer?.releaseLock();}catch{}this.writer=null;await port.close().catch(()=>{});this.port=null;this.onState(false);}}
  }
  text(line){
   if(line.startsWith('LT EVENT ')){try{this.onEvent(JSON.parse(line.slice(9)));}catch(error){this.onFault(error.message);}}
@@ -75,5 +82,5 @@ export class UsbDevice{
  }
  async start(session,pilots,rules){await this.configure(pilots,{spectrum:false});await this.command(`LT START ${session} ${pilots.length} ${['training','race','laps'].indexOf(rules.mode)} ${Math.round(rules.durationMs)} ${Math.round(rules.minLapMs)} ${rules.startMode==='tone'?1:0} ${rules.targetLaps??3} 3000`);return this.refresh();}
  async journal(from=1){let cursor=from;for(;;){const line=await this.command(`LT READ ${cursor} 32`,l=>l.startsWith('LT END ')),end=JSON.parse(line.slice(7));if(!end.more)break;if(end.next<=cursor)throw Error('Cursor del registro inválido.');cursor=end.next;}}
- async disconnect(){this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));await this.reader?.cancel().catch(()=>{});await this.loop?.catch(()=>{});this.writer?.releaseLock();this.writer=null;await this.port?.close().catch(()=>{});this.port=null;this.onState(false);}
+ async disconnect(){const generation=++this.generation,reader=this.reader,writer=this.writer,port=this.port,loop=this.loop;this.connected=false;this.rejectPending(Error('Conexión USB cerrada.'));await reader?.cancel().catch(()=>{});await loop?.catch(()=>{});try{writer?.releaseLock();}catch{}await port?.close().catch(()=>{});if(generation===this.generation){this.reader=null;this.writer=null;this.port=null;this.onState(false);}}
 }
