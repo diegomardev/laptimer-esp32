@@ -17,7 +17,7 @@ export class PanoramaFeed {
     this.segments.clear();this.floorByLo.clear();if(!this.frame)return;
     const f=this.frame,[lo,hi]=this.profile.band_khz.map(v=>v/1000),first=Math.max(0,Math.ceil((lo-f.minMhz)/f.stepMhz)),last=Math.min(f.values.length-1,Math.floor((hi-f.minMhz)/f.stepMhz));if(last<first)return;
     const start=f.minMhz+first*f.stepMhz,center=(start+f.minMhz+last*f.stepMhz)/2,key=center*1000;
-    this.segments.set(key,{latest:{loKhz:key,startOffHz:(start-center)*1e6,binHz:f.stepMhz*1e6,db:Float32Array.from(f.values.slice(first,last+1))},maxHold:this.hold.slice(first,last+1),avg:this.average.slice(first,last+1)});
+    this.segments.set(key,{latest:{seq:f.seq,loKhz:key,startOffHz:(start-center)*1e6,binHz:f.stepMhz*1e6,db:Float32Array.from(f.values.slice(first,last+1))},maxHold:this.hold.slice(first,last+1),avg:this.average.slice(first,last+1)});
     this.floorByLo.set(key,f.noiseDbfs);this.status={enabled:2**this.profile.channels.length-1,rssi_hz:this.profile.rssi_hz,search_hz:this.profile.search_hz,plan:[{lo_khz:key}]};
   }
   ingestDevice(spectrum){
@@ -26,7 +26,7 @@ export class PanoramaFeed {
     const maxHold=Float32Array.from(db,(v,i)=>Math.max(v,prior?.maxHold?.[i]??-Infinity));
     const avg=Float32Array.from(db,(v,i)=>{const power=10**(v/10),before=prior?.avg?.[i]??power;return before+.05*(power-before);});
     this.segments.set(key,{latest:spectrum,maxHold,avg});
-    const sorted=Array.from(db).sort((a,b)=>a-b);this.floorByLo.set(key,sorted[Math.floor(sorted.length*.2)]);
+    const sorted=Array.from(db).filter((_,i)=>Math.abs(spectrum.startOffHz+i*spectrum.binHz)<=24000000).sort((a,b)=>a-b);this.floorByLo.set(key,sorted[Math.floor(sorted.length*.2)]);
     this.status={enabled:2**this.profile.channels.length-1,rssi_hz:this.profile.rssi_hz,search_hz:this.profile.search_hz,plan:[...this.segments.keys()].map(lo_khz=>({lo_khz}))};this.waterfallVersion++;
   }
   resetHolds(){if(this.deviceMode){for(const segment of this.segments.values()){segment.maxHold=Float32Array.from(segment.latest.db);segment.avg=Float32Array.from(segment.latest.db,v=>10**(v/10));}this.onChange();return;}if(this.frame){this.hold=Float32Array.from(this.frame.values);this.average=Float32Array.from(this.frame.values,v=>10**(v/10));this.refresh();}this.onChange();}

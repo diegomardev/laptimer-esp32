@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.4.26 · firmware v0.3.3: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
+**Web v0.4.27 · firmware v0.3.3: firmware ESP32-C5 y conexión USB disponibles.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -325,3 +325,34 @@ utilizándose en un navegador nuevo o cuando cambia la base de almacenamiento.
 «Recuperar placa» conserva las revisiones manuales de vueltas ya archivadas. Las
 conexiones USB cancelan comandos antiguos al cerrarse; estas mejoras usan el
 firmware 0.3.3 existente.
+
+
+## Analizador RF ampliado · web 0.4.27
+
+- Panorama y cascada con regiones seleccionables y estimación de vídeo analógico,
+  HDZero de 27/17 MHz, digital a ráfagas y otros emisores. Señales digitales sin
+  identificar pueden incluir Walksnail; no se le asigna esa marca sin evidencia.
+- Energía media, picos y actividad de las últimas 32 lecturas por zona; bloques
+  compatibles con canales WiFi, recordados durante cinco minutos. No lee SSID.
+- Asesor de canales para puestos analógicos, HDZero normal/narrow y digital de
+  40 MHz, con canales fijados, separación, ocupación reciente y avisos de
+  solapamiento e intermodulación prevista (2f₁ − f₂ entre analógicos).
+- Vista separada **2,4 GHz · ELRS / WiFi**, con actividad en 80 frecuencias de
+  referencia FHSS y canales WiFi 1–13. Evalúa interferencia ambiental; no decodifica
+  ELRS, no mide pérdida de paquetes y no selecciona un canal fijo para el enlace.
+- El C5 0.3.3 ya soporta las dos bandas: no requiere flashear. El barrido se inicia
+  manualmente y se detiene durante las mangas. Los planes amplios de 5,8 GHz se
+  recorren por páginas de hasta ocho pasos; solo se valoran ventanas medidas y
+  la parte plana de ±24 MHz de cada captura. Analizar no guarda el evento ni cambia
+  la ganancia. Al pausar se restablece el seguimiento de los pilotos.
+
+La identificación es **orientativa**, basada en ancho, forma y cambios entre
+capturas cortas. El detector DJI de Panda comprueba un patrón temporal de 2,5 ms;
+este barrido del C5 no lo verifica. No se confirma DJI, HDZero, WiFi ni sincronismo
+analógico, y no se decodifica vídeo. La actividad es una fracción de lecturas, no
+una medición continua de tiempo de emisión. La clasificación necesita validación
+con transmisores conocidos y señales solapadas en pista.
+
+Ideas de análisis estudiadas en [FPV-PitScope / FPVDesktopWiFiReceiver](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver).
+La implementación de las heurísticas y del asesor es independiente; véase
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

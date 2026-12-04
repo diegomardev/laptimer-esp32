@@ -3,10 +3,11 @@
 // Modified 2026-12-02: JavaScript modules, Laptimer theme, Spanish labels and accessible controls.
 // Original source and attribution: see THIRD_PARTY_NOTICES.md in the repository.
 const isIsmProfile = (p)=>!!p && p.scale === 1 && p.channels.some((c)=>c.khz >= 2400000 && c.khz <= 2500000);
-import { translate } from './i18n.mjs?v=20261204-review1';
+import { translate } from './i18n.mjs?v=20261204-types1';
 import { axes, channelColor, drawGrid, el, prepare, seqLut, theme } from "./widscan-canvas.mjs?v=20261202-usb";
 export function bandRange(app) {
     const p = app.store.profile;
+    if (isIsmProfile(p)) return [2400000,2483500];
     if (!app.store.segments.size) return [
         p.band_khz[0],
         p.band_khz[1]
@@ -16,8 +17,8 @@ export function bandRange(app) {
     for (const s of app.store.segments.values()){
         const a = s.latest.loKhz + s.latest.startOffHz / 1000;
         const b = a + s.latest.db.length * s.latest.binHz / 1000;
-        lo = Math.min(lo, a);
-        hi = Math.max(hi, b);
+        lo = Math.min(lo, app.store.deviceMode?Math.max(a,s.latest.loKhz-24000):a);
+        hi = Math.max(hi, app.store.deviceMode?Math.min(b,s.latest.loKhz+24000):b);
     }
     return [
         lo,
@@ -43,7 +44,7 @@ export function composite(app, f0, f1, n) {
             const k = Math.round((f - start) / bin);
             if (k < 0 || k >= sp.db.length) continue;
             const d = Math.abs(f - sp.loKhz);
-            if (d >= best[x]) continue;
+            if ((app.store.deviceMode&&d>24000)||d >= best[x]) continue;
             best[x] = d;
             live[x] = sp.db[k];
             max[x] = s.maxHold[k];
@@ -175,6 +176,8 @@ export class Panorama {
         const p = this.app.store.profile;
         if (!a || !p) return;
         const khz = a.ix(px);
+        const signal=this.app.signals?.().find(s=>khz>=s.startMhz*1000&&khz<=s.endMhz*1000);
+        this.app.onSignalPick?.(signal?.id??null);
         let best = 0;
         p.channels.forEach((c, i)=>{
             if (Math.abs(c.khz - khz) < Math.abs(p.channels[best].khz - khz)) best = i;
@@ -271,6 +274,7 @@ export class Panorama {
             ctx.lineTo(x, a.bottom);
             ctx.stroke();
         }
+        this.drawSignals(ctx,a);
         const n = Math.max(64, Math.floor(a.right - a.left));
         const comp = composite(app, f0, f1, n);
         this.lastComp = comp;
@@ -290,6 +294,18 @@ export class Panorama {
         ctx.fillText("dBFS/bin", 2, 1);
         this.hover(a, comp);
         this.renderWaterfall(a, comp);
+    }
+    drawSignals(ctx,a){
+        const signals=this.app.signals?.()??[];
+        ctx.save();ctx.beginPath();ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);ctx.clip();
+        for(const signal of signals){
+            const x0=Math.max(a.left,a.sx(signal.startMhz*1000)),x1=Math.min(a.right,a.sx(signal.endMhz*1000));if(x1<=x0)continue;
+            const selected=this.app.selectedSignal?.()===signal.id;ctx.fillStyle=signal.color;ctx.globalAlpha=selected ? .16 : .055;ctx.fillRect(x0,a.top,x1-x0,a.bottom-a.top);
+            ctx.globalAlpha=signal.present?1:.55;ctx.strokeStyle=signal.color;ctx.lineWidth=selected?3:1.5;ctx.beginPath();ctx.moveTo(x0,a.top+18);ctx.lineTo(x1,a.top+18);ctx.stroke();
+            const label=`S${signal.number}`,full=`${label} · ${this.app.signalLabel?.(signal)??''}`;
+            ctx.font='600 11px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(ctx.measureText(full).width<x1-x0-8?full:label,x0+4,a.top+23,Math.max(1,x1-x0-5));
+        }
+        ctx.restore();
     }
     hover(a, comp) {
         if (this.hoverX === null || this.hoverX < a.left || this.hoverX > a.right) {
@@ -327,6 +343,8 @@ export class Panorama {
         });
         head.textContent = `${(khz / 1000).toFixed(3)} MHz${chId >= 0 ? ` · ${this.app.channelName(chId)}` : ""}`;
         this.tip.replaceChildren(head, row(t.ink, fmt(comp.live[i]), "actual"), row(t.warning, fmt(comp.max[i]), "máximo retenido"), row(t.accent, fmt(comp.avg[i]), "promedio"), row(t.muted, fmt(comp.floor[i]), "ruido / punto"));
+        const signal=this.app.signals?.().find(s=>khz>=s.startMhz*1000&&khz<=s.endMhz*1000);
+        if(signal){const detail=el('div',{class:'head'});detail.textContent=`S${signal.number} · ${this.app.signalLabel?.(signal)??''} · ${signal.clipped?'≥ ':''}${signal.widthMhz.toFixed(1)} MHz`;this.tip.append(detail);}
         this.tip.style.display = "block";
         const w = this.tip.offsetWidth;
         this.tip.style.left = `${this.hoverX + 12 + w > a.right ? this.hoverX - 12 - w : this.hoverX + 12}px`;

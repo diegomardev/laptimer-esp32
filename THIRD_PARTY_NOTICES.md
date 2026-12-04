@@ -51,3 +51,23 @@ chip erase. Firmware images originate from the corresponding source archive in
 this repository. `scripts/prepare-flasher.mjs` reproduces the copies and manifest.
 
 Version 0.3.0 adds original transactional event snapshot storage, bounded USB transfer, revision conflict detection and browser synchronization. The original scan/radio code remains under its existing notices.
+
+
+## Independent RF survey and signal estimates · 2026-12-04
+
+`dist/signal-types.mjs`, `rf-survey.mjs` and `rf-coexistence.mjs` are original,
+independently written Laptimer code under GPL-3.0-or-later. Research reference:
+[Pwn3dP4nd4/FPVDesktopWiFiReceiver (FPV-PitScope)](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/tree/369da2792251b2b79e5d482f61233c4c9b5cf89b)
+(commit `369da2792251b2b79e5d482f61233c4c9b5cf89b`, reviewed 2026-12-04),
+particularly `digital_scan`, `channel_advisor` and `elrs_advisor`.
+No code from that GPL-2.0-only project is incorporated. General ideas include
+spectral width/shape estimates, 5-minute WiFi occupancy memory, mixed bandwidth
+channel spacing, predicted third-order intermodulation and a 2.4 GHz environment
+survey at 80 ExpressLRS reference frequencies. Laptimer does not implement its
+video-sync decoder, raw-IQ TDD timing test, video decoder or packet-loss model.
+DJI/HDZero/WiFi labels remain estimates, never protocol confirmations.
+
+ExpressLRS operating-mode guidance links to the
+[official transmitter Lua guide](https://www.expresslrs.org/quick-start/transmitters/lua-howto/).
+The analyzer does not decode ELRS or measure receiver telemetry. The existing
+widscan58 panorama adaptation retains its original attribution above.

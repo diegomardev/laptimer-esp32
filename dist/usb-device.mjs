@@ -73,12 +73,21 @@ export class UsbDevice{
  }
  async configure(pilots,{spectrum=false}={}){
   if(pilots.some(p=>!Number.isInteger(p.frequency)||p.frequency<5345||p.frequency>5945))throw Error('El C5 admite de 5345 a 5945 MHz.');
-  this.channels=pilots.map(p=>({frequency:p.frequency}));
+  this.analyzerBand=null;this.channels=pilots.map(p=>({frequency:p.frequency}));
   await this.command('SCAN STOP',l=>l==='OK');
   await this.command('CHANNELS '+pilots.map((p,i)=>`P${i+1}=${p.frequency}`).join(' '),l=>l==='OK');
   for(const cmd of ['MODE GROUP','METRICS FULL','FFT 1024',`SPEC ${spectrum?4:0} 256 40000000 MAX`,'THROTTLE 50'])await this.command(cmd,l=>l==='OK');
   for(const [i,p]of pilots.entries())await this.command(`LT CFG ${i} ${p.frequency} ${Math.round(p.enter)} ${Math.round(p.exit)}`);
   await this.command('SCAN START',l=>l==='OK');
+ }
+ async configureAnalyzer(channels,{band='R',valid=()=>true}={}){
+  if(!channels.length||channels.length>8||channels.some(c=>!Number.isInteger(c.frequency)||(band==='24'?c.frequency!==2400:c.frequency<5345||c.frequency>5945)))throw Error('Plan de barrido no válido.');
+  const status=await this.refresh();if(status.running)throw Error('La manga de la placa está en curso.');
+  // Analysis never writes LT CFG, persistent settings or event storage. Every
+  // command checks cancellation, so a stopped page cannot restart the scanner.
+  const commands=['SCAN STOP','CHANNELS '+channels.map((c,i)=>`${band==='24'?'ISM':`S${i+1}`}=${c.frequency}`).join(' '),'MODE SINGLE','METRICS FULL','FFT 1024','SPEC 2 256 40000000 MAX','THROTTLE 20','SCAN START'];
+  for(const cmd of commands){if(!valid())return false;await this.command(cmd,l=>l==='OK');}
+  this.channels=[];this.analyzerBand=band;return true;
  }
  async start(session,pilots,rules){await this.configure(pilots,{spectrum:false});await this.command(`LT START ${session} ${pilots.length} ${['training','race','laps'].indexOf(rules.mode)} ${Math.round(rules.durationMs)} ${Math.round(rules.minLapMs)} ${rules.startMode==='tone'?1:0} ${rules.targetLaps??3} 3000`);return this.refresh();}
  async journal(from=1){let cursor=from;for(;;){const line=await this.command(`LT READ ${cursor} 32`,l=>l.startsWith('LT END ')),end=JSON.parse(line.slice(7));if(!end.more)break;if(end.next<=cursor)throw Error('Cursor del registro inválido.');cursor=end.next;}}

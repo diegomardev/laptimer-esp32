@@ -427,3 +427,32 @@ Interfaz local con datos sintéticos: Calibración recibe señal, pausa y reanud
 sus gráficas; edición y descarte de umbrales, español/inglés y tema claro/oscuro.
 Consola sin errores. Las 24 baterías de pruebas web y la comprobación de sintaxis
 se completan sin fallos.
+
+## Analizador RF ampliado · web 0.4.27 · 4 de diciembre de 2026
+
+- Pruebas sintéticas: forma FM, bloques continuos 27/17 MHz compatibles con
+  HDZero, bloques intermitentes ambiguos DJI/WiFi, espurias estrechas, ruido,
+  huecos de cobertura, solapamiento de pasos y capturas saturadas. Las etiquetas
+  no se tratan como confirmación de protocolo.
+- Estadística de lecturas: media en potencia lineal, picos y actividad;
+  deduplicación por secuencia, límite de 32 lecturas por paso, memoria WiFi
+  de cinco minutos, exclusión de señales FPV conocidas y cobertura de 80
+  posiciones FHSS. No se calcula pérdida de paquetes ni tiempo de emisión.
+- Asesor mixto: canales fijados, anchos de 20/27/17/40 MHz, separación,
+  productos previstos 2f₁ − f₂ y rechazo de frecuencias sin medir. Páginas
+  de hasta ocho pasos cubren las bandas seleccionadas dentro de ±24 MHz.
+- Transporte probado: modo ISM nativo sin LT CFG, cambios de ganancia ni
+  guardados del evento. Cancelar un cambio de página impide enviar SCAN START.
+  La manga bloquea el análisis y conserva el último barrido.
+- **Placa física C5 / firmware 0.3.3:** siete segundos de barrido 2,4 GHz
+  (93 espectros, LO 2420/2460 MHz) y siete segundos de ocho pasos 5,8 GHz
+  (474 espectros, los ocho LO recibidos). Cero errores CRC, cero pérdidas USB
+  y cero errores de captura durante la prueba. Telemetría: 20 rotaciones/s,
+  14.180 bytes de heap libre y cola USB vacía. Evento intacto en revisión 67,
+  ganancia conservada en 34; al terminar se restauró el seguimiento de pilotos
+  con espectro desactivado y límite de 50 rotaciones/s. No se flasheó.
+- Interfaz comprobada en Chrome: señales resaltables, tabla WiFi, vista 2,4 GHz,
+  cuadrícula de 80 frecuencias, pausa, limpieza, selección de sistemas y canales
+  fijados, idiomas y temas. No se validó todavía con VTX conocidos de todas
+  las familias. La prueba física verifica adquisición y transporte, no la
+  exactitud de identificar un transmisor.

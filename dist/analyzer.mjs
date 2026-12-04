@@ -4,20 +4,22 @@ import { BANDS } from './bands.mjs?v=20261202-usb';
 // No RF hardware is read and no third-party advisor algorithm is incorporated.
 export function simulatedSpectrum(timeMs) {
   const noiseDbfs=-92,stepMhz=.125;
-  const carriers=[{center:5732,width:7,peak:-39},{center:5800,width:16,peak:-52},{center:5885,width:9,peak:-47}];
+  const burstOn=Math.floor(timeMs/700)%4!==2;
   const values=Array.from({length:5601},(_,i)=>{
     const frequency=5300+i*stepMhz;
-    let level=noiseDbfs+1.8*Math.sin(i*stepMhz*.47+timeMs*.0007)+.9*Math.cos(i*stepMhz*.91)+.8*Math.sin(i*1.73+timeMs*.003);
-    for(const c of carriers){
-      const envelope=Math.exp(-(((frequency-c.center)/c.width)**4));
-      const peak=c.peak+2*Math.sin(timeMs*.001+c.center);
-      level=Math.max(level,noiseDbfs+(peak-noiseDbfs)*envelope);
-    }
-    // Intermittent synthetic burst illustrates why a peak hold is useful.
-    if(Math.sin(timeMs*.001)>0.6)level=Math.max(level,noiseDbfs+24*Math.exp(-(((frequency-5680)/5)**2)));
+    let level=noiseDbfs+1.1*Math.sin(i*.11+timeMs*.0007)+.6*Math.cos(i*.79);
+    // FM-like irregular spectrum; no true video-sync evidence is supplied.
+    const analogDistance=Math.abs(frequency-5732);
+    if(analogDistance<10){const edge=Math.min(1,(10-analogDistance)/1.2),shape=-68+17*Math.exp(-(((frequency-5730)/1.3)**2))+8*Math.exp(-(((frequency-5736)/2)**2));level=Math.max(level,noiseDbfs+(shape-noiseDbfs)*edge);}
+    // Continuous flat block of 27 MHz on an HDZero-compatible channel.
+    const hdzDistance=Math.abs(frequency-5806);
+    if(hdzDistance<13.8){const edge=Math.min(1,(13.8-hdzDistance)/.5),shape=-51+.8*Math.sin(i*.41);level=Math.max(level,noiseDbfs+(shape-noiseDbfs)*edge);}
+    // Slow synthetic bursts illustrate observation changes, not DJI's 2.5 ms frame.
+    const digitalDistance=Math.abs(frequency-5885);
+    if(burstOn&&digitalDistance<9.3){const edge=Math.min(1,(9.3-digitalDistance)/.5),shape=-55+.6*Math.sin(i*.37);level=Math.max(level,noiseDbfs+(shape-noiseDbfs)*edge);}
     return level;
   });
-  return {source:'simulation',minMhz:5300,stepMhz,noiseDbfs,values};
+  return {source:'simulation',seq:Math.floor(timeMs/100),minMhz:5300,stepMhz,noiseDbfs,values};
 }
 
 export function analyzeChannels(frame,bandCode='R') {
@@ -58,3 +60,12 @@ export function recommendChannels(candidates,count,spacingMhz=37) {
   for(let k=count;k>=0;k--)if(dp[sorted.length][k])return dp[sorted.length][k].picks;
   return [];
 }
+
+export function simulatedSpectrum24(timeMs){
+ const minMhz=2400,stepMhz=.125,noiseDbfs=-92,hop=ELRS_DEMO_HOPS[Math.floor(timeMs/100)%ELRS_DEMO_HOPS.length];
+ const values=Array.from({length:669},(_,i)=>{const f=minMhz+i*stepMhz;let db=noiseDbfs+Math.sin(i*.7+timeMs*.001);
+  if(Math.abs(f-2437)<8.3&&Math.floor(timeMs/400)%5!==0)db=-57+Math.sin(i*.4);
+  if(Math.abs(f-hop)<.4)db=-49+Math.sin(i);return db;});
+ return {source:'simulation',seq:Math.floor(timeMs/100),minMhz,stepMhz,noiseDbfs,values};
+}
+const ELRS_DEMO_HOPS=[2401.4,2477.4,2406.4,2467.4,2412.4,2470.4,2418.4,2462.4,2423.4,2474.4];

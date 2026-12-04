@@ -220,3 +220,23 @@ html[data-theme=light] .gwl-arena{--route-0:#60851a;--route-1:#2466b5;--route-2:
 
 .receiver-gain{padding:18px 24px;margin-bottom:22px;max-width:680px}.receiver-gain-heading,.receiver-gain-foot{display:flex;align-items:center;justify-content:space-between;gap:16px}.receiver-gain-heading label{font-size:15px;font-weight:600;color:var(--text);margin:0}.receiver-gain-heading output{font:20px ui-monospace,monospace;color:var(--lime);font-variant-numeric:tabular-nums}.receiver-gain-slider{display:flex;align-items:center;gap:12px;margin:6px 0}.receiver-gain-slider span{font:12px ui-monospace,monospace;color:var(--muted)}.receiver-gain-slider input{width:100%;min-width:0;min-height:30px;padding:0;accent-color:var(--lime)}.receiver-gain-foot{font-size:12px;color:var(--muted);flex-wrap:wrap;gap:6px 16px}.receiver-gain p{font-size:12px;line-height:1.6;color:var(--muted);margin:10px 0 0}.receiver-gain [data-gain-error]{color:var(--red)}html[data-theme=light] .receiver-gain-heading output{color:#355d1d}@media(max-width:600px){.receiver-gain{padding:16px 18px}}
 .cal-setup{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:stretch;margin-bottom:22px}.cal-setup>.cal-toolbar{margin:0;min-width:0;gap:20px;align-items:flex-start;padding:18px 24px}.cal-setup>.cal-toolbar .button{align-self:center}.cal-setup>[data-receiver-gain]{display:flex;min-width:0}.cal-setup .receiver-gain{max-width:none;width:100%;margin:0;display:flex;flex-direction:column;justify-content:flex-start}@media(max-width:1100px){.cal-setup{grid-template-columns:1fr}}
+
+/* Signal identities are estimates; S labels link rows to the panorama. */
+.rf-detections{margin-top:24px;overflow:hidden}.rf-detections .panel-heading{margin-bottom:0}.rf-detection-note,.rf-detections>#rf-classifier-status{padding:0 24px;margin:10px 0;color:var(--muted);font-size:13px;line-height:1.55}.rf-detections table{width:100%;min-width:880px}.rf-detections td{vertical-align:top}.rf-detections td:last-child{max-width:430px;color:var(--muted);font-size:13px}.rf-detections td small{display:block;color:var(--muted);font-size:12px;margin-top:5px}.rf-signal-pick{background:transparent;color:var(--text);border:0;padding:2px 0;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;font:inherit}.rf-signal-pick i{width:9px;height:9px;border-radius:50%;background:var(--signal-color)}.rf-signal-pick[aria-pressed=true]{color:var(--lime)}.rf-signal-selected{background:var(--raised)}.rf-confidence{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px}
+@media(max-width:600px){.rf-detection-note,.rf-detections>#rf-classifier-status{padding:0 16px}.rf-detections .panel-heading{align-items:flex-start;gap:12px}.rf-detections .panel-heading h2{font-size:16px}}
+
+/* Bounded RF survey and mixed-system channel advice. */
+.rf-detections td,.rf-survey td{white-space:normal}
+.rf-survey,.rf-mixed,.rf-elrs{margin-top:22px;padding:24px}
+.rf-seat-systems{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:20px 0}
+.rf-seat{border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:12px;min-width:0}
+.rf-seat>span{font-size:12px;color:var(--muted)}
+.rf-seat label{min-width:0}.rf-seat select{width:100%}
+.rf-mixed li{margin:8px 0}.rf-hop-grid{display:grid;grid-template-columns:repeat(20,minmax(20px,1fr));gap:5px;margin:20px 0}
+.rf-hop{border-radius:4px;padding:9px 0;text-align:center;font:12px ui-monospace,monospace;border:1px solid var(--line)}
+.rf-hop.quiet,.rf-hop-legend .quiet{background:#75c59722;color:#74ba8b}.rf-hop.moderate,.rf-hop-legend .moderate{background:#e8bc5626;color:#b48d35}
+.rf-hop.busy,.rf-hop-legend .busy{background:#ea876e30;color:#d96e57}.rf-hop.unknown,.rf-hop-legend .unknown{background:var(--surface);color:var(--muted)}
+.rf-hop-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px}.rf-hop-legend>span{padding:5px 8px;border-radius:4px}
+.rf-hop-table{max-height:360px;overflow:auto;margin:15px 0}.rf-hop-table th{position:sticky;top:0;background:var(--surface)}
+.rf-elrs details{margin:20px 0}.rf-elrs summary{cursor:pointer}
+@media(max-width:700px){.rf-hop-grid{grid-template-columns:repeat(10,minmax(20px,1fr))}.rf-survey,.rf-mixed,.rf-elrs{padding:16px}}
