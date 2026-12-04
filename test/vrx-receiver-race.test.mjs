@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {VideoReceiver} from '../dist/vrx/receiver.7da82390de822ea0.mjs';
+import {VideoReceiver} from '../dist/vrx/receiver.cee32e34edd63b76.mjs';
 for(const restart of [false,true])test(`an END in the same USB batch as OK cannot resurrect a stopped ${restart?'recovery':'startup'}`,async()=>{
  let listener,at=0,r,endNow=!restart;
  const transport={connected:true,subscribe(fn){listener=fn;return()=>{};},async command(c){

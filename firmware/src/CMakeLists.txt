@@ -31,7 +31,11 @@ elseif(IDF_TARGET STREQUAL "esp32c5")
     list(APPEND sources "radio/c5/radio_c5.c" "radio/c5/recal_c5.c")
     set(target_dir "radio/c5")
     set(wrapped_chan_ana "phy_chip_set_chan_ana")
-    set(ldfragments "radio/c5/hot_iram.lf") # the scan loop's library code in IRAM
+    if(IDF_VERSION_MAJOR GREATER_EQUAL 6)
+        set(ldfragments "radio/c5/hot_iram_idf6.lf")
+    else()
+        set(ldfragments "radio/c5/hot_iram.lf")
+    endif()
     # Parts of channel setup a receiver does not need (radio_c5.c, radio_tune).
     set(wrapped_extra "-Wl,--wrap=ets_delay_us" "-Wl,--wrap=phy_wifi_set_tx_gain_new"
         "-Wl,--wrap=phy_set_rx_gain_cal_dc" # counts PHY tracking's recalibrations (recal_c5.c)
@@ -44,7 +48,7 @@ idf_component_register(SRCS ${sources}
     INCLUDE_DIRS ${includes}
     LDFRAGMENTS ${ldfragments}
     REQUIRES esp_app_format esp_driver_gpio esp_driver_rmt esp_driver_uart esp_driver_usb_serial_jtag esp_wifi esp_phy esp_timer esp_hw_support
-             esp_driver_parlio esp_driver_bitscrambler nvs_flash esp_rom espressif__esp-dsp)
+             esp_driver_parlio esp_driver_bitscrambler esp_ringbuf nvs_flash esp_rom espressif__esp-dsp)
 
 # For INFO only, so a new commit recompiles just commands.c (FW_COMMIT_DATE is
 # set in the project's CMakeLists.txt).
@@ -63,3 +67,6 @@ endif()
 if(IDF_TARGET STREQUAL "esp32c5")
     target_bitscrambler_add_src("video_d32.bsasm")
 endif()
+
+# Compact engine style is also accepted by the host tests. Keep other diagnostics fatal.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation)

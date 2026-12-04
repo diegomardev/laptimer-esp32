@@ -1,4 +1,4 @@
-# Laptimer ESP32-C5 + VRX · firmware 0.3.8
+# Laptimer ESP32-C5 + VRX · firmware 0.3.11
 
 Derivado de **CapnBry/widscan58** (GPL-3.0-or-later), revisión
 `4b101a29dd6fe2708d93a4231944e56bd3af0a25`. Conserva su radio, DSP y protocolo.
@@ -6,20 +6,46 @@ La ampliación `src/laptimer/` añade cronometraje autónomo y registro de pasos
 Solo se ha probado físicamente el ESP32-C5HF4 rev. 1.2, flash de 4 MB, sin PSRAM,
 con USB nativo Serial/JTAG. No requiere RX5808 ni otro receptor externo.
 
-## Compilar
+## Compilar ESP32-C5 (0.3.11)
 
-Python 3.11+, PlatformIO Core 6.2+, conexión a Internet en la primera compilación:
+El C5 publicado utiliza exactamente el entorno del visor independiente:
+**ESP-IDF 6.2**, revisión `25fe69f946311abdaf9ad56591f25fedbc20ac98`, y su
+**GCC 16.1** (`esp-16.1.0_20260609`). Se necesita Python 3.11+ y la instalación
+de herramientas de esa revisión de IDF. En una copia de ESP-IDF:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install platformio==6.2.0
-.venv/bin/pio run -e esp32c5
+git checkout 25fe69f946311abdaf9ad56591f25fedbc20ac98
+git submodule update --init --recursive
+./install.sh esp32c5
+. ./export.sh
 ```
 
-La plataforma queda fijada a pioarduino 55.03.312-1 / ESP-IDF 5.5.5.
-El proyecto no activa Wi-Fi de red ni un punto de acceso: la comunicación es USB.
-La API privada de radio depende de esa versión; no actualices el SDK sin validar
-la captura RF y las restricciones de memoria del C5.
+Con ese entorno activado, desde la carpeta de este firmware:
+
+```sh
+python3 tools/build_c5_idf.py --build-dir build-c5-idf62 --jobs 4
+```
+
+El script rechaza un `IDF_PATH` con otra revisión. Materializa el componente
+oficial ESP-DSP 1.6.4, commit `eedf2a50811195224f07f941250a99bf1368d69e`, y añade
+solo los includes `<string.h>`, `<cstring>` y `<cmath>` que requiere `ekf.h` con
+este compilador. Si ya se dispone de ese fuente oficial verificado, se puede
+pasar `--dsp-dir /ruta/esp-dsp`; la opción por defecto obtiene el commit fijado.
+El gestor de componentes se desactiva para esa compilación y no resuelve otra
+versión de ESP-DSP.
+
+Después del enlace se ejecuta `check_vrx_codegen.py`, que comprueba la ubicación
+IRAM y las cargas por palabra de la ruta D32. La carpeta de staging
+`build-c5-idf62/release` contiene `bootloader.bin`, `partitions.bin`, `firmware.bin`
+y `firmware.elf`. Los tres `.bin` son los archivos separados para actualizar;
+el ELF sirve para verificar e inspeccionar el código generado. La publicación
+web incorpora tamaños y huellas SHA-256 en `dist/firmware-manifest.json`.
+
+`platformio.ini` conserva la ruta anterior pioarduino 55.03.312-1 / IDF 5.5.5
+para desarrollo de otras variantes y comparación histórica. Para reproducir
+el C5 0.3.11 se utiliza el script IDF anterior. El proyecto no activa WiFi de
+red ni un punto de acceso: la comunicación es USB. Cualquier cambio futuro de
+SDK debe validar la captura RF y los límites de memoria del C5.
 
 ## Grabar
 
@@ -28,9 +54,9 @@ Primero guarda una copia completa de TU placa, fuera del repositorio público:
 ```sh
 python -m esptool --chip esp32c5 --port /dev/ttyACM0 read-flash 0 0x400000 original.bin
 python -m esptool --chip esp32c5 --port /dev/ttyACM0 --baud 921600 write-flash \
-  0x2000 .pio/build/esp32c5/bootloader.bin \
-  0x8000 .pio/build/esp32c5/partitions.bin \
-  0x10000 .pio/build/esp32c5/firmware.bin
+  0x2000 build-c5-idf62/release/bootloader.bin \
+  0x8000 build-c5-idf62/release/partitions.bin \
+  0x10000 build-c5-idf62/release/firmware.bin
 ```
 
 Instala esptool en el entorno Python si no está disponible. Ajusta el puerto.
@@ -296,3 +322,22 @@ en MHz, ciclos por byte multiplicados por 100 (`work_cpb_x100`, `disc`, `sync`,
 `slice`, `color`) y el bloque de procesamiento más lento en microsegundos.
 Son medidas acotadas con contadores existentes, sin escribir flash.
 La mejora RF de la placa remota debe confirmarse con una prueba nueva.
+
+
+### 0.3.11: entorno común, memoria rápida y telemetría en directo
+
+Se utiliza la revisión de IDF/GCC del independiente indicada arriba. El stack
+comandos/VRX de 6144 bytes se reserva con capacidades DMA/INTERNAL/8BIT antes
+de WiFi; una falta de memoria se notifica al arrancar. Se elimina el frame
+retenido de 1296 bytes del manejador normal durante la captura VRX. Los buffers
+DSP y el estado activo usan preferentemente SRAM principal con capacidad DMA,
+y el scratch RF queda como fallback limitado. Imagen y DMA de entrada siguen
+sin solaparse. `PCFG` y `VRUN` informan de direcciones/capacidades efectivas.
+
+`CAPS` anuncia `LIVEVFS`. Durante la captura se puede emitir `VFS {JSON}` con
+contadores de avance hasta cuatro veces por segundo, únicamente cuando no hay
+un payload VFR pendiente. No realiza escrituras SPI ni rellena imágenes con
+filas de otro campo. La web usa esos contadores para explicar qué está haciendo
+el receptor y mantiene la misma conexión USB durante la recuperación de señal.
+El cambio de modo conserva las particiones, el evento y el registro de vueltas.
+La validación de RF integrada en una placa real sigue siendo necesaria.

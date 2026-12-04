@@ -5,7 +5,7 @@
 
 Cronometraje FPV para ESP32-C5, con una web en español e inglés y modos claro y oscuro.
 
-**Web v0.5.6 · firmware único v0.3.10: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
+**Web v0.5.7 · firmware único v0.3.11: Laptimer y VRX en el mismo ESP32-C5.** La placa captura
 RF, cronometra y guarda pasos en flash; la web mantiene eventos, pilotos e históricos.
 El simulador sigue disponible sin placa. La detección física de drones aún necesita
 validación en pista.
@@ -13,15 +13,23 @@ validación en pista.
 ## Usar el ESP32-C5
 
 1. Pulsa **Flashear ESP32**, a la derecha del botón de conexión, para abrir el instalador USB integrado. Selecciona la placa y pulsa **Instalar firmware**. También puedes descargar primero una copia completa de su flash. No requiere instalar programas en el ordenador. Alternativamente, instala el firmware de esta versión. [Código y guía del firmware](firmware/README.md)
-   El fuente también está disponible como [ZIP 0.3.10](firmware-source-0.3.10.zip).
+   El fuente también está disponible como [ZIP 0.3.11](firmware-source-0.3.11.zip).
 2. Abre la web en Chrome o Edge, pulsa **Conectar ESP32** y elige su puerto USB.
 3. Configura los participantes y calibra sus umbrales con señal real antes de correr.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.10, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.11, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
+
+**VRX 0.3.11:** instala el firmware actual y entra en [VRX](https://diegomardev.github.io/laptimer-esp32/#vrx).
+La interfaz comparte el visor independiente 0.5.3. Los contadores de captura se
+muestran en directo aunque todavía no haya una imagen completa. La actualización
+iguala también el SDK/compilador y la asignación de memoria rápida; la recepción
+real con el firmware integrado sigue pendiente de confirmar en la placa.
+[Uso, diagnóstico y diferencias de versiones](docs/VRX.md).
+
 
 La placa conserva dos tipos de datos: un registro de hasta 32.768 eventos de
 cronometraje y una copia comprimida del espacio de trabajo (pilotos, canales,
@@ -544,3 +552,33 @@ en MHz, ciclos por byte multiplicados por 100 (`work_cpb_x100`, `disc`, `sync`,
 `slice`, `color`) y el bloque de procesamiento más lento en microsegundos.
 Son medidas acotadas con contadores existentes, sin escribir flash.
 La mejora RF de la placa remota debe confirmarse con una prueba nueva.
+
+
+### Entorno y memoria del visor independiente · web 0.5.7 / firmware 0.3.11
+
+El C5 se compila con el mismo ESP-IDF 6.2 y GCC 16.1 del receptor independiente:
+revisión IDF `25fe69f946311abdaf9ad56591f25fedbc20ac98`. La ruta reproducible es
+[`firmware/tools/build_c5_idf.py`](firmware/tools/build_c5_idf.py); produce un
+staging `build-c5-idf62/release` con bootloader, particiones, aplicación y ELF
+comprobado. Las instrucciones PlatformIO de versiones anteriores se conservan
+como contexto histórico; no describen el binario C5 publicado en 0.3.11.
+
+Los buffers DSP y el estado activo se asignan primero en SRAM principal con
+capacidad DMA, como en el independiente. El scratch RF reservado conserva un
+fallback acotado y la imagen sigue separada del anillo de recepción. El stack
+de 6 KiB de la tarea de comandos/VRX se reserva antes de inicializar WiFi para
+que no termine en la SRAM LP lenta. El despacho VRX evita retener durante toda
+la captura el frame de pila de 1296 bytes del manejador de comandos normal.
+El diagnóstico informa de las direcciones y del reparto de memoria utilizado.
+
+La telemetría `VFS` informa de bloques, líneas, sincronismos, pérdidas e imágenes
+completas mientras se recibe vídeo. Se serializa fuera de los payloads binarios;
+no convierte contadores en imágenes ni mezcla campos. El visor conserva el
+mismo puerto USB durante la recuperación de señal y distingue ese estado de
+una desconexión física. Sigue mostrando únicamente fotogramas completos válidos.
+
+ESP-DSP se fija a 1.6.4, commit `eedf2a50811195224f07f941250a99bf1368d69e`, con tres
+includes explícitos en `ekf.h` (`string.h`, `cstring`, `cmath`) para compilar con
+el mismo toolchain. Estos cambios eliminan diferencias verificables de entorno
+y memoria. La compilación, el código generado y las pruebas host no certifican
+por sí solos la recepción RF completa en el equipo remoto.

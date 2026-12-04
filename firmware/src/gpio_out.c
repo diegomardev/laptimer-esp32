@@ -63,7 +63,7 @@ static pins_t saved = {.tx = UART_TX_DEFAULT, .rx = UART_RX_DEFAULT, .led = PIN_
 unsigned gpio_out_count(void) { return SOC_GPIO_PIN_COUNT; }
 
 bool gpio_out_allowed(unsigned n) {
-    return n < SOC_GPIO_PIN_COUNT && GPIO_IS_VALID_OUTPUT_GPIO(n) && !(USB_PINS & BIT64(n)) &&
+    return n < SOC_GPIO_PIN_COUNT && GPIO_IS_VALID_OUTPUT_GPIO((int)n) && !(USB_PINS & BIT64(n)) &&
            !esp_gpio_is_reserved(BIT64(n));
 }
 

@@ -41,6 +41,10 @@ static bool vfm_run_p8(vf_t *s) {
     uint8_t *tab = dm_fast_alloc(256), *out = dm_fast_alloc(maxl * rec), *cout = vc ? dm_fast_alloc(maxl * crec) : NULL;
     int16_t *bins = dm_fast_alloc((VFP_KEEP + PE_BLK / 8 + 4) * sizeof(int16_t));
     vf_run_t *runs = dm_fast_alloc(384 * sizeof(vf_run_t));
+    /* Preserve addresses after cleanup so Diagnostics describes the completed
+     * attempt instead of asking the heap for a different allocation. */
+    dm_layout.tab=(uintptr_t)tab;dm_layout.out=(uintptr_t)out;dm_layout.cout=(uintptr_t)cout;
+    dm_layout.bins=(uintptr_t)bins;dm_layout.runs=(uintptr_t)runs;
     bool ring = tab && out && bins && runs && (!vc || cout);
     if(ring){
         /* A smaller TX queue changes backpressure/FPS, never image coherence. */
@@ -77,6 +81,8 @@ static bool vfm_run_p8(vf_t *s) {
     video_run_trace_t *trace=video_run_begin(&video_runs);
     trace->cpu_mhz=(unsigned)(esp_clk_cpu_freq()/1000000);
     uint32_t max_block_cyc=0;
+    trace->stack_addr=(uint32_t)(uintptr_t)&max_block_cyc;
+    int64_t next_stats_us=e.t_start+250000;
     trace->owner=REG_READ(SRAM_OWNER_REG);trace->dump_mode=REG_READ(DUMP_MODE);
     int64_t last_progress = esp_timer_get_time(); unsigned last_tail = 0;
     for (;;) {
@@ -126,6 +132,17 @@ static bool vfm_run_p8(vf_t *s) {
                 int hl=snprintf(h,sizeof(h),"VFL %" PRIu32 " %" PRId64 " 0 %u 0 00000000 0 0 %u\n",seq++,t16/16,s->px,vf_state(s));
                 (void)ring_frame(h,hl,NULL,0); idle=0;
             }
+        }
+        /* Text counters may only follow a complete queued VFR payload.
+         * Never interleave telemetry with a binary picture in the parser. */
+        int64_t stats_now=esp_timer_get_time();
+        if(video_frame_mode && !video_picture.pending && stats_now>=next_stats_us && st_ring_size-ring_used()>=512){
+            video_stream_stats_t live={
+                .elapsed_ms=(uint32_t)((stats_now-e.t_start)/1000),.blocks=e.blocks,.lines=s->lines,.vsyncs=s->vsyncs,
+                .frames=video_picture.complete,.dropped=video_picture.dropped,.ny=video_picture.ny,
+                .height=video_picture.height,.nc=video_picture.nc,.lost=e.lost,.late=e.late,.status=vf_state(s)};
+            char report[512];
+            if(video_stream_stats_format(report,sizeof(report),&live)&&ring_frame(report,strlen(report),NULL,0))next_stats_us=stats_now+250000;
         }
         uint32_t wc = esp_cpu_get_cycle_count() - c1;
         if (cauto && !video_frame_mode) {   /* colour line governor on the ring backlog after this block (the CPU keeps up <=> backlog ~0-1 block;

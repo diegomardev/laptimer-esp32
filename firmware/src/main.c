@@ -71,6 +71,7 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(e);
     link_init();
+    BOOT_CHECK(commands_task_prepare()); /* main-SRAM VRX stack, before WiFi */
     /* The saved board outputs (e.g. an antenna switch), before the radio; and
      * the UART's pins, once its driver has the line idle. */
     gpio_out_init();
@@ -93,6 +94,6 @@ void app_main(void) {
     BOOT_CHECK(rh_init()); /* before the scanner can feed seats */
     BOOT_CHECK(lt_device_init());
     BOOT_CHECK(scanner_init());
-    commands_task_start(); /* silent from here on until a host speaks (commands.c) */
+    BOOT_CHECK(commands_task_start()); /* silent until a host speaks (commands.c) */
     BOOT_CHECK(scanner_start()); /* last: the scan task starves main (scanner_start) */
 }
