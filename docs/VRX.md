@@ -6,7 +6,7 @@ Web: https://diegomardev.github.io/laptimer-esp32/#vrx
 
 Actualizar una vez mediante **Flashear ESP32** a 0.3.9. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
 
-Si el instalador detecta datos en la antigua zona de eventos, habilita descargar una copia completa de la flash y continuar tras marcar la confirmación. El flasheo escribe bootloader, tabla de particiones y aplicación sin borrar todo el chip; los datos antiguos se conservan en flash, aunque 0.3.9 quizá no pueda migrar su formato. Un registro ajeno a partir de `0x200000` sigue bloqueando la instalación para evitar sobrescribirlo.
+Si el instalador detecta datos antiguos en la zona de eventos o datos de otro firmware en el registro desde `0x200000`, habilita descargar una copia completa de la flash. Tras crearla, permite continuar al marcar la confirmación. El flasheo escribe bootloader, tabla de particiones y aplicación sin borrar todo el chip. Los datos antiguos permanecen hasta que el firmware nuevo los use; puede no migrarlos y sobrescribirlos al guardar vueltas.
 
 Salir de VRX detiene la captura y devuelve receptor/USB al cronómetro. Los datos del evento permanecen en la web y la placa. Se comprueba que no hay carrera, cuenta atrás ni transferencia de evento en curso antes de cambiar de modo. El firmware repite la comprobación de carrera, aunque el cliente envíe comandos manuales.
 

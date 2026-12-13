@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {prepareFirmware,prepareBoard,installFirmware,readRegion,validateManifest,hasLaptimerJournal,hasEventStore,sha256,FLASH_BYTES,eventMigrationAllowed} from '../dist/flasher-core.mjs';
+import {prepareFirmware,prepareBoard,installFirmware,readRegion,validateManifest,hasLaptimerJournal,hasEventStore,sha256,FLASH_BYTES,legacyDataRiskAllowed} from '../dist/flasher-core.mjs';
 const base=new URL('../dist/',import.meta.url),fetcher=async url=>new Response(await readFile(url));
 const firmware=await prepareFirmware(fetcher,base);
 const table=firmware.files.find(f=>f.offset===0x8000).data;
@@ -33,9 +33,10 @@ test('installation verifies on-chip hashes without reading back the application,
 test('other chips, flash sizes and protected devices are rejected before writes',async()=>{
  for(const options of [{name:'ESP32-C3'},{size:'8MB'},{secure:true}]){const b=board(options);await assert.rejects(prepareBoard(b.loader));assert.equal(b.writes.length,0);}
 });
-test('first installation requires an empty journal area and never erases foreign data',async()=>{
- const b=board({existingTable:new Uint8Array(3072).fill(255)});await prepareBoard(b.loader);
- b.memory[0x200000]=1;await assert.rejects(prepareBoard(b.loader),/otro firmware/);assert.equal(b.memory[0x200000],1);assert.equal(b.writes.length,0);
+test('foreign journal data allows board preparation but requires a full backup and explicit acknowledgement',async()=>{
+ const b=board({existingTable:new Uint8Array(3072).fill(255)});const empty=await prepareBoard(b.loader);assert.equal(empty.foreignJournalData,false);
+ b.memory[0x200000]=1;const prepared=await prepareBoard(b.loader);assert.equal(prepared.foreignJournalData,true);assert.equal(legacyDataRiskAllowed(true,false,true),false);assert.equal(legacyDataRiskAllowed(true,true,false),false);assert.equal(legacyDataRiskAllowed(true,true,true),true);assert.equal(legacyDataRiskAllowed(false,false,false),true);assert.equal(b.writes.length,0);assert.equal(b.memory[0x200000],1);
+ const backup=await readRegion(b.loader,0,FLASH_BYTES);assert.equal(backup[0x200000],1);
 });
 test('failed verification is reported instead of declaring installation successful',async()=>{
  const b=board();b.loader.writeFlash=async()=>{};await assert.rejects(installFirmware(b.loader,firmware),/verificación de la placa/);
@@ -44,7 +45,7 @@ test('backup reads the whole device in bounded chunks and rejects truncated read
  const b=board(),copy=await readRegion(b.loader,0,FLASH_BYTES);assert.deepEqual(copy,b.memory);assert.ok(b.reads.every(([,len])=>len<=65536));await assert.rejects(readRegion({readFlash:async()=>new Uint8Array(0)},0,1),/incompleta/);
 });
 
-test('older event data is reported, can be backed up, and only installs after explicit acknowledgement',async()=>{const b=board({existingTable:new Uint8Array(3072).fill(255)});b.memory[0x110000]=7;const prepared=await prepareBoard(b.loader);assert.equal(prepared.eventMigrationRequired,true);assert.equal(eventMigrationAllowed(true,false),false);assert.equal(eventMigrationAllowed(true,true),true);assert.equal(eventMigrationAllowed(false,false),true);assert.equal(b.writes.length,0);assert.equal(b.memory[0x110000],7);const backup=await readRegion(b.loader,0,FLASH_BYTES);assert.equal(backup[0x110000],7);});
+test('older event data is reported, can be backed up, and only installs after explicit acknowledgement',async()=>{const b=board({existingTable:new Uint8Array(3072).fill(255)});b.memory[0x110000]=7;const prepared=await prepareBoard(b.loader);assert.equal(prepared.eventMigrationRequired,true);assert.equal(legacyDataRiskAllowed(true,false,true),false);assert.equal(legacyDataRiskAllowed(true,true,true),true);assert.equal(legacyDataRiskAllowed(false,false,false),true);assert.equal(b.writes.length,0);assert.equal(b.memory[0x110000],7);const backup=await readRegion(b.loader,0,FLASH_BYTES);assert.equal(backup[0x110000],7);});
 
 test('the installed application is the unified build and exposes both mode handlers',()=>{
  const app=Buffer.from(firmware.files.find(file=>file.offset===0x10000).data);

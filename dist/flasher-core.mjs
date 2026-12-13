@@ -1,7 +1,7 @@
 import {guardFlashReads,verifyFlashedFiles} from './flash-verification.mjs?v=20261204-flashverify1';
 // Laptimer installer, using the official Espressif loader. GPL-3.0-or-later.
 export const FLASH_BYTES=0x400000,JOURNAL_START=0x200000;
-export const eventMigrationAllowed=(required,acknowledged)=>!required||acknowledged===true;
+export const legacyDataRiskAllowed=(required,backupDownloaded,acknowledged)=>!required||(backupDownloaded===true&&acknowledged===true);
 const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,0x110000]]);
 export const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 export function validateManifest(manifest){
@@ -38,17 +38,18 @@ export async function prepareBoard(loader){
  const description=await loader.chip.getChipDescription(loader);if(loader.chip.postConnect)await loader.chip.postConnect(loader);
  await loader.runStub();const size=await loader.detectFlashSize();if(size!=='4MB')throw Error('Este firmware necesita una placa ESP32-C5 de 4 MB.');
  const table=await readRegion(loader,0x8000,4096);
- let eventMigrationRequired=false;
+ let eventMigrationRequired=false,foreignJournalData=false;
  if(!hasEventStore(table)){
   // Keep the full flash backup available when a previous firmware used this
   // region. We never erase it here, but the new app may not read its old format.
   for(let offset=0x110000;offset<JOURNAL_START;offset+=65536){const block=await readRegion(loader,offset,65536);if(block.some(b=>b!==255))eventMigrationRequired=true;}
  }
  if(!hasLaptimerJournal(table)){
-  // Preserve other applications' data rather than silently erasing the upper flash.
-  for(let offset=JOURNAL_START;offset<FLASH_BYTES;offset+=65536){const block=await readRegion(loader,offset,65536);if(block.some(b=>b!==255))throw Error('La zona de registro contiene datos de otro firmware. Descarga una copia antes de preparar una instalación inicial.');}
+  // The new lap journal will reuse this region. Preserve the bytes during the
+  // install, but require a complete backup and explicit acknowledgement first.
+  for(let offset=JOURNAL_START;offset<FLASH_BYTES;offset+=65536){const block=await readRegion(loader,offset,65536);if(block.some(b=>b!==255))foreignJournalData=true;}
  }
- return {description,eventMigrationRequired};
+ return {description,eventMigrationRequired,foreignJournalData};
 }
 export async function installFirmware(loader,firmware,progress=()=>{}){
  validateManifest(firmware.manifest);
