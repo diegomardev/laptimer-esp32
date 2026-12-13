@@ -1,17 +1,17 @@
 {
-  "reference": "esp32-c5-video-usb web 0.5.2",
+  "reference": "laptimer-esp32 shipped VRX viewer snapshot",
   "entry": "viewer.173043c0eea483ee.mjs",
   "files": {
-    "demo.4cbc7bd4ed6cfcff.mjs": "4cbc7bd4ed6cfcff74c2a848b56faa8baa8245f7f6fc48e83a28e2691b3ff008",
-    "frame.b158b6f6e700ad5f.mjs": "b158b6f6e700ad5ffef96f43333232a4717807fd7697b084bc026b78130735a5",
-    "line-coherence.614ef51a05a0f80b.mjs": "614ef51a05a0f80b01e00d56c80ce6712b10258b19c93622bb8d8197c912ed29",
-    "protocol.e2c281ec9265b92b.mjs": "e2c281ec9265b92b8199c2816bb601397b6f46eafb7788add5aeed3019c1fbe0",
-    "receiver.7da82390de822ea0.mjs": "7da82390de822ea04f0aaf1e810abda62004186c84364140037d59c3f7d72b63",
-    "renderer.78ca0297fb81d8a8.mjs": "78ca0297fb81d8a823eaa74f74d8f06fb4afd597e50a2e50d5ca5cda15aba1aa",
-    "transport.287b3c817d3cd8cc.mjs": "287b3c817d3cd8ccfafe21e4cd453c64df66403aec7dfd0cdeef893259fa1b14",
-    "usb-port.d717f7eea80b0b85.mjs": "d717f7eea80b0b85c1e3abd5d027c05d85efc74f498836bd74ec495592634c3a",
-    "video-preferences.3fe547ebc548f2db.mjs": "3fe547ebc548f2dbfa7d1b761aa7c2940a961a5ef7a4bf923f3f1a7eea7d227a",
-    "viewer-template.b238a063727e1fa9.mjs": "b238a063727e1fa94d9161b5e82ef0e29430b6b6f331b8029c7f009c7af987ef",
-    "viewer.173043c0eea483ee.mjs": "173043c0eea483ee64d10a209592b21779a4fb87b91e2b1ab7ae32f124aca2fd"
+    "demo.4cbc7bd4ed6cfcff.mjs": "10fe4da912a957838e33b565d27d8a6dab451444a85675b14be2f37388af0041",
+    "frame.b158b6f6e700ad5f.mjs": "ab018b3430cb6425b50b5b5844713880d0ef8fe6d6869461f563429eb452c867",
+    "line-coherence.614ef51a05a0f80b.mjs": "d831eaf6b4f8cb218b11be0b96c7807834e6d572f6d7214b05efdd302fe72bba",
+    "protocol.e2c281ec9265b92b.mjs": "b14400a6a6798626167a7db1edb87317f457575086c9bba776210fb6f6f2c01a",
+    "receiver.7da82390de822ea0.mjs": "52300a0ca321518c9173a62532a0f206dc0a7f1d3e7378412340f4b9c856a6f9",
+    "renderer.78ca0297fb81d8a8.mjs": "c70d334c3c58d2f5c2f42bbb43d5f017bc3dd71166d8acebcfb016e878c68184",
+    "transport.287b3c817d3cd8cc.mjs": "928d9f1634c2035bad4ac5d77788063d21075fe072429d8daec659b646976152",
+    "usb-port.d717f7eea80b0b85.mjs": "c048439f7b0c04938ece23f3748bb3b670d12de2a3ca0e34e711ca144a8dd664",
+    "video-preferences.3fe547ebc548f2db.mjs": "4015ba8ad2d4c21bea79cbc01e93ec6d1d0604d2a03a1c6231b903b59fa4781a",
+    "viewer-template.b238a063727e1fa9.mjs": "5a6177315f03adbe7220db5138ce6a7f69b147710b4221e37d10f33e666d8c20",
+    "viewer.173043c0eea483ee.mjs": "20b5f791ffed01fea8a7292bde0ac268d504407bbd1e8cd9a8057cff2ed97688"
   }
 }

@@ -19,7 +19,7 @@ validación en pista.
 4. Inicia la manga; el C5 controla el reloj y confirma cada paso en el máximo de señal.
 5. **Recuperar placa** importa tiempos desde la flash, incluso después de reiniciar.
 
-El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.9, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
+El instalador incluye esptool-js 0.7.1 y los tres binarios verificados del firmware unificado 0.3.9, servidos por esta misma web. Comprueba ESP32-C5 de 4 MB, conserva NVS y el registro de vueltas, y verifica la escritura comparando las huellas calculadas por la placa. El flasheo se bloquea mientras hay una manga en curso. Si detecta datos de eventos en una partición anterior, permite descargar una copia completa de la flash y continuar marcando una confirmación; esos eventos podrían no migrar, pero el instalador no borra el chip completo. Tras terminar puedes conectar directamente la placa al cronómetro. Una instalación inicial con datos ajenos en la zona del registro requiere prepararla por separado.
 
 La conexión aparece en la cabecera como **Conectado ESP32 C5**, con un indicador verde. **Volver al simulador** está en Ajustes.
 
@@ -379,7 +379,7 @@ a una red concreta. El firmware 0.3.4 ya está incluido en el instalador web.
 
 La pestaña [VRX](https://diegomardev.github.io/laptimer-esp32/#vrx) recibe vídeo analógico PAL/NTSC por USB con el mismo firmware que cronometra. **No se cambia de firmware para alternar**: el receptor y USB cambian de propietario por comandos.
 
-1. Instala una vez **Laptimer 0.3.8** desde **Flashear ESP32**. El instalador conserva NVS, ltevent y ltjournal; no borra el chip completo.
+1. Instala una vez **Laptimer 0.3.9** desde **Flashear ESP32**. El instalador conserva NVS, ltevent y ltjournal; no borra el chip completo. Si detecta datos antiguos en la zona de eventos, puedes guardar una copia completa y confirmar que quieres continuar aunque quizá no se migren.
 2. En **VRX**, elige el canal y pulsa **Conectar VRX** y **Iniciar vídeo**. Por defecto: R6 · 5843 MHz, D32, color, 128 píxeles por línea, ganancia 34 y sintonía 0.
 3. **Volver a Laptimer**, o navegar a otra pestaña, detiene el vídeo, restaura el modo de cronometraje y reconecta el cronómetro cuando procede. No se puede iniciar una manga ni el analizador RF mientras VRX ocupa el USB. Tampoco se permite entrar en VRX durante una manga.
 

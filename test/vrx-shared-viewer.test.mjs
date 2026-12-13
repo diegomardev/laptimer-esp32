@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-test('VRX imports the exact standalone UI and complete dependency graph, with isolated styles',()=>{
+test('VRX viewer dependency graph stays pinned, with isolated styles',()=>{
  const reference=JSON.parse(readFileSync(new URL('./vrx-viewer-reference.json',import.meta.url)));
  const view=readFileSync(new URL('../dist/vrx-view.mjs',import.meta.url),'utf8');
  assert.ok(view.includes(`./vrx/${reference.entry}`));

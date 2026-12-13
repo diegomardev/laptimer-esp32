@@ -4,7 +4,9 @@ Web: https://diegomardev.github.io/laptimer-esp32/#vrx
 
 ## Uso
 
-Actualizar una vez mediante **Flashear ESP32** a 0.3.8. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
+Actualizar una vez mediante **Flashear ESP32** a 0.3.9. Después, entrar en VRX, conectar y comenzar el vídeo. Se usa el mismo selector de canales FPV que en el resto del proyecto. Se puede ajustar ganancia, estándar PAL/NTSC, resolución y color con el vídeo detenido. Restaurar recomendados vuelve a R6, 128 píxeles, color automático, D32 y ganancia 34.
+
+Si el instalador detecta datos en la antigua zona de eventos, habilita descargar una copia completa de la flash y continuar tras marcar la confirmación. El flasheo escribe bootloader, tabla de particiones y aplicación sin borrar todo el chip; los datos antiguos se conservan en flash, aunque 0.3.9 quizá no pueda migrar su formato. Un registro ajeno a partir de `0x200000` sigue bloqueando la instalación para evitar sobrescribirlo.
 
 Salir de VRX detiene la captura y devuelve receptor/USB al cronómetro. Los datos del evento permanecen en la web y la placa. Se comprueba que no hay carrera, cuenta atrás ni transferencia de evento en curso antes de cambiar de modo. El firmware repite la comprobación de carrera, aunque el cliente envíe comandos manuales.
 
@@ -12,7 +14,7 @@ Si el navegador dice que no puede abrir el puerto, cerrar otras pestañas o prog
 
 ## Protocolo
 
-- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.8.
+- Arranque: Laptimer, protocolos existentes intactos; `LT INFO` añade `vrx: 1` y versión 0.3.9.
 - `VRX ENTER`: rechaza carreras activas o pines ocupados; espera un punto seguro del escáner, pausa la producción normal, libera su cola USB y activa transporte de vídeo. Devuelve `OK VRX ENTER` cuando el receptor y USB ya están reservados.
 - En VRX: `INFO`, `CAPS`, `FREQ`, `GAIN MANUAL`, `VFMSRC 1`, `PLSB AUTO`, `PVBS`, `PVFRAME`, `VFM`, `STOP` y diagnóstico. `LT START` y las escrituras del evento se rechazan.
 - `STOP`: detiene PARLIO/BitScrambler, devuelve los GPIO, completa el paquete pendiente con límite temporal y libera los buffers de vídeo.
